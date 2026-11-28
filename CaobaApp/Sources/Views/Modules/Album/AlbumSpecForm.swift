@@ -44,6 +44,14 @@ struct AlbumSpecForm: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            LabeledRow("Proporciones") {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Mantener las proporciones de las fotos", isOn: $spec.keepPrintRatios)
+                    Text("El reparto busca que cada casilla tenga la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1) y solo recorta la que haga falta para llenar el pliego. Cada pliego lo puede cambiar.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             LabeledRow("Franja del lomo") { mm($spec.spineMM, help: "A cada lado del lomo: ahí no deben quedar caras.") }
             LabeledRow("Pliegos") {
                 VStack(alignment: .leading, spacing: 4) {

@@ -6383,3 +6383,123 @@ Al subir o bajar la separación, el número cambia de largo («0 mm», «9,5 mm�
 
 ### 6. Pendiente de comprobar
 - Nada.
+
+## 2026-11-28 — Reparto que mantiene las proporciones de las fotos
+
+### 1. La petición tal como se ha entendido
+Una opción **«Mantener las proporciones de las fotos»** para el reparto automático.
+- **Dónde**: en el tipo de álbum y en «Ajustes del álbum» (desmarcada en los de antes), y en cada pliego desde su fila, como «A sangre». Cambiarla en el álbum vuelve a repartir los pliegos sin candado; cambiarla en un pliego lo recompone a él solo y le pone candado.
+- **Sin la opción**: todo como hasta ahora.
+- **Con la opción**: el reparto busca que cada casilla tenga una proporción «de copia» para su foto, en este orden: 2:3, 3:4, 4:5, 5:7 y 1:1 (en apaisado, las mismas giradas: 3:2, 4:3…).
+  - Cada foto empieza por la más cercana a la suya: una 2:3 por 2:3; una 16:9, que no está en la lista, también por 3:2. Después sigue por la lista.
+  - La orientación no cambia nunca.
+  - Se intenta en la mayoría de fotos del pliego. Para eso, entre las composiciones posibles, se prefieren las que lo permiten, y las guías se colocan para que esas casillas queden justo en su proporción.
+  - Cuando ya no se puede con todas, las que quedan se adaptan moviendo los ejes de la rejilla y se recortan, como ahora.
+  - El pliego queda lleno, sin huecos blancos.
+- **En el ejemplo** (4 fotos, 20 × 20): sale una vertical a la izquierda, otra cruzando el lomo y, a la derecha, una columna con las dos apaisadas en 3:2, en vez de dos columnas verticales con dos apaisadas grandes recortadas.
+- **Lo que sigue igual**: el resto de reglas del reparto (caras, lomo, tamaño mínimo, momentos) y los candados.
+
+*Confirmación:* «si». Plan aprobado («dale»).
+
+### 2. Preguntas y respuestas
+- **Contexto:** «en el álbum vamos a poder marcar una opción para intentar mantener las proporciones de la foto (o sus equivalentes) lo máximo posible». Sin la opción, el reparto funciona como hasta ahora. Con ella, una foto 2:3 se intenta poner en una casilla 2:3; si no, en 4:5 o 5:7. Una 16:9 pasaría a 2:3 (en apaisado, 3:2); si no entra, a 4:5, etc. Se busca en la mayoría de fotos de la rejilla, y cuando ya no se puede es cuando se mueven los ejes de la rejilla para recortar las fotos restantes. El usuario enseña dos capturas de un pliego de 4 fotos: el reparto de ahora (dos columnas verticales y, a la derecha, dos apaisadas grandes recortadas) y el buscado (una vertical a la izquierda, otra cruzando el lomo y, a la derecha, una columna de dos apaisadas en 3:2).
+- **P1. ¿Qué proporciones «de copia» puede tener una casilla, y en qué orden?** — 2:3 → 3:4 → 4:5 → 5:7 → 1:1 (en apaisado, las mismas giradas). Cada foto empieza por la más cercana a la suya (una 2:3 por 2:3; una 16:9 también por 2:3) y sigue por la lista; el cuadrado, el último.
+- **P2. ¿Dónde se marca?** — En el tipo y en «Ajustes del álbum», y también en cada pliego.
+
+### 3. Fuentes analizadas
+- `AlbumAutoLayout.swift` (`candidates`, `Planner.pages`, `ranked`, `cellCost`), `AlbumEditing.swift` (`fittedToPhotos`, galería justificada) y `AlbumLayout.swift` (`cellRects` con fracciones y huecos).
+
+### 4. Decisiones
+- **Una sola casilla se adapta por composición.** Con todas las demás fijas en su proporción, el sistema tiene solución exacta: cada trozo se resume en «ancho = p · alto + q», incluidos los huecos, y la casilla libre se lleva lo que sobra. Se prueba cada casilla como la libre y el reparto elige con sus costes de siempre más el de la lista.
+- **Se ajusta cada composición candidata, no solo la ganadora.** Así gana la que mejor encaja con las proporciones (en el ejemplo, una columna de dos apaisadas en 3:2) en vez de forzar después una rejilla que no las admite.
+- **El pliego queda lleno**: las variantes ocupan toda la zona, sin el blanco de las composiciones naturales.
+- **Por pliego**, el botón recompone ese pliego con `alternatives` y la opción cambiada. Si el pliego tiene casillas vacías, se queda la rejilla.
+- **Tests**: la lista (16:9 → 3:2), el cálculo con el hueco, y el caso del usuario (20 × 20, dos verticales y dos apaisadas) con al menos 3 casillas exactas, el pliego lleno y sin cambios de orientación. Captura de un pliego de 6 fotos antes y después: solo una foto se recorta para llenar.
+
+### 5. Alternativas descartadas
+- Probar para cada foto todas las proporciones de la lista (5 elevado al número de fotos por composición): demasiado lento para el reparto entero. En esta versión las fijas usan la primera de su lista y la libre puede caer en cualquiera (se premia si cae en una de la lista).
+- Dejar huecos blancos en vez de recortar una foto: el usuario quiere el pliego lleno.
+
+### 6. Pendiente de comprobar
+- Probarlo con más juegos de fotos. Si alguna vez la foto que se adapta queda demasiado recortada, se puede probar también la segunda proporción de la lista para las demás.
+
+- **Proteger lo importante aunque no sean caras** (pedido por el usuario como pendiente, 2026-11-28). Hoy, al recortar, el reparto solo penaliza cortar caras; en fotos sin caras, el encuadre se centra en el punto más llamativo, pero no se penaliza cortar parte de lo importante (una mascota, un objeto, un cartel). Idea: usar también la zona más llamativa de Vision (saliencia por atención) y los animales detectados, y tratarlos como las caras al puntuar los recortes, también para elegir qué foto se adapta con «Mantener las proporciones».
+
+## 2026-11-28 — Soltar una foto entre dos de la tira la mete en ese pliego
+
+### 1. La petición tal como se ha entendido
+Al soltar una foto **entre dos fotos de la tira**, la foto entra en el pliego de esas dos y nada más se mueve:
+- **El pliego de destino** gana una foto: pasa a tener una más, fijada a mano, con la foto en ese sitio de su orden, y se recompone con su mejor composición.
+- **El pliego de origen**, si la foto venía de otro pliego, pierde una: una menos, fijada a mano, y se recompone. Si se queda sin fotos, queda en blanco.
+- **Los demás pliegos no se mueven**, también con el reparto automático. Los dos pliegos que cambian se quedan con su número fijado, para que el reparto no lo deshaga.
+- **En el límite entre dos pliegos** (entre la última foto de uno y la primera del siguiente), sale un menú: «Al final del pliego N» / «Al principio del pliego N+1».
+- **Dentro del mismo pliego**: solo cambia su orden y se recompone.
+- **Foto que no estaba colocada** (de la carpeta, o sin colocar con el reparto a mano): solo gana el pliego de destino.
+- **Soltar encima de otra foto** sigue intercambiándolas, como ahora.
+- Se deshace con ⌘Z. Los pliegos con candado también reciben o ceden la foto, como cuando se suelta en ellos.
+
+*Confirmación:* «si». Plan aprobado («dale»).
+
+### 2. Preguntas y respuestas
+- **Contexto:** «al arrastrar una foto entre otras 2 de la tira, no va a desplazar las fotos como ahora… lo que va a hacer es aumentar en 1 las fotos del pliego donde se encuentran esas 2 y añadirla a ese pliego… además resta 1 foto del pliego de donde sale». Hoy, soltar entre dos fotos cambia el orden de la tira y el reparto vuelve a correr las fotos por los pliegos siguientes.
+- **P1. Si se suelta justo en el límite entre dos pliegos, ¿a cuál va?** — Se pregunta con un menú: «Al final del pliego N» / «Al principio del pliego N+1».
+- **P2. ¿Qué pasa con los demás pliegos y con los dos que cambian?** — Solo cambian esos dos: el que gana (+1) y el que pierde (−1), con su número fijado a mano. Los demás no se mueven, también con el reparto automático. Si el de origen se queda sin fotos, queda en blanco.
+
+### 3. Fuentes analizadas
+- `AlbumStrip` de `AlbumView.swift` (huecos y soltar encima), `AlbumWorkspace.swift` (`movePhotos`, `location`, `setPhotoCount`) y `AlbumAutoLayout.composed`.
+
+### 4. Decisiones
+- **Un hueco de la tira** es «delante de la foto N». El pliego de destino se saca de la foto de antes y de la de después, sin contar la que se mueve.
+- **Los dos pliegos que cambian se recomponen** con `composed`, que respeta las fotos fijadas. Quedan con `manualCount` y candado; el resto del álbum no se reparte. La tira queda con la foto en su sitio nuevo, y como el pliego de destino es contiguo en la tira, el orden sigue cuadrando.
+- **El pliego de origen que se queda sin fotos** queda en blanco (`.empty`), sin número fijado.
+- **Pliego libre**: no se recompone; solo gana o pierde el marco de la foto (centrado en una página).
+- **Comprobado con el gancho**: el pliego 1 pasa de 4 a 5 fotos y el 3 de 6 a 5, los dos con su número y candado, y los demás quedan igual.
+
+### 5. Alternativas descartadas
+- Dejar que el reparto automático siga desde ahí: descartado en P2. Movía fotos de pliegos que no se habían tocado.
+
+### 6. Pendiente de comprobar
+- Probar a mano el arrastre real en la tira, incluido el menú del límite entre dos pliegos.
+
+
+## 2026-11-28 — La separación entre fotos también en el lomo
+
+### 1. La petición tal como se ha entendido
+En un pliego a sangre compuesto página a página, las fotos de las dos páginas se juntaban en el lomo, sin la separación que hay entre las demás fotos. *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumSpec.pageContent` y `AlbumSpreadLayout.bled` (el alargado a sangre).
+
+### 4. Decisiones
+- A sangre, la zona de cada página acaba a media separación del lomo. Las casillas «A sangre» de un pliego con margen también se alargan hasta ahí, y no hasta el lomo.
+- No se aplica a la portada, cuyo lomo tiene ancho: la foto de la tapa sí llega hasta él. Tampoco al exportar una página sola: el lado del lomo sigue llenando su sangrado.
+- Se actualizan los dos tests de antes (la casilla a sangre de 103 a 101 mm, la zona a sangre de 300 a 298 mm) y se añade que entre las dos páginas quedan 4 mm. Comprobado con una captura del lomo.
+
+### 5. Alternativas descartadas
+- Dejar la separación entera a un solo lado del lomo: las dos páginas quedarían distintas.
+
+### 6. Pendiente de comprobar
+- Nada.
+
+## 2026-11-28 — Publicar la versión 3.34.0
+
+### 1. La petición tal como se ha entendido
+«ok, commit, push y release», con mantener las proporciones, soltar en la tira y la separación en el lomo.
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `CHANGELOG.md`, `README.md`, `project.yml` y `CaobaCore.swift`.
+
+### 4. Decisiones
+- Versión 3.34.0, una menor (funciones nuevas), con tres puntos en el CHANGELOG y la opción en el README del Álbum. Se publica con la cuenta personal de `gh`, se vuelve luego a la de EDISA y se borra la release anterior (las etiquetas se quedan).
+
+### 5. Alternativas descartadas
+- Ninguna.
+
+### 6. Pendiente de comprobar
+- Nada.

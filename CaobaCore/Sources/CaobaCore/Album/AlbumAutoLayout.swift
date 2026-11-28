@@ -692,14 +692,16 @@ public enum AlbumAutoLayout {
                 let items = Array(photos[start..<start + count])
                 let content = spec.spreadContent
                 let pageHeight = spec.pageContent(.left).height
-                for block in AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true) {
-                    var cost = whiteSpace(block) + (count > 1 ? fullSpreadBias : 0)
-                    for (i, entry) in block.cellRects(in: content, gap: spec.gapMM).enumerated() {
-                        cost += cellCost(items[i].info, rect: entry.rect, pageHeight: pageHeight, spreadWidth: content.width)
-                            + spineCost(items[i].info, rect: entry.rect)
-                            + edgeCost(items[i].info, rect: entry.rect, zone: spec.spreadSafeZone)
+                for candidate in AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true) {
+                    for (block, extra) in printFitted(candidate, items: items, content: content) {
+                        var cost = whiteSpace(block) + extra + (count > 1 ? fullSpreadBias : 0)
+                        for (i, entry) in block.cellRects(in: content, gap: spec.gapMM).enumerated() {
+                            cost += cellCost(items[i].info, rect: entry.rect, pageHeight: pageHeight, spreadWidth: content.width)
+                                + spineCost(items[i].info, rect: entry.rect)
+                                + edgeCost(items[i].info, rect: entry.rect, zone: spec.spreadSafeZone)
+                        }
+                        options.append((.full(block), cost))
                     }
-                    options.append((.full(block), cost))
                 }
             }
             return finish(options, limit: limit, anchor: anchor)
@@ -800,6 +802,16 @@ public enum AlbumAutoLayout {
             return cost
         }
 
+        /// Con «mantener las proporciones», las formas de ajustar una composición a las proporciones
+        /// de copia de sus fotos llenando toda la zona (una por cada foto que se adapta), con lo que
+        /// cuesta su lista. Sin la opción, la composición tal cual.
+        func printFitted(_ block: AlbumBlock, items: [Photo], content: CGRect) -> [(block: AlbumBlock, extra: Double)] {
+            guard spec.keepPrintRatios else { return [(block, 0)] }
+            let variants = AlbumPrintRatios.variants(of: block.node, aspects: items.map(\.info.aspect), in: content,
+                                                     gap: spec.gapMM, minSize: AlbumSpreadLayout.minCellMM)
+            return variants.map { (AlbumBlock(node: $0.node), $0.extra) }
+        }
+
         /// Las mejores composiciones de una página con `count` fotos desde `start`, de mejor a peor.
         func pages(start: Int, count: Int) -> [(block: AlbumBlock, cost: Double)] {
             guard count > 0 else { return [] }
@@ -808,15 +820,17 @@ public enum AlbumAutoLayout {
             let items = Array(photos[start..<start + count])
             let content = spec.pageContent(.left)
             var all: [(block: AlbumBlock, cost: Double)] = []
-            for block in AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true) {
-                var cost = whiteSpace(block)
-                for (i, entry) in block.cellRects(in: content, gap: spec.gapMM).enumerated() {
-                    // Se calcula en la página izquierda y vale para las dos: su margen va por los
-                    // cuatro lados (también junto al lomo), así que es simétrico.
-                    cost += cellCost(items[i].info, rect: entry.rect, pageHeight: content.height, spreadWidth: spec.spreadContent.width)
-                        + edgeCost(items[i].info, rect: entry.rect, zone: spec.safeZone(.left))
+            for candidate in AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true) {
+                for (block, extra) in printFitted(candidate, items: items, content: content) {
+                    var cost = whiteSpace(block) + extra
+                    for (i, entry) in block.cellRects(in: content, gap: spec.gapMM).enumerated() {
+                        // Se calcula en la página izquierda y vale para las dos: su margen va por los
+                        // cuatro lados (también junto al lomo), así que es simétrico.
+                        cost += cellCost(items[i].info, rect: entry.rect, pageHeight: content.height, spreadWidth: spec.spreadContent.width)
+                            + edgeCost(items[i].info, rect: entry.rect, zone: spec.safeZone(.left))
+                    }
+                    all.append((block, cost))
                 }
-                all.append((block, cost))
             }
             all.sort { $0.cost < $1.cost }
             let top = Array(all.prefix(24))

@@ -203,10 +203,15 @@ public enum AlbumSpreadLayout: Codable, Sendable, Equatable {
         if abs(minX - safety) < tolerance { minX = -bleed }
         if abs(maxX - (size.width - safety)) < tolerance { maxX = size.width + bleed }
         if !crossesSpine {
-            // Junto al lomo: hasta el lomo, sin pasar a la otra página (o hasta su sangrado si la
-            // página se exporta sola).
-            if abs(maxX - (spec.spineStart - safety)) < tolerance { maxX = spec.spineStart + (pageOnly ? bleed : 0) }
-            if abs(minX - (spec.spineEnd + safety)) < tolerance { minX = spec.spineEnd - (pageOnly ? bleed : 0) }
+            // Junto al lomo: hasta media separación antes del lomo, para que entre las fotos de las
+            // dos páginas quede la misma separación que en el resto de la rejilla (o hasta su
+            // sangrado si la página se exporta sola). A sangre, la zona ya acaba ahí.
+            // (En la portada el lomo tiene ancho: la foto de la tapa sí llega hasta él.)
+            let half = spec.spineWidthMM > 0 ? 0 : spec.gapMM / 2
+            let leftEdge = spec.fullBleed ? spec.spineStart - half : spec.spineStart - safety
+            let rightEdge = spec.fullBleed ? spec.spineEnd + half : spec.spineEnd + safety
+            if abs(maxX - leftEdge) < tolerance { maxX = pageOnly ? spec.spineStart + bleed : spec.spineStart - half }
+            if abs(minX - rightEdge) < tolerance { minX = pageOnly ? spec.spineEnd - bleed : spec.spineEnd + half }
         }
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
@@ -254,6 +259,8 @@ public struct AlbumSpread: Codable, Sendable, Equatable, Identifiable {
     public var fullBleed: Bool?
     /// Separación entre fotos de este pliego, si se ha cambiado a mano; `nil` = la del álbum.
     public var gapMM: Double?
+    /// «Mantener las proporciones de las fotos» en este pliego, si se ha cambiado; `nil` = lo del álbum.
+    public var keepPrintRatios: Bool?
 
     public init(id: UUID = UUID(), layout: AlbumSpreadLayout = .empty, manualCount: Int? = nil, reason: AlbumSpreadReason? = nil,
                 locked: Bool = false, fullBleed: Bool? = nil) {
@@ -274,6 +281,7 @@ public struct AlbumSpread: Codable, Sendable, Equatable, Identifiable {
         locked = try c.decodeIfPresent(Bool.self, forKey: .locked) ?? false
         fullBleed = try c.decodeIfPresent(Bool.self, forKey: .fullBleed)
         gapMM = try c.decodeIfPresent(Double.self, forKey: .gapMM)
+        keepPrintRatios = try c.decodeIfPresent(Bool.self, forKey: .keepPrintRatios)
     }
 
     /// Fotos del pliego en orden de lectura.

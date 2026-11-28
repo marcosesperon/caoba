@@ -2,6 +2,12 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.34.0 — 2026-11-28
+
+- **Mantener las proporciones de las fotos**: nueva opción del tipo de álbum, de «Ajustes del álbum» y de cada pliego. El reparto busca que cada casilla tenga la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1) y recorta solo la foto que haga falta para llenar el pliego.
+- **Soltar en la tira mete la foto en ese pliego**: al soltar una foto entre dos de la tira, ese pliego tiene una más y el de donde sale, una menos. El resto del álbum no se mueve. Entre dos pliegos, te pregunta a cuál va.
+- **Separación también en el lomo**: en los pliegos a sangre, las fotos de las dos páginas ya no se juntan en el pliegue; queda la misma separación que entre las demás.
+
 ## 3.33.0 — 2026-11-28
 
 - **Separación entre fotos a tu gusto**: en el tipo de álbum y en «Ajustes del álbum» eliges cuánto se separan las fotos de la rejilla, de 0 (pegadas) a 10 mm. Cada pliego puede tener la suya con el control «mm» de su fila.

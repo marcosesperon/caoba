@@ -84,6 +84,7 @@ Convierte una colección de fotos en un vídeo con música, montado en un **time
 - **Retoque a mano**: guías que se arrastran con imán, encuadre con zoom, fotos que cruzan las dos hojas, otras composiciones, plantillas y todas las rejillas de columnas o filas, dividir, fusionar o quitar casillas como en una tabla, mover columnas y filas enteras, intercambiar fotos y candados de pliego y de foto. Todo se deshace con ⌘Z.
 - **Fotos a sangre** hasta el filo (opción del tipo, y cada pliego se puede cambiar): el margen de seguridad pasa a ser la zona sin caras, y CAOBA avisa si una cara queda en el corte o en el lomo.
 - **Pliego libre**: sin rejilla, cada foto en un marco que se mueve, se estira desde las esquinas (con imán) y puede salirse del pliego.
+- **Mantener las proporciones de las fotos** (opción): cada casilla con la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1) y solo una recortada para llenar el pliego.
 - **Otra distribución**: reparte de nuevo con algo de azar (cortes, composiciones o también el orden), siempre entre opciones que encajan.
 - **Editor como el de los laboratorios**: sangrado rayado, reglas en cm y líneas de seguridad.
 - **Exportación** a JPEG sRGB a calidad máxima, a la medida real con sangrado y a la resolución del álbum (300 a 600 ppp): `00.jpg` (portada), `01.jpg`, `02.jpg`… Avisa de las fotos que se amplían demasiado y de las caras en peligro.

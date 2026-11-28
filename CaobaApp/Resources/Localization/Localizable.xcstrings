@@ -1,6 +1,136 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "¿A qué pliego va la foto?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which spread does the photo go to?"
+          }
+        }
+      }
+    },
+    "Al final del pliego %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At the end of spread %lld"
+          }
+        }
+      }
+    },
+    "Al principio del pliego %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At the start of spread %lld"
+          }
+        }
+      }
+    },
+    "La has soltado entre dos pliegos. Ese pliego tendrá una foto más y el de donde sale, una menos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You dropped it between two spreads. That spread will have one more photo and the one it comes from, one less."
+          }
+        }
+      }
+    },
+    "Suelta una foto entre dos para meterla en ese pliego (y sacarla del suyo), o encima de otra para intercambiarlas. También puedes soltarla en una casilla del pliego." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop a photo between two to move it into that spread (and out of its own), or onto another to swap them. You can also drop it on a cell of the spread."
+          }
+        }
+      }
+    },
+    "Proporciones" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proportions"
+          }
+        }
+      }
+    },
+    "Mantener las proporciones de las fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the photos' proportions"
+          }
+        }
+      }
+    },
+    "El reparto busca que cada casilla tenga la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1) y solo recorta la que haga falta para llenar el pliego. Cada pliego lo puede cambiar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The layout tries to give each cell its photo's print ratio (2:3, 3:4, 4:5, 5:7 or 1:1) and only crops the one needed to fill the spread. Each spread can change it."
+          }
+        }
+      }
+    },
+    "Mantener proporciones" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep proportions"
+          }
+        }
+      }
+    },
+    "Libres" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free shapes"
+          }
+        }
+      }
+    },
+    "Prop." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prop."
+          }
+        }
+      }
+    },
+    "Este pliego mantiene las proporciones de copia de las fotos (2:3, 3:4, 4:5, 5:7 o 1:1). Pulsa para recomponerlo sin mantenerlas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This spread keeps the photos' print ratios (2:3, 3:4, 4:5, 5:7 or 1:1). Click to recompose it without them."
+          }
+        }
+      }
+    },
+    "Las casillas de este pliego toman la forma que mejor llena el pliego. Pulsa para recomponerlo manteniendo las proporciones de copia de las fotos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This spread's cells take whatever shape fills it best. Click to recompose it keeping the photos' print ratios."
+          }
+        }
+      }
+    },
     "Entre las fotos de la rejilla. Con 0 quedan pegadas. Cada pliego la puede cambiar." : {
       "localizations" : {
         "en" : {

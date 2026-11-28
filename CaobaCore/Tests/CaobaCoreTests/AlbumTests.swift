@@ -344,9 +344,10 @@ final class AlbumTests: XCTestCase {
 
     func testBleedExtendsOnlyTheSidesThatTouchTheMargin() {
         let cell = AlbumCell(photo: "a.jpg", bleed: true)
-        // Página izquierda entera: arriba, abajo e izquierda hasta el sangrado; el lado del lomo, hasta el lomo.
+        // Página izquierda entera: arriba, abajo e izquierda hasta el sangrado; el lado del lomo,
+        // hasta media separación antes del lomo (2 mm), para no juntarse con la otra página.
         let page = AlbumSpreadLayout.pages(left: AlbumBlock(node: .cell(cell)), right: nil)
-        XCTAssertEqual(page.drawRects(small)[0].rect, CGRect(x: -3, y: -3, width: 103, height: 106))
+        XCTAssertEqual(page.drawRects(small)[0].rect, CGRect(x: -3, y: -3, width: 101, height: 106))
         XCTAssertEqual(page.cellRects(small)[0].rect, CGRect(x: 10, y: 10, width: 80, height: 80))
         XCTAssertTrue(page.touchesMargin(cell.id, spec: small))
         // Pliego entero: hasta el sangrado por los cuatro lados.
@@ -752,8 +753,9 @@ final class AlbumTests: XCTestCase {
 
     func testFullBleedLaysPhotosOutToTheTrim() {
         // A sangre, la zona de las casillas es la página al corte; la línea de seguridad no cambia.
-        XCTAssertEqual(bleedSpec.pageContent(.left), CGRect(x: 0, y: 0, width: 300, height: 300))
-        XCTAssertEqual(bleedSpec.pageContent(.right), CGRect(x: 300, y: 0, width: 300, height: 300))
+        // Junto al lomo, media separación (2 mm) a cada lado: las fotos de las dos páginas no se juntan.
+        XCTAssertEqual(bleedSpec.pageContent(.left), CGRect(x: 0, y: 0, width: 298, height: 300))
+        XCTAssertEqual(bleedSpec.pageContent(.right), CGRect(x: 302, y: 0, width: 298, height: 300))
         XCTAssertEqual(bleedSpec.spreadContent, CGRect(x: 0, y: 0, width: 600, height: 300))
         XCTAssertEqual(bleedSpec.safeZone(.left), spec.pageContent(.left))
     }
@@ -761,8 +763,12 @@ final class AlbumTests: XCTestCase {
     func testFullBleedCellsReachTheBleedButStopAtTheSpine() {
         let layout = AlbumSpreadLayout.pages(left: AlbumBlock(node: .cell(AlbumCell(photo: "a.jpg"))), right: nil)
         let rect = layout.drawRects(bleedSpec)[0].rect
-        // Por fuera, hasta el filo del sangrado; junto al lomo, hasta su línea.
-        XCTAssertEqual(rect, CGRect(x: -3, y: -3, width: 303, height: 306))
+        // Por fuera, hasta el filo del sangrado; junto al lomo, hasta media separación antes.
+        XCTAssertEqual(rect, CGRect(x: -3, y: -3, width: 301, height: 306))
+        // Las de las dos páginas quedan separadas lo mismo que el resto de la rejilla (4 mm).
+        let both = AlbumSpreadLayout.pages(left: AlbumBlock(node: .cell(AlbumCell(photo: "a.jpg"))),
+                                           right: AlbumBlock(node: .cell(AlbumCell(photo: "b.jpg")))).drawRects(bleedSpec)
+        XCTAssertEqual(both[1].rect.minX - both[0].rect.maxX, 4, accuracy: 0.001)
         // Con margen blanco, la misma casilla se queda dentro del margen.
         XCTAssertEqual(layout.drawRects(spec)[0].rect, CGRect(x: 10, y: 10, width: 280, height: 280))
     }
@@ -1144,5 +1150,57 @@ final class AlbumTests: XCTestCase {
         // Sin datos de las fotos, el orden no cambia.
         let none = AlbumTemplates.sorted(AlbumTemplates.all(photos: 5), aspects: [nil, nil, nil, nil, nil], zone: zone, gap: 4)
         XCTAssertEqual(none.map(\.id), AlbumTemplates.all(photos: 5).map(\.id))
+    }
+
+    // MARK: - Mantener las proporciones de las fotos
+
+    func testPrintRatioLadder() {
+        XCTAssertEqual(AlbumPrintRatios.ladder(for: 2.0 / 3)[0], 2.0 / 3, accuracy: 0.0001)
+        // Una 16:9 no está en la lista: empieza por 3:2 (sin cambiar de orientación).
+        XCTAssertEqual(AlbumPrintRatios.ladder(for: 16.0 / 9)[0], 1.5, accuracy: 0.0001)
+        XCTAssertEqual(AlbumPrintRatios.ladder(for: 1.5).count, 5)
+        XCTAssertEqual(AlbumPrintRatios.rank(of: 5.0 / 4, for: 1.5), 2)
+        XCTAssertNil(AlbumPrintRatios.rank(of: 2.2, for: 1.5))
+    }
+
+    func testKeepingPrintRatiosLeavesMostCellsExactAndFillsTheSpread() {
+        // El caso del usuario: 20 × 20 a sangre, dos verticales 2:3 y dos apaisadas 3:2.
+        var spec = AlbumSpec(pageWidthMM: 200, pageHeightMM: 200, bleedMM: 3, safetyMM: 5, spineMM: 10, fullBleed: true)
+        spec.keepPrintRatios = true
+        let photos = [photo("a", 2.0 / 3, at: 0), photo("b", 2.0 / 3, at: 10), photo("c", 1.5, at: 20), photo("d", 1.5, at: 30)]
+        let spread = AlbumAutoLayout.bestSpread(photos, spec: spec).spread
+        let aspects = Dictionary(uniqueKeysWithValues: photos.map { ($0.name, $0.info.aspect) })
+        let rects = spread.layout.cellRects(spec)
+        XCTAssertEqual(rects.count, 4)
+        let exact = rects.filter { entry in
+            guard let photo = entry.cell.photo, let aspect = aspects[photo] else { return false }
+            return AlbumPrintRatios.rank(of: entry.rect.width / entry.rect.height, for: aspect) != nil
+        }
+        XCTAssertGreaterThanOrEqual(exact.count, 3, "casi todas en su proporción de copia")
+        // Lleno: lo que ocupan las casillas más los huecos es todo el pliego.
+        let area = rects.map { $0.rect.width * $0.rect.height }.reduce(0, +)
+        XCTAssertGreaterThan(area, 400 * 200 * 0.93)
+        // Ninguna foto cambia de orientación.
+        for entry in rects {
+            guard let photo = entry.cell.photo, let aspect = aspects[photo] else { continue }
+            XCTAssertEqual(aspect > 1, entry.rect.width > entry.rect.height, photo)
+        }
+        // Y sin la opción, el reparto es el de siempre.
+        spec.keepPrintRatios = false
+        XCTAssertEqual(AlbumAutoLayout.bestSpread(photos, spec: spec).spread.layout.cellRects(spec).count, 4)
+    }
+
+    func testPrintRatioSolveRespectsTheGap() {
+        // Dos fotos 2:3 en columnas en una zona de 100 × 100 con 4 mm de hueco: la primera 2:3 exacta
+        // y la segunda se lleva lo que sobra.
+        let a = AlbumCell(photo: "a"), b = AlbumCell(photo: "b")
+        let node = AlbumNode.split(axis: .columns, fractions: [1, 1], children: [.cell(a), .cell(b)])
+        let zone = CGRect(x: 0, y: 0, width: 100, height: 100)
+        let variants = AlbumPrintRatios.variants(of: node, aspects: [2.0 / 3, 2.0 / 3], in: zone, gap: 4, minSize: 10)
+        XCTAssertEqual(variants.count, 2)
+        let rects = variants[1].node.cellRects(in: zone, gap: 4).map(\.rect)
+        XCTAssertEqual(rects[0].width / rects[0].height, 2.0 / 3, accuracy: 0.001)
+        XCTAssertEqual(rects[1].maxX, 100, accuracy: 0.001)
+        XCTAssertEqual(rects[1].minX - rects[0].maxX, 4, accuracy: 0.001)
     }
 }

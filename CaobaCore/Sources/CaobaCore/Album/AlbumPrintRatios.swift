@@ -1,0 +1,115 @@
+import Foundation
+import CoreGraphics
+
+/// «Mantener las proporciones de las fotos»: que cada casilla tenga una proporción «de copia»
+/// para su foto (2:3, 3:4, 4:5, 5:7 o 1:1, giradas si es apaisada) y que solo una foto por
+/// composición se adapte (recortándose) para llenar la página o el pliego.
+public enum AlbumPrintRatios {
+    /// Las proporciones de copia en vertical, en el orden en que se prueban.
+    public static let vertical: [Double] = [2.0 / 3, 3.0 / 4, 4.0 / 5, 5.0 / 7, 1]
+    /// Cuánto se puede alejar una casilla de una proporción para contar como ella (2 %).
+    static let tolerance = 0.02
+    /// Coste por cada puesto que se baja en la lista (la primera, gratis).
+    static let rankCost = 0.3
+    /// Coste de la foto que se adapta si no cae en ninguna proporción de la lista.
+    static let offRatioCost = 1.0
+
+    /// La lista para una foto, sin cambiar su orientación: primero la más cercana a la suya y
+    /// luego las demás en su orden. Una 2:3 empieza por 2:3; una 16:9 (que no está), por 3:2.
+    public static func ladder(for aspect: Double) -> [Double] {
+        let base = aspect > 1 ? vertical.map { 1 / $0 } : vertical
+        guard let closest = base.min(by: { abs(log($0 / aspect)) < abs(log($1 / aspect)) }) else { return base }
+        return [closest] + base.filter { $0 != closest }
+    }
+
+    /// En qué puesto de la lista de la foto cae una casilla de esa proporción (`nil` si en ninguno).
+    public static func rank(of cellAspect: Double, for photoAspect: Double) -> Int? {
+        ladder(for: photoAspect).firstIndex { abs(log(cellAspect / $0)) <= tolerance }
+    }
+
+    // MARK: - Ajustar una rejilla
+
+    /// Ancho de un trozo en función de su alto (`ancho = p · alto + q`) si todas sus casillas
+    /// tienen su proporción fija: la de una casilla es `a · alto`; en columnas se suman; en filas
+    /// se despeja (los huecos entran en `q`).
+    struct Linear {
+        var p: Double
+        var q: Double
+
+        func width(height: Double) -> Double { p * height + q }
+        func height(width: Double) -> Double { (width - q) / max(p, 0.0001) }
+    }
+
+    static func linear(_ node: AlbumNode, targets: [UUID: Double], gap: Double) -> Linear {
+        switch node {
+        case .cell(let cell):
+            return Linear(p: targets[cell.id] ?? 1, q: 0)
+        case .split(let axis, _, let children):
+            let parts = children.map { linear($0, targets: targets, gap: gap) }
+            let gaps = gap * Double(children.count - 1)
+            if axis == .columns {
+                return Linear(p: parts.map(\.p).reduce(0, +), q: parts.map(\.q).reduce(0, +) + gaps)
+            }
+            let inverse = parts.map { 1 / max($0.p, 0.0001) }.reduce(0, +)
+            let shift = parts.map { $0.q / max($0.p, 0.0001) }.reduce(0, +)
+            return Linear(p: 1 / inverse, q: (shift - gaps) / inverse)
+        }
+    }
+
+    /// El árbol con las partes que dejan cada casilla con su proporción de `targets`, salvo la
+    /// casilla `free`, que se lleva lo que sobre de `rect` para llenarlo. `nil` si no cabe (lo que
+    /// sobra es demasiado poco). Las partes se guardan en mm (las fracciones son relativas).
+    static func solve(_ node: AlbumNode, in rect: CGRect, targets: [UUID: Double], free: UUID, gap: Double, minSize: Double) -> AlbumNode? {
+        guard rect.width >= minSize, rect.height >= minSize else { return nil }
+        guard case .split(let axis, _, let children) = node else { return node }
+        let gaps = gap * Double(children.count - 1)
+        let length = (axis == .columns ? rect.width : rect.height) - gaps
+        // Lo que mide cada hijo sin la casilla libre; el que la tiene, lo que sobre.
+        var sizes: [Double?] = children.map { child in
+            guard !child.cells.contains(where: { $0.id == free }) else { return nil }
+            let line = linear(child, targets: targets, gap: gap)
+            return axis == .columns ? line.width(height: rect.height) : line.height(width: rect.width)
+        }
+        let fixed = sizes.compactMap { $0 }.reduce(0, +)
+        if let i = sizes.firstIndex(where: { $0 == nil }) {
+            sizes[i] = length - fixed
+        } else if fixed > 0 {
+            // Sin la casilla libre dentro: se reparte en proporción (ya debería cuadrar).
+            sizes = sizes.map { ($0 ?? 0) * length / fixed }
+        }
+        var offset = axis == .columns ? rect.minX : rect.minY
+        var solved: [AlbumNode] = []
+        for (child, size) in zip(children, sizes) {
+            guard let size, size >= minSize else { return nil }
+            let part = axis == .columns
+                ? CGRect(x: offset, y: rect.minY, width: size, height: rect.height)
+                : CGRect(x: rect.minX, y: offset, width: rect.width, height: size)
+            guard let inner = solve(child, in: part, targets: targets, free: free, gap: gap, minSize: minSize) else { return nil }
+            solved.append(inner)
+            offset += size + gap
+        }
+        return .split(axis: axis, fractions: sizes.map { $0 ?? 0 }, children: solved)
+    }
+
+    /// Las formas de ajustar un árbol a las proporciones de copia de sus fotos (`aspects`, en orden
+    /// de lectura), una por cada casilla que se adapta. Cada una con lo que cuesta su lista (los
+    /// puestos que se bajan y la casilla que no cae en ninguna proporción).
+    static func variants(of node: AlbumNode, aspects: [Double], in rect: CGRect, gap: Double, minSize: Double) -> [(node: AlbumNode, extra: Double)] {
+        let cells = node.cells
+        guard cells.count == aspects.count, !cells.isEmpty else { return [] }
+        var targets: [UUID: Double] = [:]
+        for (cell, aspect) in zip(cells, aspects) { targets[cell.id] = ladder(for: aspect)[0] }
+        var result: [(node: AlbumNode, extra: Double)] = []
+        for free in cells {
+            guard let solved = solve(node, in: rect, targets: targets, free: free.id, gap: gap, minSize: minSize) else { continue }
+            // Lo que cuesta: la casilla que se adapta, según caiga o no en la lista de su foto.
+            var extra = 0.0
+            for (entry, aspect) in zip(solved.cellRects(in: rect, gap: gap), aspects) where entry.cell.id == free.id {
+                let cellAspect = entry.rect.width / max(entry.rect.height, 0.0001)
+                extra += rank(of: cellAspect, for: aspect).map { Double($0) * rankCost } ?? offRatioCost
+            }
+            result.append((solved, extra))
+        }
+        return result
+    }
+}

@@ -37,6 +37,10 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     /// Separación entre las fotos de la rejilla (mm). Cada pliego la puede cambiar
     /// (`AlbumSpread.gapMM`). Los álbumes de antes se leen con 4 mm.
     public var gapMM: Double
+    /// «Mantener las proporciones de las fotos»: el reparto busca que cada casilla tenga una
+    /// proporción de copia para su foto (`AlbumPrintRatios`) y que solo una por composición se
+    /// adapte. Cada pliego lo puede cambiar. Los álbumes de antes se leen sin ella.
+    public var keepPrintRatios: Bool
 
     /// Separación entre casillas por defecto (la de los álbumes de antes).
     public static let defaultGapMM = 4.0
@@ -47,7 +51,7 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     public init(pageWidthMM: Double = 300, pageHeightMM: Double = 300, bleedMM: Double = 3, safetyMM: Double = 10,
                 spineMM: Double = 10, spreads: Int? = nil, singleFirstLast: Bool = false, cover: AlbumCover? = nil, ppi: Int = 300,
                 singlePageExport: AlbumSinglePageExport = .fullSpread, spineWidthMM: Double = 0, fullBleed: Bool = false,
-                gapMM: Double = AlbumSpec.defaultGapMM) {
+                gapMM: Double = AlbumSpec.defaultGapMM, keepPrintRatios: Bool = false) {
         self.pageWidthMM = pageWidthMM
         self.pageHeightMM = pageHeightMM
         self.bleedMM = bleedMM
@@ -61,6 +65,7 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
         self.spineWidthMM = spineWidthMM
         self.fullBleed = fullBleed
         self.gapMM = gapMM
+        self.keepPrintRatios = keepPrintRatios
     }
 
     /// Lee lo guardado siendo tolerante: lo que falte se queda por defecto.
@@ -80,14 +85,16 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
         spineWidthMM = try c.decodeIfPresent(Double.self, forKey: .spineWidthMM) ?? 0
         fullBleed = try c.decodeIfPresent(Bool.self, forKey: .fullBleed) ?? false
         gapMM = try c.decodeIfPresent(Double.self, forKey: .gapMM) ?? Self.defaultGapMM
+        keepPrintRatios = try c.decodeIfPresent(Bool.self, forKey: .keepPrintRatios) ?? false
     }
 
-    /// Las medidas con las que se maqueta este pliego: las del álbum, con su «a sangre» o no y su
-    /// separación entre fotos si el pliego las ha cambiado.
+    /// Las medidas con las que se maqueta este pliego: las del álbum, con su «a sangre» o no, su
+    /// separación entre fotos y si mantiene las proporciones, si el pliego las ha cambiado.
     public func forSpread(_ spread: AlbumSpread?) -> AlbumSpec {
         var copy = self
         if let value = spread?.fullBleed { copy.fullBleed = value }
         if let value = spread?.gapMM { copy.gapMM = value }
+        if let value = spread?.keepPrintRatios { copy.keepPrintRatios = value }
         return copy
     }
 
@@ -112,9 +119,16 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
         return CGRect(x: inset, y: inset, width: spreadSize.width - inset * 2, height: pageHeightMM - inset * 2)
     }
 
-    /// Zona donde van las casillas en una página (el margen también va junto al lomo, salvo a sangre).
+    /// Zona donde van las casillas en una página (el margen también va junto al lomo). A sangre,
+    /// la página entera al corte salvo junto al lomo, donde se deja media separación entre fotos:
+    /// así las de las dos páginas no se juntan en el pliegue.
     public func pageContent(_ side: AlbumPageSide) -> CGRect {
-        pageRect(side).insetBy(dx: contentInset, dy: contentInset)
+        guard fullBleed else { return pageRect(side).insetBy(dx: contentInset, dy: contentInset) }
+        let page = pageRect(side)
+        let half = spineWidthMM > 0 ? 0 : gapMM / 2
+        return side == .left
+            ? CGRect(x: page.minX, y: page.minY, width: page.width - half, height: page.height)
+            : CGRect(x: page.minX + half, y: page.minY, width: page.width - half, height: page.height)
     }
 
     /// Lo de dentro del margen de seguridad de una página, a sangre o no: la línea discontinua del

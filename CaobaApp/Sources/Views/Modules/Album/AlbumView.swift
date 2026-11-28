@@ -456,7 +456,8 @@ private struct AlbumSpreadEditor: View {
                 || state["album.bleed"] != nil || state["album.export"] != nil || state["album.retoggle"] != nil
                 || state["album.undo"] != nil || state["album.manualtest"] != nil || state["album.emptytest"] != nil || state["album.celltest"] != nil || state["album.striptest"] != nil || state["album.count"] != nil || state["album.addone"] != nil || state["album.swaptest"] != nil
                 || state["album.spreadBleed"] != nil || state["album.shuffle"] != nil || state["album.free"] != nil
-                || state["album.movecol"] != nil || state["album.gap"] != nil else { return }
+                || state["album.movecol"] != nil || state["album.gap"] != nil
+                || state["album.ratios"] != nil || state["album.stripdrop"] != nil else { return }
         // Se espera a que acaben el análisis y el reparto (y a que `album.spread` elija el pliego).
         try? await Task.sleep(for: .seconds(2))
         for _ in 0..<60 where appState.album.pendingAnalysis > 0 || appState.album.isRelayouting { try? await Task.sleep(for: .milliseconds(250)) }
@@ -580,6 +581,15 @@ private struct AlbumSpreadEditor: View {
                 selectedCell = items[1].cell.id
             }
         }
+        // `album.stripdrop=1`: suelta en la tira la primera foto del pliego 3 entre la primera y la
+        // segunda del pliego 1 (como arrastrándola entre ellas).
+        if state["album.stripdrop"] != nil, let doc = album.document, doc.spreads.count > 2,
+           let photo = doc.spreads[2].photos.first, doc.spreads[0].photos.count > 1,
+           let gap = doc.photos.firstIndex(of: doc.spreads[0].photos[1]) {
+            album.insertFromStrip(photo, gap: gap, into: 0)
+        }
+        // `album.ratios=1`: cambia «mantener las proporciones» en el pliego que se ve.
+        if state["album.ratios"] != nil { album.toggleSpreadPrintRatios(index) }
         // `album.gap=N`: separación de N mm en el pliego que se ve.
         if let gap = state["album.gap"].flatMap(Double.init) { album.setSpreadGap(gap, forSpread: index) }
         // `album.movecol=1`: lleva la columna de la primera casilla un paso a la derecha.
@@ -748,6 +758,15 @@ private struct AlbumSpreadEditor: View {
             .fixedSize()
             .disabled(spread.layout.isFree || spread.layout.cells.count < 2)
             .caobaTip(tip("Separación", "Lo que se separan las fotos de este pliego (de 0 a 10 mm). Empieza con la del álbum."))
+            // Mantener las proporciones de las fotos en este pliego (empieza con lo del álbum).
+            Button { album.toggleSpreadPrintRatios(index) } label: {
+                toolLabel(spec.keepPrintRatios ? "Proporciones" : "Libres", short: spec.keepPrintRatios ? "Prop." : "Libres",
+                          systemImage: spec.keepPrintRatios ? "aspectratio.fill" : "aspectratio", mode: mode)
+            }
+            .disabled(spread.layout.isFree || spread.layout.cells.isEmpty)
+            .caobaTip(tip(spec.keepPrintRatios ? "Proporciones" : "Libres", spec.keepPrintRatios
+                          ? "Este pliego mantiene las proporciones de copia de las fotos (2:3, 3:4, 4:5, 5:7 o 1:1). Pulsa para recomponerlo sin mantenerlas."
+                          : "Las casillas de este pliego toman la forma que mejor llena el pliego. Pulsa para recomponerlo manteniendo las proporciones de copia de las fotos."))
             // Pliego libre: sin rejilla, cada foto en un marco que se mueve y se estira a mano.
             Button { album.makeFree(index) } label: {
                 toolLabel("Libre", short: "Libre", systemImage: "rectangle.on.rectangle.angled", mode: mode)
@@ -1104,7 +1123,7 @@ private struct AlbumBottomBlock: View {
             }
             HStack {
                 Text("Tira del álbum").font(.headline)
-                Text("Suelta una foto entre dos para cambiar el orden, o encima de otra para intercambiarlas. También puedes soltarla en una casilla del pliego.")
+                Text("Suelta una foto entre dos para meterla en ese pliego (y sacarla del suyo), o encima de otra para intercambiarlas. También puedes soltarla en una casilla del pliego.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             AlbumStrip(document: document)
@@ -1145,16 +1164,28 @@ private struct SpreadDropTarget: ViewModifier {
 private struct AlbumStrip: View {
     @Environment(AppState.self) private var appState
     let document: AlbumDocument
-    /// Lo que se ilumina mientras se arrastra: una franja entre fotos (reordenar) o una foto (intercambiar).
+    /// Lo que se ilumina mientras se arrastra: una franja entre fotos (meterla en ese pliego) o una
+    /// foto (intercambiar).
     @State private var targetGap: Int?
     @State private var targetPhoto: String?
+    /// Soltada en el límite entre dos pliegos: a cuál va (se pregunta).
+    @State private var boundaryDrop: BoundaryDrop?
+
+    struct BoundaryDrop: Identifiable {
+        let photo: String
+        let gap: Int
+        let before: Int
+        let after: Int
+        var id: String { photo + "\(gap)" }
+    }
 
     /// Las fotos que se arrastran (solo las del álbum).
     private func dragged(_ items: [String]) -> [String] {
         items.compactMap { $0.hasPrefix("album:") ? String($0.dropFirst(6)) : nil }
     }
 
-    /// Franja fina entre dos fotos: soltar aquí cambia el orden.
+    /// Franja fina entre dos fotos: soltar aquí mete la foto en el pliego de esas dos (una más en
+    /// él y una menos en el de donde sale); en el límite entre dos pliegos, pregunta a cuál.
     private func gap(_ index: Int) -> some View {
         ZStack {
             Color.clear
@@ -1163,9 +1194,21 @@ private struct AlbumStrip: View {
         .frame(width: 10, height: 60)
         .contentShape(Rectangle())
         .dropDestination(for: String.self) { items, _ in
-            let offsets = IndexSet(dragged(items).compactMap { document.photos.firstIndex(of: $0) })
-            guard !offsets.isEmpty else { return false }
-            appState.album.movePhotos(from: offsets, to: index)
+            let album = appState.album
+            guard let photo = dragged(items).first, document.photos.contains(photo) else { return false }
+            let spreads = album.stripGapSpreads(index, moving: photo)
+            switch (spreads.before, spreads.after) {
+            case let (before?, after?) where before != after:
+                boundaryDrop = BoundaryDrop(photo: photo, gap: index, before: before, after: after)
+            case let (before?, _):
+                album.insertFromStrip(photo, gap: index, into: before)
+            case let (nil, after?):
+                album.insertFromStrip(photo, gap: index, into: after)
+            default:
+                // Entre fotos sin colocar: solo cambia el orden, como antes.
+                let offsets = IndexSet(dragged(items).compactMap { document.photos.firstIndex(of: $0) })
+                album.movePhotos(from: offsets, to: index)
+            }
             return true
         } isTargeted: { inside in
             if inside { targetGap = index } else if targetGap == index { targetGap = nil }
@@ -1232,6 +1275,14 @@ private struct AlbumStrip: View {
             .padding(.vertical, 2)
         }
         .frame(height: 66)
+        .confirmationDialog(Text("¿A qué pliego va la foto?"), isPresented: Binding(get: { boundaryDrop != nil }, set: { if !$0 { boundaryDrop = nil } }),
+                            presenting: boundaryDrop) { drop in
+            Button(L("Al final del pliego \(drop.before + 1)")) { album.insertFromStrip(drop.photo, gap: drop.gap, into: drop.before) }
+            Button(L("Al principio del pliego \(drop.after + 1)")) { album.insertFromStrip(drop.photo, gap: drop.gap, into: drop.after) }
+            Button("Cancelar", role: .cancel) {}
+        } message: { _ in
+            Text("La has soltado entre dos pliegos. Ese pliego tendrá una foto más y el de donde sale, una menos.")
+        }
     }
 
     private func folderURL(_ name: String) -> URL {
