@@ -57,6 +57,50 @@ public enum AlbumExport {
         return result.sorted { $0.ppi < $1.ppi }
     }
 
+    // MARK: - Caras en peligro
+
+    /// Dónde está en peligro una cara: cerca del corte (la guillotina puede llevársela) o en la
+    /// franja del lomo (se pierde en el pliegue).
+    public enum FaceRisk: Sendable, Equatable {
+        case cut, spine
+    }
+
+    /// Una foto con una cara en peligro.
+    public struct FaceIssue: Sendable, Equatable {
+        /// Pliego (desde 0), o `coverIndex` si es la portada.
+        public var spread: Int
+        public var photo: String
+        public var risk: FaceRisk
+    }
+
+    /// Si alguna cara de la foto de esta casilla cae a menos del margen de seguridad del borde
+    /// exterior (`.cut`) o en la franja del lomo (`.spine`). `rect` es lo que se dibuja de la casilla
+    /// (`drawRects`), en mm. Solo con fotos ya analizadas; si hay de las dos, manda el corte.
+    public static func faceRisk(cell: AlbumCell, rect: CGRect, spec: AlbumSpec, info: [String: AlbumPhotoInfo]) -> FaceRisk? {
+        guard let photo = cell.photo, let photoInfo = info[photo], let faces = photoInfo.faces, !faces.isEmpty else { return nil }
+        let focus = cell.focus ?? photoInfo.focus ?? CGPoint(x: 0.5, y: 0.5)
+        let placed = AlbumAutoLayout.faceRects(faces, photoAspect: photoInfo.aspect, rect: rect, focus: focus, zoom: cell.scale)
+        // Medio milímetro de holgura, para que una cara justo en el borde de la zona no cuente.
+        let safe = spec.spreadSafeZone.insetBy(dx: -0.5, dy: -0.5)
+        if placed.contains(where: { !safe.contains($0) }) { return .cut }
+        if placed.contains(where: { $0.intersects(spec.spineStrip) }) { return .spine }
+        return nil
+    }
+
+    /// Las fotos con alguna cara en peligro en estos pliegos (todos si `spreads` es `nil`).
+    public static func faceIssues(in document: AlbumDocument, spreads: [Int]? = nil) -> [FaceIssue] {
+        var result: [FaceIssue] = []
+        for index in spreads ?? pieces(of: document) {
+            guard let piece = piece(index, of: document) else { continue }
+            for entry in piece.spread.layout.drawRects(piece.spec, pageOnly: piece.pageOnly != nil) {
+                guard let photo = entry.cell.photo,
+                      let risk = faceRisk(cell: entry.cell, rect: entry.rect, spec: piece.spec, info: document.info) else { continue }
+                result.append(FaceIssue(spread: index, photo: photo, risk: risk))
+            }
+        }
+        return result
+    }
+
     // MARK: - Piezas del álbum
 
     /// Lo que se exporta: la portada (si la lleva) y los pliegos, en orden.
@@ -73,7 +117,8 @@ public enum AlbumExport {
         }
         guard document.spreads.indices.contains(index) else { return nil }
         let side = document.singleSide(ofSpread: index)
-        return (document.spreads[index], document.spec, document.spec.singlePageExport == .pageOnly ? side : nil)
+        let spread = document.spreads[index]
+        return (spread, document.spec.forSpread(spread), document.spec.singlePageExport == .pageOnly ? side : nil)
     }
 
     // MARK: - Dibujo

@@ -5835,3 +5835,330 @@ Cambiar el tooltip de macOS por uno propio **solo en los iconos de la fila del p
 
 ### 6. Pendiente de comprobar
 - Nada especial; comprobado con capturas a 2200, 1800, 1440 y 1100 pt.
+
+## 2026-11-28 — Fotos a sangre y margen de seguridad para caras
+
+### 1. La petición tal como se ha entendido
+Que las fotos de los pliegos puedan ir **a sangre**, como hacen los laboratorios: hasta el filo, sin el marco blanco exterior. El margen de seguridad pasa a ser una zona donde no deben quedar **caras**, en vez de un hueco vacío.
+
+- **Opción del tipo de álbum** (Ajustes › Álbumes y «Ajustes del álbum»): «Fotos hasta el borde (a sangre)» o «Con margen blanco».
+  - Los tipos nuevos empiezan a sangre.
+  - Los tipos y álbumes que ya existen siguen con margen blanco hasta que se cambie.
+- **Cada pliego se puede cambiar**: un botón en la fila del pliego para ponerlo a sangre o con margen, distinto de lo que diga el tipo. Entra en ⌘Z.
+- **En un pliego a sangre**:
+  - Las casillas que tocan el borde exterior se estiran hasta el filo del sangrado. Las que tocan el lomo llegan hasta su línea (apertura plana).
+  - La separación entre fotos no cambia.
+  - La opción «A sangre» de cada casilla solo tiene sentido en los pliegos con margen, donde se queda como está.
+  - La portada no cambia.
+- **Zona sin caras**: en los pliegos a sangre es el margen de seguridad del tipo (sin campo nuevo), por los bordes exteriores. Junto al lomo manda la franja del lomo, como ahora.
+  - El reparto automático y las composiciones evitan dejar caras en esa zona.
+- **Aviso**: si aun así una cara cae en la zona de corte o en la franja del lomo (por ejemplo al encuadrar a mano), la casilla lleva una etiqueta naranja como la de los ppp («Cara en el corte» / «Cara en el lomo»). Sale también en la lista de avisos antes de exportar.
+- **Exportación**: dibuja exactamente lo que se ve (las fotos a sangre llegan al filo de la imagen exportada).
+
+*Confirmación:* sí. Plan aprobado («dale»).
+
+### 2. Preguntas y respuestas
+- **Contexto:** el usuario pega dos textos sobre margen de corte, sangrado y seguridad (margen de seguridad de 2–5 mm, hasta 1–2 cm para caras y textos; fotos a sangre extendidas hasta el filo; pliegue central sin caras; guías de corte y de seguridad; 300 ppp).
+- **P1. ¿Qué se quiere cambiar a partir de esos textos?** — «Fotos a sangre»: las fotos que tocan el borde exterior llegan solas hasta el filo del sangrado. El margen de seguridad deja de ser un hueco blanco y pasa a ser una zona donde no deben quedar caras: el reparto lo evita y el editor avisa.
+- **P2. ¿A sangre siempre, o se elige en el tipo de álbum?** — Es una opción del tipo de álbum, y luego cada pliego se puede cambiar.
+- **P3. En un pliego a sangre, ¿qué pasa junto al lomo?** — Las fotos de cada página llegan hasta la línea del lomo (apertura plana). La franja del lomo sigue evitando caras.
+- **P4. ¿Qué distancia del corte es la «zona sin caras» en los pliegos a sangre?** — El margen de seguridad que ya tiene el tipo; no hay campo nuevo.
+- **P5. ¿Cómo se avisa si una cara cae en la zona de corte o en el lomo?** — Etiqueta naranja en la casilla, como la de los ppp, y en la lista de avisos al exportar.
+
+### 3. Fuentes analizadas
+- `AlbumSpec.swift`, `AlbumLayout.swift` (`drawRects`, `bled`, `AlbumSpread`), `AlbumAutoLayout.swift` (`Planner`, `cellCost`, `spineCost`, `whiteSpace`), `AlbumExport.swift`, `AlbumEditing.swift` (guías sobre `pageContent`/`spreadContent`), `AlbumWorkspace.swift`, `AlbumView.swift`, `SpreadEditorCanvas.swift`, `SpreadCanvas.swift` y `AlbumSpecForm.swift` (v3.30.1).
+
+### 4. Decisiones
+- **Un solo interruptor en las medidas** (`AlbumSpec.fullBleed`). A sangre, la zona de las casillas pasa a ser la página al corte (`contentInset` = 0). Como todo (guías, igualar, plantillas, encuadre, reparto, exportación) trabaja sobre esa zona, nada de eso ha hecho falta tocarlo.
+- **El cambio por pliego** es `AlbumSpread.fullBleed: Bool?` y `spec.forSpread(spread)`, aplicado en los pocos sitios por los que pasan las medidas de un pliego. Si queda igual que el álbum se guarda `nil`.
+- **Cambiar un pliego pone candado**: es un retoque a mano. Si se quita el candado, el siguiente reparto lo rehace con lo del álbum (el cambio se pierde, a propósito).
+- **Tipos nuevos a sangre; lo de antes, con margen.** Así no cambia ningún álbum que ya exista.
+- **Zona sin caras** = margen de seguridad (P4).
+  - En el reparto cuesta 8 por cara, igual que una cara en el lomo.
+  - Los avisos usan el margen por fuera y la franja del lomo por dentro.
+  - Las fotos sin analizar no avisan.
+- **El blanco cuesta más a sangre**. En la primera prueba, el pliego 3 salía con las fotos al filo por arriba y por abajo y franjas blancas a los lados, porque el reparto prefería no recortar. Con el blanco a 6 en vez de 1,5 llena la página.
+- **La opción «A sangre» por casilla** solo sale en los pliegos con margen; a sangre ya va todo.
+- **La portada no cambia**: `coverSpec` no copia `fullBleed`.
+
+### 5. Alternativas descartadas
+- Estirar solo las casillas del borde (sin cambiar la zona): las del borde quedaban más grandes que las de dentro y una rejilla igualada dejaba de serlo.
+- Un campo aparte «Margen para caras»: descartado en P4.
+- Avisar también de las fotos sin analizar, suponiendo el centro como en el lomo: junto al borde casi nunca cae el centro y daría avisos sin sentido.
+
+### 6. Pendiente de comprobar
+- Probar a mano el botón «A sangre / Con margen» con ⌘Z, cambiar la opción en «Ajustes del álbum» de un álbum ya hecho y la hoja de avisos con caras. En la prueba, la exportación del pliego 3 salió bien: fotos hasta el filo y sin franja en el lomo.
+- Ajustar `bleedWhiteSpaceCost` si con otros juegos de fotos recorta demasiado.
+- Al terminar una exportación lanzada con el gancho `album.export`, la app de prueba se quedó con una hoja abierta y no se cerró sola. Hubo que cerrarla a mano; no afecta al uso normal.
+
+
+## 2026-11-28 — Repartir de nuevo al azar (otra distribución)
+
+### 1. La petición tal como se ha entendido
+Una acción **«Otra distribución…»** en el desplegable de «Repartir» de la cabecera del álbum. Abre un diálogo pequeño y, al aceptar, reparte de nuevo con algo de azar para que salga una distribución distinta a la de ahora, pero siempre entre opciones buenas: nada de verticales en casillas apaisadas, caras en el lomo o casillas enanas.
+
+En el diálogo se elige:
+- **Qué cambia**:
+  - *Cortes y composiciones*: las fotos siguen en el orden de la tira; cambia cuántas van en cada pliego y cómo se colocan.
+  - *Solo composiciones*: cada pliego conserva sus fotos y solo cambia cómo se colocan.
+  - *También el orden*: además se mezclan las fotos y la tira cambia. Aquí se elige además cuánto se mezclan: *dentro de cada momento* (solo las hechas a la vez, sin un salto de tiempo grande entre ellas) o *todo mezclado*.
+- **Desde dónde**: *todo el álbum* o *desde este pliego* hacia adelante.
+
+Reglas:
+- Respeta los candados, igual que «Repartir»: lo que tiene candado no se mueve.
+- Se aplica al momento y se deshace con ⌘Z. Volver a pedirla da otra distinta.
+- El diálogo recuerda lo elegido la última vez.
+- Funciona igual con el reparto automático marcado o no. Lo que deja no se mueve hasta el siguiente cambio, como cualquier reparto.
+
+*Confirmación:* sí.
+
+### 2. Preguntas y respuestas
+- **Contexto:** «una vez que tengo generado un álbum, con unos pliegos y fotos ya distribuidas, ¿habría forma de tener un modo de repartir de nuevo de forma aleatoria y que nos ofrezca otra distribución?». Hoy «Repartir» es determinista: siempre elige la opción de menor coste.
+- **P1. ¿Qué puede cambiar al pedir otra distribución (cortes y composiciones, solo composiciones, también el orden)?** — Que la app pregunte qué modo se quiere: se ofrecen los tres al pedirla.
+- **P2. ¿Respeta los candados?** — Sí, igual que «Repartir»: lo que tiene candado no se mueve.
+- **P3. ¿Desde dónde: todo el álbum o desde el pliego que se ve?** — Se elige en el diálogo, junto al modo.
+- **P4. En el modo que cambia el orden, ¿cuánto se mezclan las fotos (dentro de cada momento o todo)?** — También se pregunta en el diálogo.
+- **P5. ¿Cómo se ve el resultado?** — Se aplica al momento y se deshace con ⌘Z; volver a pulsar da otra. El diálogo recuerda lo elegido.
+
+### 3. Fuentes analizadas
+- `AlbumAutoLayout.swift` (`redistribute`, `solveRun`, `Planner.segmentCost`, `bestSpread`, `ranked`, `alternatives`, `composedOptions`) y `AlbumWorkspace.swift` (`redistribute(from:)`, `record`) (v3.30.1 con lo de sangre sin publicar).
+
+### 4. Decisiones
+- **El azar va dentro del reparto de siempre**, no en un reparto aparte.
+  - Cada trozo posible de la tira recibe un ruido que depende de la semilla y de su primera foto, y así cambian los cortes.
+  - En cada pliego se elige al azar entre las composiciones que no cuestan más de 1,5 sobre la mejor.
+  - Lo malo (vertical en casilla apaisada, caras en el lomo o en el corte, casillas enanas) cuesta 8 o más, así que no entra.
+- **Una semilla nueva en cada petición** (`UInt64.random`), y la semilla manda en todo el cálculo. Así una misma petición es coherente y los tests son repetibles.
+- **«Solo composiciones»** reutiliza «Otras composiciones» de cada pliego: una al azar entre las 4 mejores que no sea la que tiene.
+- **«También el orden»** baraja la tira y luego reparte con variación.
+  - Las fotos de pliegos con candado y las fijadas no se mueven de su sitio.
+  - Un «momento» son fotos seguidas con menos de 2 minutos entre ellas (`momentGap`).
+- **El diálogo recuerda lo elegido** (`@AppStorage`), como se pidió.
+
+### 5. Alternativas descartadas
+- Barajar sin más y repartir: saldrían composiciones malas. Con el ruido acotado, el azar solo elige entre buenas.
+- Vista previa antes de aplicar: descartada en P5 (se aplica y se deshace con ⌘Z).
+- Una semilla fija por álbum que avanza con cada petición: no aporta nada a quien la usa y complica.
+
+### 6. Pendiente de comprobar
+- Ver el diálogo a mano: la herramienta de capturas solo toma la ventana principal, no las hojas.
+- Si la variación se queda corta (en la prueba, con «Cortes y composiciones», cambiaron 3 de 6 pliegos), se puede subir `segmentNoise` o `layoutTolerance`.
+
+
+## 2026-11-28 — Editor como el de los laboratorios: sangrado rayado, reglas, líneas de seguridad y fotos libres
+
+### 1. La petición tal como se ha entendido
+**Fase 1, solo lo visual del pliego grande del editor:**
+- **Sangrado**: la franja de alrededor del pliego, entre el corte y el borde del sangrado, se dibuja con rayas diagonales finas en rojo claro, como en la captura. Hoy es un naranja liso. Las fotos a sangre siguen pintándose encima. En las miniaturas no cambia nada.
+- **Reglas en cm**: arriba y a la izquierda del pliego, con marcas cada mm y números cada 2 cm (más espaciados si el pliego se ve pequeño).
+  - El 0 está en la línea de corte, así que el sangrado queda en negativo.
+  - Un botón con su globo de ayuda («Reglas») las enseña u oculta, y la app lo recuerda.
+- **Líneas de seguridad**: en gris discontinuo, con menos opacidad que ahora.
+- La franja del lomo y la línea del lomo se quedan como están.
+
+**Fase 2, el pliego libre**: más adelante, con sus propias preguntas.
+
+*Confirmación:* «dale». Con lo poco que había que hacer, se tomó como visto bueno de la petición y del plan a la vez. El plan quedó en: rayas en `SpreadBackground`, gris en `SpreadGuidesOverlay`, `SpreadRulers` nuevo y botón en la fila del pliego.
+
+### 2. Preguntas y respuestas
+- **Contexto:** el usuario enseña una captura de un editor de álbumes online de laboratorio y pide:
+  - que las franjas alrededor del pliego son el sangrado y se reflejen igual (rayadas en diagonal, en rojo claro);
+  - reglas en cm (arriba y a la izquierda) que se puedan ver u ocultar;
+  - las líneas de seguridad en otro color y con menos opacidad;
+  - en un pliego **sin rejilla**, poder añadir fotos libremente, estirarlas desde cualquier esquina y moverlas a cualquier sitio, incluso fuera del lienzo (esa parte no se ve; solo el borde, para saber dónde está la foto).
+- **P1. ¿Todo junto o por fases?** — Dos fases: primero lo visual (sangrado rayado, reglas, líneas de seguridad); después, con sus propias preguntas, el pliego libre.
+- **P2. ¿De qué color son las líneas de seguridad?** — Gris (discontinuo, con menos opacidad).
+- **P3. ¿Dónde empieza el 0 de las reglas?** — En la línea de corte (el sangrado queda en negativo).
+
+### 3. Fuentes analizadas
+- `SpreadCanvas.swift` (`SpreadGeometry`, `SpreadBackground`, `SpreadGuidesOverlay`), `SpreadEditorCanvas.swift`, `Views/Shared/Theme.swift` (`Stripes`) y la fila del pliego en `AlbumView.swift`.
+
+### 4. Decisiones
+- **Rayas**: se reutiliza `Stripes`, con separación y grosor configurables (por defecto, igual que antes). Para el sangrado son finas (0,7 pt cada 4 pt) y en rojo claro.
+- **Reglas fuera del pliego**: el editor deja una banda de 18 pt y las reglas calculan la misma geometría. Así no hay que tocar nada de lo que se arrastra (guías, encuadre, clic derecho), porque sigue en las coordenadas del pliego.
+- **Escalones de marcas y números** según los puntos por mm, para que no se amontonen al ver el pliego pequeño.
+- **El botón de las reglas** es un icono que se pone en rojo al estar activadas. La primera versión, un `Toggle` con estilo de botón, salía como una píldora roja rara.
+- **Las reglas empiezan activadas.**
+
+### 5. Alternativas descartadas
+- Reglas encima del pliego (tapando el borde): taparían justo el sangrado que se quiere ver.
+- Números cada cm siempre: con el pliego pequeño se pisan.
+
+### 6. Pendiente de comprobar
+- **Fase 2 (pliego libre)**: fotos sin rejilla que se mueven, se estiran desde las esquinas y pueden salirse del lienzo. Queda para su propio análisis.
+
+
+## 2026-11-28 — Pliego libre (fase 2 del editor como el de los laboratorios)
+
+### 1. La petición tal como se ha entendido
+Un **pliego libre**: sin rejilla, con las fotos en marcos sueltos que se mueven y se estiran a mano, como en los editores de los laboratorios.
+
+- **Cómo se activa**: con un botón «Libre» en la fila del pliego. Cada casilla de la rejilla pasa a ser un marco suelto en el mismo sitio, con su foto y su encuadre. Si se elige una composición o una plantilla, el pliego vuelve a tener rejilla. Todo entra en ⌘Z.
+- **Libre = con candado**: el reparto automático no lo toca. Si se le quita el candado, el siguiente reparto le vuelve a poner rejilla, como a cualquier pliego.
+- **Mover**: se arrastra la foto a cualquier sitio, incluso fuera del pliego.
+  - Lo que se sale del borde del sangrado no se ve ni se exporta; queda solo el contorno, para saber dónde está.
+  - Arrastrar en un pliego libre **siempre mueve el marco**. Para cambiar fotos entre marcos se suelta una desde la tira o la carpeta encima (pregunta, como ahora) o se usa el menú de la foto. El doble clic sigue siendo para encuadrar.
+- **Estirar**: con tiradores en las cuatro esquinas y en los cuatro lados.
+  - Por defecto mantiene la proporción del marco.
+  - Con Mayús se deforma el marco y la foto se recorta dentro, como en una casilla.
+- **Imán**: los bordes y el centro del marco se imantan al corte, al borde del sangrado, al margen de seguridad, al lomo y a los bordes y centros de las otras fotos. Sale una línea que lo indica. Con ⌘ pulsado no se imanta.
+- **Solapes**: se permiten. La última foto tocada va encima, y el menú de la foto tiene «Traer al frente» y «Enviar al fondo».
+- **Soltar una foto nueva** en un hueco del pliego libre: aparece donde se suelta, a un cuarto de página aproximadamente y con su proporción. Encima de otra foto pregunta qué hacer, como ahora.
+- **Lo que sigue igual**: el número de fotos, el aviso de ppp, el de caras en el corte o el lomo, a sangre o con margen y la exportación. Lo que se ve es lo que se exporta.
+- **Lo que no aplica** en un pliego libre: igualar, ajustar a las fotos, dividir, fusionar o quitar casilla (en su lugar, «Quitar foto»), ni las guías entre casillas.
+
+*Confirmación:* «dale», con la duda resuelta: arrastrar mueve el marco.
+
+### 2. Preguntas y respuestas
+- **Contexto:** «en un pliego que no tiene definido un grid, puedes añadir fotos libremente, estirarlas desde cualquier esquina, moverlas a cualquier posición (incluso saliendo del lienzo, esa parte no se ve, solo el borde para saber dónde está la foto)».
+- **P1. ¿Cuándo es libre un pliego?** — Se elige por pliego: un botón «Libre» en la fila del pliego convierte la rejilla en fotos sueltas (cada casilla pasa a ser un marco que se puede mover y estirar). Se vuelve a rejilla eligiendo una composición o una plantilla.
+- **P2. Al estirar desde una esquina, ¿qué pasa con la proporción?** — Por defecto la mantiene; con Mayús se deforma el marco (y la foto se recorta dentro).
+- **P3. ¿Se pueden solapar las fotos?** — Sí: la última tocada va encima, y el menú de la foto tiene «Traer al frente» y «Enviar al fondo».
+- **P4. ¿Se imantan los bordes al mover o estirar?** — Sí, con guías: al corte, al borde del sangrado, al margen de seguridad, al lomo y a los bordes y centros de las otras fotos, con una línea que lo indica; con ⌘ no se imanta.
+- **P5. ¿Qué pasa con el reparto automático y al soltar una foto nueva?** — Libre = con candado (el reparto no lo toca). Una foto soltada en un hueco aparece donde se suelta, a un cuarto de página y con su proporción; encima de otra, pregunta como ahora.
+
+### 3. Fuentes analizadas
+- `AlbumLayout.swift` (`AlbumSpreadLayout`, `drawRects`, `cellRects`), `AlbumEditing.swift` (guías, `updatingCell`, `changingBlock`, `removing`), `AlbumExport.swift` (`render`), `AlbumWorkspace.swift` (`dropOnSpread`, `setLayout`, `cellAction`), `SpreadEditorCanvas.swift` y `SpreadCanvas.swift`.
+
+### 4. Decisiones
+- **Un caso más del enum** (`.free`) en vez de un tipo aparte. Todo lo que recorre casillas (avisos, exportación, candados, intercambios, encuadre) sigue funcionando sin cambios, y los ficheros de antes se leen igual.
+- **Los marcos guardan su rectángulo en mm del pliego**, no en fracciones de una zona. Por eso no se estiran al cambiar a sangre o a margen: están donde se pusieron.
+- **Recortar lo que se sale**: en pantalla con una máscara del tamaño del sangrado, en la exportación por el propio lienzo, y los contornos encima sin recortar. Se comprobó exportando: la foto medio fuera queda cortada en el filo y la de encima se pinta encima.
+- **Arrastrar siempre mueve el marco**: la duda que quedó resuelta al confirmar. Las fotos se cambian soltando desde la tira o la carpeta, o con el menú.
+- **La foto movida o estirada pasa al frente** al soltarla («la última tocada va encima», P3). Un clic solo la elige, para no llenar ⌘Z de pasos.
+- **Imán**: a 6 puntos de pantalla, para que se comporte igual con cualquier zoom. Con ⌘ no se imanta.
+- **Las miniaturas también recortan al sangrado**: en la primera prueba, la foto que salía del pliego se veía fuera de su miniatura.
+
+### 5. Alternativas descartadas
+- Un pliego libre como un tipo nuevo de pliego, aparte de la composición: habría que repetir en otro sitio toda la lógica de casillas.
+- Fracciones de la página en vez de mm: un marco que se sale del pliego no tiene buena representación en fracciones.
+- Pasar al frente con un simple clic: cada clic sería un paso de ⌘Z.
+
+### 6. Pendiente de comprobar
+- Probar a mano arrastrar y estirar con el ratón: el imán, Mayús, ⌘, los tiradores pequeños y soltar una foto de la tira en un hueco del pliego libre. Las capturas solo enseñan el resultado.
+- El aviso de ppp en un marco muy estirado se calcula igual que en una casilla.
+
+## 2026-11-28 — Elegir «libre» en un pliego nuevo antes de meter fotos
+
+### 1. La petición tal como se ha entendido
+«En un nuevo pliego debería poder seleccionar previamente, antes de meter alguna foto, si es libre, porque si no siempre me ajusta las dimensiones de la primera foto que añado.» El botón «Libre» estaba desactivado en los pliegos vacíos. Ahora se puede pasar a libre un pliego vacío y cada foto que entre se queda suelta. *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumView.swift` (botón «Libre»), `SpreadEditorCanvas.swift` (aviso del pliego vacío) y `AlbumWorkspace.swift` (`makeFree`, `dropOnSpread`).
+
+### 4. Decisiones
+- «Libre» se puede elegir también con el pliego vacío (`.free([])`), y el aviso del pliego vacío trae un botón «Pliego libre». Un pliego libre sin fotos enseña su propio aviso: «suelta aquí fotos…».
+- Al pasar a libre se olvida el número de fotos pedido (`manualCount`): era para la rejilla y en un pliego vacío dejaba «pendiente».
+- Una foto que entra sin punto (soltada en la miniatura) va al centro de la página con menos fotos. En la primera prueba caía en el centro del pliego, encima del lomo, y salía «Cara en el lomo».
+
+### 5. Alternativas descartadas
+- Que «Añadir pliego» pregunte si el pliego nuevo es libre o con rejilla: un paso más cada vez, y con el botón basta.
+
+### 6. Pendiente de comprobar
+- Un álbum nuevo sin ningún pliego enseña «Sin fotos en el álbum», sin pliego que pasar a libre. Para empezar libre hay que añadir un pliego (en manual) o meter una foto y pasarlo después.
+
+## 2026-11-28 — Imán a la línea de corte al estirar desde una esquina
+
+### 1. La petición tal como se ha entendido
+Al estirar un marco del pliego libre desde la esquina de abajo, el borde de abajo no se pegaba a la línea de corte. *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumFree.swift` (`resizingFree`).
+
+### 4. Decisiones
+- **La causa**: con la proporción mantenida, desde una esquina mandaba el sentido que más crecía (el ancho, en una foto apaisada que se arrastra en diagonal) y se tiraba el imán del otro sentido. El borde de abajo nunca podía pegarse.
+- **El arreglo**: primero se calcula el marco con su proporción, sin imán. Después se mira qué borde que se mueve (de lado o de arriba/abajo) queda más cerca de una línea, y se recalcula haciendo mandar ese sentido para que caiga justo en ella. Sin proporción, cada borde se pega por su cuenta.
+- Hay un test nuevo: la esquina de abajo a la derecha se pega al corte de abajo manteniendo 3:2.
+
+### 5. Alternativas descartadas
+- Pegar los dos bordes a la vez con proporción: no se puede salvo casualidad. Deformaría la foto, y para eso ya está Mayús.
+
+### 6. Pendiente de comprobar
+- Probarlo a mano. Si el imán (6 puntos de pantalla) se queda corto, se sube.
+
+
+## 2026-11-28 — Álbum nuevo con un pliego en blanco
+
+### 1. La petición tal como se ha entendido
+- **Un álbum nuevo nace con pliegos en blanco**:
+  - si el tipo no fija número, con **un** pliego en blanco;
+  - si lo fija (por ejemplo 10), con **esos** pliegos en blanco.
+  
+  Así se ven desde el principio y cualquiera se puede pasar a libre antes de meter fotos. El primero y el último de una página, si el tipo los lleva, salen ya con su página pegada a la tapa.
+- **El reparto respeta los pliegos libres aunque estén vacíos**: un pliego libre (que lleva candado) no se rehace ni se mueve al elegir fotos. Hoy, un pliego con candado y sin casillas se tomaba como uno más.
+- **Elegir una foto en «Fotos de la carpeta» con un pliego libre a la vista** la mete suelta en ese pliego (centro de la página con menos fotos), como al soltarla en su miniatura. Estando en un pliego con rejilla o en la portada, se reparte como siempre.
+- Los álbumes que ya existen no cambian.
+
+*Confirmación:* «dale». El cambio es pequeño y se tomó como visto bueno también del plan, que va en el apartado 4.
+
+### 2. Preguntas y respuestas
+- **Contexto:** «quizás al crear un álbum nuevo que no tiene un número de pliegos definido, debería nacer siempre con un pliego en blanco». Hoy nace sin pliegos y, para empezar en libre, hay que desmarcar el reparto automático y añadir uno. Además, un pliego libre vacío no cuenta como candado para el reparto (solo cuentan los que tienen casillas), así que el reparto se lo llevaría al elegir fotos.
+- **P1. Si el pliego que se ve es libre y se elige una foto en «Fotos de la carpeta», ¿a dónde va?** — A ese pliego libre: entra suelta (centro de la página con menos fotos). El reparto no toca el pliego libre; lo que se elige estando en otro pliego se reparte como siempre.
+- **P2. Si el tipo fija el número de pliegos, ¿cómo nace el álbum?** — Con esos pliegos en blanco.
+
+### 3. Fuentes analizadas
+- `AlbumWorkspace.swift` (`create`, `toggle`, `dropOnSpread`) y `AlbumAutoLayout.redistribute` (qué pliegos con candado parten el álbum en tramos).
+
+### 4. Decisiones
+- **`create`** deja `spec.spreads ?? 1` pliegos en blanco. Con reparto automático, el primer reparto los sustituye (sin número) o los llena (con número), como antes. Los que se hayan pasado a libre se quedan.
+- **En `redistribute`**, el candado vale también para un pliego libre vacío (`locked && (cells no vacías || isFree)`). Hay un test nuevo.
+- **`toggle`**: con un pliego libre a la vista, la foto nueva va a ese pliego por `dropOnSpread`, que guarda su propio paso para ⌘Z. Sacar una foto de un pliego libre quita su marco sin quitarle el candado; si se lo quitara, el reparto le pondría rejilla.
+- **En cascada**: en la prueba, la tercera foto caía justo encima de la primera, en el centro de la misma página, y la tapaba. Ahora se desplaza 12 mm por cada foto que ya tenga esa página.
+
+### 5. Alternativas descartadas
+- Que las fotos elegidas vayan siempre al reparto y solo se puedan arrastrar al pliego libre: descartado en P1.
+
+### 6. Pendiente de comprobar
+- Probar a mano: álbum nuevo, pasar a libre, elegir fotos, quitarlas, y desmarcar o marcar el reparto automático con el pliego libre.
+
+
+## 2026-11-28 — Una foto nueva en un pliego libre perdía su proporción
+
+### 1. La petición tal como se ha entendido
+Al meter una foto vertical en un pliego libre, el marco salía apaisado (3:2). *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumWorkspace.dropOnSpread` y `refreshPhotoInfo`.
+
+### 4. Decisiones
+- **La causa**: el marco se creaba con la proporción del análisis (`doc.info`), y una foto recién elegida aún no lo tiene (se completa justo después). Por eso salía el 3:2 por defecto.
+- **El arreglo**: si no hay análisis, la proporción sale del tamaño del fichero según la carpeta (`folderFiles[photo].size`), que es lo mismo que usa luego el análisis.
+- **Comprobado** con 8 fotos elegidas en un pliego libre: cada marco tiene la proporción de su foto (0,67, 1,5 y 1,78).
+
+### 5. Alternativas descartadas
+- Esperar al análisis para crear el marco: la foto tardaría en aparecer.
+
+### 6. Pendiente de comprobar
+- Nada.
+
+## 2026-11-28 — Publicar la versión 3.31.0
+
+### 1. La petición tal como se ha entendido
+«ok, commit, push y release», con lo hecho desde la 3.30.1: fotos a sangre, avisos de caras, «Otra distribución», sangrado rayado, reglas, líneas de seguridad en gris, pliego libre, álbum nuevo con pliego en blanco y los arreglos del imán y de la proporción.
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `CHANGELOG.md`, `README.md`, `project.yml`, `CaobaCore.swift` y `Tools/make-release.sh`.
+
+### 4. Decisiones
+- **Versión 3.31.0**, una menor: son funciones nuevas, no solo arreglos.
+- **CHANGELOG**, con cuatro puntos: a sangre, pliego libre, «Otra distribución» y editor. Es también el texto de la release y del aviso de novedades.
+- **README**: la sección del Álbum se pone al día.
+- **Publicación**: con la cuenta personal de `gh` y volviendo luego a la de EDISA. Se borra la release anterior y se conservan las etiquetas.
+
+### 5. Alternativas descartadas
+- Una 3.30.2: no reflejaría que hay funciones nuevas.
+
+### 6. Pendiente de comprobar
+- Nada.

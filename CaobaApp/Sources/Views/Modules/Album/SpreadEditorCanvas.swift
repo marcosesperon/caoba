@@ -37,6 +37,11 @@ struct SpreadEditorCanvas: View {
     @State private var canvasFrame: CGRect = .zero
     @State private var cellFrames: [(id: UUID, rect: CGRect)] = []
     @State private var rightClickMonitor: Any?
+    /// Pliego libre: marco que se mueve o se estira, cómo era al empezar y dónde se ha imantado.
+    @State var freeDrag: FreeDrag?
+    @State var freeSnap = AlbumFreeSnap()
+    /// Reglas en cm arriba y a la izquierda (se enseñan u ocultan desde la fila del pliego).
+    @AppStorage(SpreadRulers.preferenceKey) private var showRulers = true
 
     private var album: AlbumWorkspace { appState.album }
     private var isCover: Bool { spreadIndex == AlbumExport.coverIndex }
@@ -50,6 +55,20 @@ struct SpreadEditorCanvas: View {
     }
 
     var body: some View {
+        // Con reglas, el pliego deja sitio arriba y a la izquierda para ellas; las reglas calculan
+        // la misma geometría con el mismo tamaño, así que sus marcas caen justo sobre el pliego.
+        let band = showRulers ? SpreadRulers.thickness : 0
+        ZStack(alignment: .topLeading) {
+            canvas
+                .padding(.leading, band)
+                .padding(.top, band)
+            if showRulers {
+                SpreadRulers(spec: spec)
+            }
+        }
+    }
+
+    private var canvas: some View {
         GeometryReader { geo in
             let g = SpreadGeometry(spec: spec, size: geo.size)
             let frames = layout.drawRects(spec).map { (id: $0.cell.id, rect: g.rect($0.rect)) }
@@ -57,10 +76,11 @@ struct SpreadEditorCanvas: View {
                 SpreadBackground(geometry: g)
                     .contentShape(Rectangle())
                     .onTapGesture { selectedCell = nil }
-                    // Soltar en una zona libre del pliego: a la primera casilla vacía o una foto más.
-                    .dropDestination(for: String.self) { items, _ in
+                    // Soltar en una zona libre del pliego: a la primera casilla vacía o una foto más
+                    // (en un pliego libre, donde se suelta).
+                    .dropDestination(for: String.self) { items, location in
                         guard let photo = Self.photo(from: items) else { return false }
-                        album.dropOnSpread(photo, index: spreadIndex)
+                        album.dropOnSpread(photo, index: spreadIndex, at: layout.isFree ? g.millimetres(location) : nil)
                         return true
                     } isTargeted: { isTargeted = $0 }
                 if isTargeted {
@@ -70,8 +90,14 @@ struct SpreadEditorCanvas: View {
                         .allowsHitTesting(false)
                 }
                 // Lo que se dibuja (con «a sangre» llega hasta el sangrado), igual que al exportar.
-                ForEach(layout.drawRects(spec), id: \.cell.id) { entry in
-                    cellView(entry.cell, rect: g.rect(entry.rect), ppi: ppi(of: entry.cell, rect: entry.rect))
+                if layout.isFree {
+                    // Pliego libre: las fotos recortadas al sangrado (lo de fuera no se imprime).
+                    freeImages(g)
+                } else {
+                    ForEach(layout.drawRects(spec), id: \.cell.id) { entry in
+                        cellView(entry.cell, rect: g.rect(entry.rect), ppi: ppi(of: entry.cell, rect: entry.rect),
+                                 faceRisk: AlbumExport.faceRisk(cell: entry.cell, rect: entry.rect, spec: spec, info: document.info))
+                    }
                 }
                 SpreadGuidesOverlay(geometry: g)
                 SpineLine(geometry: g)
@@ -79,6 +105,10 @@ struct SpreadEditorCanvas: View {
                 // En la portada no se mueven guías ni el lomo: es una foto en la tapa.
                 if croppingCell == nil && !isCover {
                     guidesLayer(g)
+                }
+                // Pliego libre: los marcos (con su contorno aunque se salgan) y sus tiradores.
+                if layout.isFree && croppingCell == nil {
+                    freeFrames(g)
                 }
                 if let id = croppingCell, let entry = layout.drawRects(spec).first(where: { $0.cell.id == id }) {
                     AlbumCropOverlay(cell: entry.cell, rect: g.rect(entry.rect), canvas: geo.size,
@@ -95,8 +125,10 @@ struct SpreadEditorCanvas: View {
                 }
                 // Pliego sin casillas: cómo empezar a maquetarlo.
                 if layout.cells.isEmpty && !isCover {
-                    emptyHint
-                        .frame(width: geo.size.width, height: geo.size.height)
+                    Group {
+                        if layout.isFree { freeEmptyHint } else { emptyHint }
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
             // La foto entera del encuadre no se sale del sitio del pliego.
@@ -104,6 +136,7 @@ struct SpreadEditorCanvas: View {
             .onAppear { canvasFrame = geo.frame(in: .global); cellFrames = frames }
             .onChange(of: geo.frame(in: .global)) { canvasFrame = geo.frame(in: .global) }
             .onChange(of: frames.map(\.rect)) { cellFrames = frames }
+            .coordinateSpace(name: Self.freeSpace)
         }
         .onAppear(perform: installRightClickMonitor)
         .onDisappear(perform: removeRightClickMonitor)
@@ -130,7 +163,7 @@ struct SpreadEditorCanvas: View {
         return AlbumExport.effectivePPI(pixels: size, cell: cell, rect: rect, focus: SpreadCanvas.focus(of: cell, info: document.info))
     }
 
-    private func cellView(_ cell: AlbumCell, rect: CGRect, ppi: Double?) -> some View {
+    private func cellView(_ cell: AlbumCell, rect: CGRect, ppi: Double?, faceRisk: AlbumExport.FaceRisk?) -> some View {
         let selected = selectedCell == cell.id
         let level = ppi.map(AlbumExport.level(for:)) ?? .ok
         return AlbumCellImage(url: cell.photo.flatMap { appState.sourceFolder?.appendingPathComponent($0) },
@@ -141,17 +174,25 @@ struct SpreadEditorCanvas: View {
                 Rectangle().stroke(Color.accentColor, lineWidth: selected ? 3 : 0)
             }
             .overlay(alignment: .bottomLeading) {
-                // Se amplía demasiado para imprimirla a este tamaño.
-                if level != .ok, let ppi {
-                    Label("\(Int(ppi.rounded())) ppp", systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 5).padding(.vertical, 2)
-                        .background(level == .veryLow ? Color.red : Color.orange, in: Capsule())
-                        .foregroundStyle(.white)
-                        .padding(4)
-                        .help(level == .veryLow ? LocalizedStringKey("Por debajo de 150 ppp: se verá blanda al imprimirla a este tamaño")
-                                                : LocalizedStringKey("Por debajo de 200 ppp: puede verse algo blanda impresa a este tamaño"))
+                HStack(spacing: 4) {
+                    // Se amplía demasiado para imprimirla a este tamaño.
+                    if level != .ok, let ppi {
+                        Label("\(Int(ppi.rounded())) ppp", systemImage: "exclamationmark.triangle.fill")
+                            .albumCellBadge(level == .veryLow ? Color.red : Color.orange)
+                            .help(level == .veryLow ? LocalizedStringKey("Por debajo de 150 ppp: se verá blanda al imprimirla a este tamaño")
+                                                    : LocalizedStringKey("Por debajo de 200 ppp: puede verse algo blanda impresa a este tamaño"))
+                    }
+                    // Una cara cerca del corte o en el pliegue.
+                    if let faceRisk {
+                        Label(faceRisk == .cut ? LocalizedStringKey("Cara en el corte") : LocalizedStringKey("Cara en el lomo"),
+                              systemImage: "person.crop.circle.badge.exclamationmark")
+                            .albumCellBadge(.orange)
+                            .help(faceRisk == .cut
+                                  ? LocalizedStringKey("Hay una cara a menos del margen de seguridad del borde: al cortar el álbum puede quedar cortada. Encuádrala hacia dentro.")
+                                  : LocalizedStringKey("Hay una cara en la franja del lomo: se perderá en el pliegue. Encuádrala o mueve la foto."))
+                    }
                 }
+                .padding(4)
             }
             .overlay(alignment: .topTrailing) {
                 if cell.locked {
@@ -193,7 +234,8 @@ struct SpreadEditorCanvas: View {
                         }
                     }
                     Button("Encuadrar…") { selectedCell = cell.id; croppingCell = cell.id }
-                    if spread.layout.touchesMargin(cell.id, spec: spec) {
+                    // A sangre ya va todo el pliego: la opción por casilla solo tiene sentido con margen.
+                    if !spec.fullBleed && spread.layout.touchesMargin(cell.id, spec: spec) {
                         Toggle("A sangre", isOn: Binding(get: { cell.bleed }, set: { value in
                             album.setLayout(spread.layout.updatingCell(cell.id) { $0.bleed = value }, forSpread: spreadIndex, action: L("A sangre"))
                         }))
@@ -221,13 +263,32 @@ struct SpreadEditorCanvas: View {
                 .font(.callout).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 360)
-            if let wanted = spread.manualCount {
-                Button(L("Crear \(wanted) casillas")) { album.setPhotoCount(wanted, forSpread: spreadIndex) }
-                    .buttonStyle(.borderedProminent)
+            HStack {
+                if let wanted = spread.manualCount {
+                    Button(L("Crear \(wanted) casillas")) { album.setPhotoCount(wanted, forSpread: spreadIndex) }
+                        .buttonStyle(.borderedProminent)
+                }
+                // Sin rejilla desde el principio: cada foto que entre se queda suelta donde se suelte.
+                Button { album.makeFree(spreadIndex) } label: { Label("Pliego libre", systemImage: "rectangle.on.rectangle.angled") }
+                    .help("Sin rejilla: cada foto que sueltes se queda donde la sueltes y se mueve y se estira a mano.")
             }
         }
         .padding(16)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// Un pliego libre todavía sin fotos.
+    private var freeEmptyHint: some View {
+        VStack(spacing: 6) {
+            Label("Pliego libre", systemImage: "rectangle.on.rectangle.angled").font(.headline)
+            Text("Suelta aquí fotos de la tira o de la carpeta: cada una se queda donde la sueltes y luego se mueve y se estira a mano.")
+                .font(.callout).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 360)
+        }
+        .padding(16)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .allowsHitTesting(false)
     }
 
     /// Nombre de la foto de lo que se suelta («album:<foto>» o «folder:<foto>»).
@@ -482,5 +543,206 @@ struct AlbumCropOverlay: View {
     private func removeMonitor() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+    }
+}
+
+private extension View {
+    /// Etiqueta de aviso sobre una casilla (pocos ppp, una cara en peligro).
+    func albumCellBadge(_ color: Color) -> some View {
+        self
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 5).padding(.vertical, 2)
+            .background(color, in: Capsule())
+            .foregroundStyle(.white)
+    }
+}
+
+// MARK: - Pliego libre
+
+extension SpreadEditorCanvas {
+    /// Espacio de coordenadas del pliego, para los arrastres del pliego libre.
+    static let freeSpace = "albumFreeCanvas"
+    /// A cuántos puntos de pantalla se imanta un borde.
+    static let freeSnapPoints = 6.0
+
+    /// Lo que se está arrastrando en un pliego libre: el marco, cómo era al empezar y, si se
+    /// estira, desde qué tirador.
+    struct FreeDrag: Equatable {
+        let id: UUID
+        let original: CGRect
+        let handle: AlbumFreeHandle?
+    }
+
+    /// Las fotos del pliego libre, en su orden de apilado y recortadas al borde del sangrado: lo
+    /// que se sale no se imprime, así que no se ve (solo su contorno, en `freeFrames`).
+    func freeImages(_ g: SpreadGeometry) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(layout.drawRects(spec), id: \.cell.id) { entry in
+                let rect = g.rect(entry.rect)
+                AlbumCellImage(url: entry.cell.photo.flatMap { appState.sourceFolder?.appendingPathComponent($0) },
+                               focus: SpreadCanvas.focus(of: entry.cell, info: document.info), zoom: entry.cell.scale,
+                               size: rect.size)
+                    .frame(width: rect.width, height: rect.height)
+                    .offset(x: rect.minX, y: rect.minY)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .mask(alignment: .topLeading) {
+            let bleed = g.bleedRect
+            Rectangle().frame(width: bleed.width, height: bleed.height).offset(x: bleed.minX, y: bleed.minY)
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// Los marcos del pliego libre: contorno (también fuera del pliego), avisos, arrastre para
+    /// moverlos, tiradores del elegido para estirarlo y su menú. Encima, las líneas del imán y la
+    /// medida mientras se arrastra.
+    func freeFrames(_ g: SpreadGeometry) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(layout.drawRects(spec), id: \.cell.id) { entry in
+                freeFrame(entry.cell, mm: entry.rect, g: g)
+            }
+            if let drag = freeDrag, let rect = layout.freeItems.first(where: { $0.cell.id == drag.id })?.rect {
+                freeSnapLines(g)
+                freeMeasure(rect, g: g)
+            }
+        }
+    }
+
+    private func freeFrame(_ cell: AlbumCell, mm rect: CGRect, g: SpreadGeometry) -> some View {
+        let frame = g.rect(rect)
+        let selected = selectedCell == cell.id
+        let level = ppi(of: cell, rect: rect).map(AlbumExport.level(for:)) ?? .ok
+        let risk = AlbumExport.faceRisk(cell: cell, rect: rect, spec: spec, info: document.info)
+        return ZStack(alignment: .topLeading) {
+            Rectangle().fill(Color.clear)
+                .contentShape(Rectangle())
+                .overlay {
+                    Rectangle().stroke(selected ? Color.accentColor : Color.gray.opacity(0.8),
+                                       style: StrokeStyle(lineWidth: selected ? 2 : 1, dash: selected ? [] : [4, 3]))
+                }
+                .overlay(alignment: .bottomLeading) {
+                    HStack(spacing: 4) {
+                        if level != .ok, let ppi = ppi(of: cell, rect: rect) {
+                            Label("\(Int(ppi.rounded())) ppp", systemImage: "exclamationmark.triangle.fill")
+                                .albumCellBadge(level == .veryLow ? Color.red : Color.orange)
+                        }
+                        if let risk {
+                            Label(risk == .cut ? LocalizedStringKey("Cara en el corte") : LocalizedStringKey("Cara en el lomo"),
+                                  systemImage: "person.crop.circle.badge.exclamationmark")
+                                .albumCellBadge(.orange)
+                        }
+                    }
+                    .padding(4)
+                }
+                .help("Arrastra para moverla · tiradores para estirarla (Mayús: sin mantener la proporción, ⌘: sin imán) · doble clic para encuadrar")
+                .onTapGesture(count: 2) {
+                    guard cell.photo != nil, !album.isRelayouting else { return }
+                    selectedCell = cell.id
+                    croppingCell = cell.id
+                }
+                .onTapGesture { selectedCell = cell.id }
+                .gesture(freeDragGesture(cell.id, original: rect, handle: nil, g: g))
+                .dropDestination(for: String.self) { items, _ in handleDrop(items, on: cell) }
+                .contextMenu { freeMenu(cell) }
+                .frame(width: frame.width, height: frame.height)
+            if selected {
+                ForEach(AlbumFreeHandle.allCases, id: \.self) { handle in
+                    Rectangle().fill(Color.white)
+                        .overlay(Rectangle().stroke(Color.accentColor, lineWidth: 1.5))
+                        .frame(width: 9, height: 9)
+                        .contentShape(Rectangle().inset(by: -4))
+                        .offset(x: handle.anchor.x * frame.width - 4.5, y: handle.anchor.y * frame.height - 4.5)
+                        .gesture(freeDragGesture(cell.id, original: rect, handle: handle, g: g))
+                }
+            }
+        }
+        .offset(x: frame.minX, y: frame.minY)
+    }
+
+    /// Mover (sin tirador) o estirar (con tirador) un marco. Lo que se ve mientras se arrastra va en
+    /// `draft`; al soltar se guarda, con la foto encima de las demás.
+    private func freeDragGesture(_ id: UUID, original: CGRect, handle: AlbumFreeHandle?, g: SpreadGeometry) -> some Gesture {
+        DragGesture(minimumDistance: 2, coordinateSpace: .named(Self.freeSpace))
+            .onChanged { value in
+                guard !album.isRelayouting else { return }
+                if freeDrag == nil {
+                    freeDrag = FreeDrag(id: id, original: original, handle: handle)
+                    selectedCell = id
+                    dragBase = spread.layout
+                }
+                guard let drag = freeDrag, let base = dragBase else { return }
+                let flags = NSEvent.modifierFlags
+                let threshold = flags.contains(.command) ? 0 : g.mm(Self.freeSnapPoints)
+                let result: (rect: CGRect, snap: AlbumFreeSnap)
+                if let handle = drag.handle {
+                    result = base.resizingFree(id, from: drag.original, handle: handle, to: g.millimetres(value.location),
+                                               keepAspect: !flags.contains(.shift), spec: spec, threshold: threshold)
+                } else {
+                    let moved = drag.original.offsetBy(dx: g.mm(value.translation.width), dy: g.mm(value.translation.height))
+                    result = threshold > 0 ? base.snappingMove(id, rect: moved, spec: spec, threshold: threshold) : (moved, AlbumFreeSnap())
+                }
+                freeSnap = result.snap
+                draft = base.settingFreeRect(id, result.rect)
+            }
+            .onEnded { _ in
+                defer { freeDrag = nil; dragBase = nil; freeSnap = AlbumFreeSnap() }
+                guard let drag = freeDrag, let current = draft else { return }
+                album.setLayout(current.reordering(id, toFront: true), forSpread: spreadIndex,
+                                action: drag.handle == nil ? L("Mover foto") : L("Estirar foto"))
+                draft = nil
+            }
+    }
+
+    /// Las líneas donde se ha imantado el marco, de lado a lado del pliego con su sangrado.
+    private func freeSnapLines(_ g: SpreadGeometry) -> some View {
+        let bleed = g.bleedRect
+        return ZStack(alignment: .topLeading) {
+            if let x = freeSnap.x {
+                Rectangle().fill(Color.accentColor).frame(width: 1, height: bleed.height)
+                    .offset(x: g.x(x), y: bleed.minY)
+            }
+            if let y = freeSnap.y {
+                Rectangle().fill(Color.accentColor).frame(width: bleed.width, height: 1)
+                    .offset(x: bleed.minX, y: g.y(y))
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// Medida del marco mientras se arrastra («12,5 × 8 cm»).
+    private func freeMeasure(_ rect: CGRect, g: SpreadGeometry) -> some View {
+        let frame = g.rect(rect)
+        let cm = { (mm: Double) in (mm / 10).formatted(.number.precision(.fractionLength(0...1))) }
+        return Text(verbatim: "\(cm(rect.width)) × \(cm(rect.height)) cm")
+            .font(.caption.monospacedDigit())
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(.regularMaterial, in: Capsule())
+            .offset(x: frame.minX + 4, y: frame.minY + 4)
+            .allowsHitTesting(false)
+    }
+
+    /// Menú de una foto del pliego libre.
+    @ViewBuilder
+    private func freeMenu(_ cell: AlbumCell) -> some View {
+        Button("Traer al frente") {
+            album.setLayout(spread.layout.reordering(cell.id, toFront: true), forSpread: spreadIndex, action: L("Traer al frente"))
+        }
+        Button("Enviar al fondo") {
+            album.setLayout(spread.layout.reordering(cell.id, toFront: false), forSpread: spreadIndex, action: L("Enviar al fondo"))
+        }
+        Divider()
+        if cell.photo != nil {
+            Button("Encuadrar…") { selectedCell = cell.id; croppingCell = cell.id }
+            Button("Encuadre automático") {
+                album.setLayout(spread.layout.updatingCell(cell.id) { $0.focus = nil; $0.zoom = nil }, forSpread: spreadIndex, action: L("Encuadre automático"))
+            }
+            Divider()
+        }
+        Button("Quitar foto") { album.cellAction(.remove, cell: cell.id, inSpread: spreadIndex) }
+            .disabled(!album.canRemove(cell: cell.id, inSpread: spreadIndex))
+        if let photo = cell.photo {
+            Button("Quitar del álbum") { album.toggle(photo) }
+        }
     }
 }

@@ -294,7 +294,8 @@ Maqueta de álbumes de fotos por **pliegos** (la doble página abierta: un álbu
 
 - `AlbumSpec`: medidas y opciones.
   - `pageWidthMM` × `pageHeightMM`: la página cerrada.
-  - `bleedMM` (sangrado: la imagen crece esto por fuera y se corta), `safetyMM` (margen por dentro que las fotos no invaden, también junto al lomo) y `spineMM` (franja a cada lado del lomo donde no deben quedar caras).
+  - `bleedMM` (sangrado: la imagen crece esto por fuera y se corta), `safetyMM` (margen de seguridad por dentro del corte, también junto al lomo: con margen blanco las fotos no lo invaden; a sangre es la zona donde no deben quedar caras) y `spineMM` (franja a cada lado del lomo donde no deben quedar caras).
+  - `fullBleed` (fotos hasta el borde). Los tipos nuevos empiezan a `true` (`AlbumTypeStore.add`); lo guardado antes se lee como `false`. Con él, `contentInset` es 0 y la zona de las casillas (`spreadContent`, `pageContent`) es la página al corte. `safeZone(_:)` y `spreadSafeZone` son siempre lo de dentro del margen de seguridad: la línea discontinua del editor y la zona sin caras.
   - `spreads`: número de pliegos; `nil` = los que pida el reparto.
   - `singleFirstLast` (primer y último pliego de una página), `singlePageExport` (`.fullSpread`: el pliego entero con la otra mitad en blanco; `.pageOnly`: solo la página útil), `cover` (`AlbumCover`: cada tapa, lomo y sangrado o solapa en mm) y `ppi` (300 a 600).
   - `spineWidthMM`: ancho del lomo entre las dos páginas. Es 0 en los pliegos (el lomo es una línea) y lo usa la portada. Toda la geometría lo tiene en cuenta: `spineStart`, `spineEnd`, `spineCenter`, `pageRect(_:)`, `pageContent(_:)` y `spineStrip`.
@@ -317,7 +318,51 @@ Maqueta de álbumes de fotos por **pliegos** (la doble página abierta: un álbu
   - `moving(_:to:spec:)` devuelve el pliego nuevo y la medida de las dos casillas vecinas (`AlbumGuideMove`). Solo cambian las partes de esas dos casillas, y ninguna baja de `minCellMM` (15 mm). Mover el lomo junta las dos páginas en una sola composición (un corte en columnas con las dos de antes) y deja llevar fotos al otro lado.
   - `snapped(_:for:spec:)`: el imán (a `snapMM`, 3 mm) del lomo, el centro de cada página, los bordes útiles y las demás guías paralelas.
   - `equalizing(around:spec:)` (partes iguales en la fila o columna de una casilla), `fittedToPhotos(_:spec:)` (partes según la proporción de cada foto, sin cambiar la rejilla), `updatingCell(_:_:)` y `settingPhoto(_:in:)`.
-- **A sangre** (fase 3): `AlbumCell.bleed`. `AlbumSpreadLayout.drawRects(_:)` da lo que se dibuja de cada casilla: con «a sangre», los lados que tocan el margen de seguridad se alargan hasta el corte más el sangrado (en un pliego de páginas sueltas, el lado del lomo llega hasta el lomo). Lo usan el pliego en pantalla y la exportación; las guías y el reparto siguen con `cellRects`. `touchesMargin(_:spec:)` dice si una casilla puede ir a sangre.
+- **Fotos a sangre en todo el pliego** (2026-11-28): `AlbumSpec.fullBleed` y, por pliego, `AlbumSpread.fullBleed` (`nil` = lo del álbum). `spec.forSpread(spread)` da las medidas de ese pliego, y es lo que usan `AlbumWorkspace.spec(ofPiece:)`, `AlbumExport.piece`, las miniaturas y las funciones del reparto que reciben un pliego (`alternatives`, `recomposed`, `composedOptions`).
+  - Como las casillas guardan su sitio en fracciones de su zona, cambiar a sangre o a margen no recoloca nada: la misma rejilla se estira a la zona nueva. Guías, igualar, plantillas, encuadre y exportación funcionan igual.
+  - `drawRects` alarga **todas** las casillas a sangre si `spec.fullBleed`: por fuera hasta el filo del sangrado, junto al lomo hasta su línea.
+  - Reparto: `Planner.edgeCost` cuesta `edgeFaceCost` (8) por cada cara que se sale de la zona segura (en las composiciones de página, por los cuatro lados; en las de pliego entero, por fuera, y el lomo lo lleva `spineCost`). Además, a sangre el blanco que deja una composición que no llena su zona cuesta `bleedWhiteSpaceCost` (6) en vez de 1,5, para que no salgan fotos al filo con una franja blanca al lado.
+  - `toggleSpreadBleed(_:)` cambia un pliego (botón «A sangre» / «Con margen» de la fila del pliego) y le pone candado: si se le quita, el siguiente reparto lo rehace con lo del álbum.
+  - Avisos: `AlbumExport.faceRisk(cell:rect:spec:info:)` mira dónde caen las caras con el encuadre real (`AlbumAutoLayout.faceRects`). `.cut` si alguna queda a menos del margen de seguridad del borde exterior y `.spine` si toca la franja del lomo. Sale como etiqueta naranja en la casilla («Cara en el corte» / «Cara en el lomo») y en la hoja de avisos antes de exportar (`faceIssues`), junto a la de pocos ppp.
+  - Para capturas: `--state album.spreadBleed=1` cambia el pliego que se ve.
+- **Pliego libre** (2026-11-28): `AlbumSpreadLayout.free([AlbumFreeItem])`, un pliego sin rejilla.
+  - **Modelo**: cada `AlbumFreeItem` es una casilla (foto, encuadre, candado) con su rectángulo en mm del pliego, que puede salirse del pliego. El orden de la lista es el de apilado: la última va encima. Los álbumes de antes se leen igual: es un caso más del enum.
+  - **Sin rejilla**: `cellRects` y `drawRects` dan los marcos tal cual (sin alargarlos a sangre) y no hay guías. Dividir, fusionar, igualar y ajustar no hacen nada. `removing` quita el marco con su foto, que queda en el álbum como al quitar una casilla.
+  - **Operaciones** (`CaobaCore/Album/AlbumFree.swift`):
+    - `freed(_:)`: cada casilla, un marco en su sitio.
+    - `settingFreeRect`.
+    - `reordering(_:toFront:)`.
+    - `addingFreePhoto(_:aspect:at:spec:)`: un cuarto de página con su proporción, centrado donde se suelta.
+    - `snappingMove`: bordes y centro.
+    - `resizingFree`: con los 8 tiradores `AlbumFreeHandle`. Con `keepAspect`, desde una esquina manda el sentido que más crece y la esquina contraria no se mueve; desde un lado, el otro sentido crece centrado. El mínimo es `minFreeMM`, 10 mm. El imán va después: sin proporción, cada borde que se mueve se pega por su cuenta; con proporción, se pega el borde (de lado o de arriba/abajo) más cercano a una línea y el tamaño se ajusta para que caiga justo en ella (`resized(_:handle:to:keepAspect:driveByWidth:)`).
+    - `freeSnapLines`: sangrado, corte, margen, lomo, centros de página y bordes y centros de los demás marcos.
+  - **App**:
+    - `AlbumWorkspace.makeFree(_:)` lo pasa a libre y le pone candado.
+    - `dropOnSpread(_:index:at:)` pone la foto donde se suelta. Sin punto (soltada en la miniatura o elegida en la carpeta), en el centro de la página con menos fotos, no en el lomo, y en cascada (12 mm por cada foto que ya tenga esa página).
+    - Con un pliego libre a la vista, `toggle(_:)` mete la foto elegida en él. Sacarla quita su marco y el pliego sigue libre.
+    - El reparto (`redistribute`) toma como candado un pliego libre aunque esté vacío.
+    - Un álbum nuevo nace con sus pliegos en blanco: uno si el tipo no fija cuántos, o los que fije (`create(named:type:)`).
+    - Un pliego **vacío** también se puede pasar a libre: con el botón «Libre» o con «Pliego libre» en el aviso del pliego vacío. Así la primera foto ya entra suelta, sin ocupar el pliego. Al pasarlo se olvida el número de fotos pedido para la rejilla.
+    - Con «Otras composiciones» o «Plantilla» vuelve a rejilla.
+  - **Editor**: `SpreadEditorCanvas.freeImages` pinta las fotos recortadas al borde del sangrado (`mask`). `freeFrames` pinta encima los contornos (también fuera del pliego), los avisos, los 8 tiradores del elegido y el menú. Arrastrar va a `draft` y al soltar se guarda con la foto al frente («Mover foto» / «Estirar foto»).
+    - Mayús: sin mantener la proporción.
+    - ⌘: sin imán. El imán actúa a 6 pt de pantalla y su línea se dibuja en rojo de lado a lado.
+    - Las miniaturas (`SpreadCanvas`) también recortan al sangrado.
+  - **Para capturas**: `--state album.free=1` pasa a libre el pliego que se ve, saca la primera foto medio fuera y monta la segunda encima.
+- **Aspecto del pliego grande** (2026-11-28, como los editores de los laboratorios):
+  - El sangrado se dibuja rayado en rojo claro (`SpreadBackground` con `Stripes(spacing:lineWidth:)`). En las miniaturas no se dibuja.
+  - Las líneas de seguridad van en gris discontinuo al 45 % (`SpreadGuidesOverlay`).
+  - Reglas en cm (`SpreadRulers`) arriba y a la izquierda, con el 0 en la línea de corte. Hay marcas cada 1, 5 o 10 mm y números cada 1, 2, 5 o 10 cm según lo grande que se vea el pliego. `SpreadEditorCanvas` deja `SpreadRulers.thickness` (18 pt) arriba y a la izquierda, y las reglas calculan la misma `SpreadGeometry` con ese mismo tamaño, así que las marcas caen justo sobre el pliego.
+  - Se enseñan u ocultan con el botón de la regla, al final de la fila del pliego. Se recuerda en `album.rulers`.
+- **Otra distribución** (2026-11-28): reparte de nuevo con algo de azar (`CaobaCore/Album/AlbumShuffle.swift`). Se pide en el desplegable de «Repartir» › «Otra distribución…», que abre un diálogo con tres modos (`AlbumShuffle.Mode`):
+  - `.cutsAndLayouts`: `AlbumAutoLayout.redistribute(_:from:variation:)` con una semilla. El planificador suma a cada trozo de la tira un ruido de hasta `segmentNoise` (1,5), así que los cortes cambian. En cada pliego elige al azar entre las composiciones que cuestan como mucho `layoutTolerance` (1,5) más que la mejor. Lo malo (vertical en casilla apaisada: 25; cara en el lomo: 8) nunca entra.
+  - `.layoutsOnly`: `AlbumShuffle.reshuffledLayouts` da a cada pliego sin candado una de sus 4 mejores «otras composiciones» que no sea la que tiene (o de casillas vacías, si las lleva).
+  - `.order`: `AlbumShuffle.shuffledStrip` baraja las fotos libres de la tira y después reparte como en `.cutsAndLayouts`. Con `.withinMoments`, solo entre fotos seguidas con menos de `momentGap` (120 s) entre ellas; con `.everything`, todas. No se mueven las fotos de pliegos con candado ni las fijadas en su casilla.
+  - En el diálogo se elige también desde dónde: todo el álbum o desde el pliego que se ve. Lo elegido se guarda en `album.shuffle.mode`, `album.shuffle.mixing` y `album.shuffle.fromCurrent`.
+  - `AlbumWorkspace.anotherDistribution(mode:mixing:fromCurrent:)` guarda para ⌘Z («Otra distribución»), saca una semilla nueva cada vez y calcula en segundo plano.
+  - `SeededRandom` (SplitMix64) y `AlbumShuffle.noise(seed, clave)`: la misma semilla da el mismo resultado, así que los tests son repetibles.
+  - Para capturas: `--state album.shuffle=cutsAndLayouts|layoutsOnly|order` (todo el álbum, el orden dentro de cada momento) o `=sheet` (abre el diálogo).
+- **A sangre por casilla** (fase 3): `AlbumCell.bleed`. Solo se ofrece en los pliegos con margen blanco. `AlbumSpreadLayout.drawRects(_:)` da lo que se dibuja de cada casilla: con «a sangre», los lados que tocan el margen de seguridad se alargan hasta el corte más el sangrado (en un pliego de páginas sueltas, el lado del lomo llega hasta el lomo). Lo usan el pliego en pantalla y la exportación; las guías y el reparto siguen con `cellRects`. `touchesMargin(_:spec:)` dice si una casilla puede ir a sangre.
 - **Exportación** (`AlbumExport`, fase 3):
   - `effectivePPI(pixels:cell:rect:focus:)`: los píxeles de la parte que se ve divididos por lo que mide impresa, en pulgadas, por el lado más justo. `level(for:)`: por debajo de 200 (`lowPPI`) es `.low` (naranja) y por debajo de 150 (`veryLowPPI`), `.veryLow` (rojo). `issues(in:pixels:spreads:)` da la lista de las afectadas, de peor a mejor.
   - `render(_:document:folder:)`: dibuja un pliego a `spec.exportPixelSize` en un lienzo sRGB blanco. Cada foto se lee del original con `ThumbnailProvider.makeThumbnail` (orientación EXIF aplicada) reducida solo a lo que pide su casilla, nunca por encima del original. Se recorta con `visibleRegion`, la misma cuenta que en pantalla, y se dibuja con interpolación alta.

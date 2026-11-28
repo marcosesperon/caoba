@@ -236,6 +236,9 @@ extension AlbumSpreadLayout {
                                          range: Double(content.minX + minL)...Double(content.maxX - minR), span: Double(content.minY)...Double(content.maxY)))
             }
             return result
+        case .free:
+            // Sin rejilla no hay guías entre casillas: los marcos se mueven y se estiran sueltos.
+            return []
         }
     }
 
@@ -318,6 +321,13 @@ extension AlbumSpreadLayout {
         case .pages(let left, let right):
             return .pages(left: left.map { AlbumBlock(node: $0.node.updatingCell(id, change), area: $0.area) },
                           right: right.map { AlbumBlock(node: $0.node.updatingCell(id, change), area: $0.area) })
+        case .free(let items):
+            return .free(items.map { item in
+                guard item.cell.id == id else { return item }
+                var copy = item
+                change(&copy.cell)
+                return copy
+            })
         }
     }
 
@@ -328,6 +338,8 @@ extension AlbumSpreadLayout {
         case .pages(let left, let right):
             if left?.cells.contains(where: { $0.id == id }) == true { return .left }
             if right?.cells.contains(where: { $0.id == id }) == true { return .right }
+            return nil
+        case .free:
             return nil
         }
     }
@@ -348,6 +360,7 @@ extension AlbumSpreadLayout {
         switch self {
         case .full(let block): return .full(fit(block))
         case .pages(let left, let right): return .pages(left: left.map { fit($0) }, right: right.map { fit($0) })
+        case .free: return self
         }
     }
 
@@ -471,6 +484,9 @@ extension AlbumSpreadLayout {
                 return .pages(left: left, right: change(right.node).map { AlbumBlock(node: $0, area: right.area) })
             }
             return self
+        case .free:
+            // Sin rejilla no se divide ni se fusiona (quitar va aparte, en `removing`).
+            return self
         }
     }
 
@@ -495,6 +511,10 @@ extension AlbumSpreadLayout {
     /// «Quitar casilla»: su sitio se lo quedan las vecinas. `nil` si tiene una foto fijada.
     public func removing(_ id: UUID) -> (layout: AlbumSpreadLayout, displaced: String?)? {
         guard let cell = cells.first(where: { $0.id == id }), !(cell.locked && cell.photo != nil) else { return nil }
+        // Pliego libre: se quita el marco con su foto.
+        if case .free(let items) = self {
+            return (.free(items.filter { $0.cell.id != id }), cell.photo)
+        }
         var displaced: String?
         let layout = changingBlock(of: id) { node in
             let removed = node.removing(id)

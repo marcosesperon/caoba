@@ -1,6 +1,416 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Sin rejilla: cada foto que sueltes se queda donde la sueltes y se mueve y se estira a mano." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No grid: each photo you drop stays where you drop it and can be moved and stretched by hand."
+          }
+        }
+      }
+    },
+    "Suelta aquí fotos de la tira o de la carpeta: cada una se queda donde la sueltes y luego se mueve y se estira a mano." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop photos here from the strip or the folder: each stays where you drop it, then move and stretch it by hand."
+          }
+        }
+      }
+    },
+    "Libre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free"
+          }
+        }
+      }
+    },
+    "Este pliego ya es libre. Para volver a una rejilla, elige otra composición o una plantilla." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This spread is already free. To go back to a grid, pick another layout or a template."
+          }
+        }
+      }
+    },
+    "Quita la rejilla: cada foto pasa a un marco suelto que se mueve, se estira desde las esquinas y puede salirse del pliego." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removes the grid: each photo becomes a loose frame you can move, stretch from the corners and even push off the spread."
+          }
+        }
+      }
+    },
+    "Pliego libre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free spread"
+          }
+        }
+      }
+    },
+    "Mover foto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move photo"
+          }
+        }
+      }
+    },
+    "Estirar foto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stretch photo"
+          }
+        }
+      }
+    },
+    "Traer al frente" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring to front"
+          }
+        }
+      }
+    },
+    "Enviar al fondo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send to back"
+          }
+        }
+      }
+    },
+    "Quitar foto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove photo"
+          }
+        }
+      }
+    },
+    "Arrastra para moverla · tiradores para estirarla (Mayús: sin mantener la proporción, ⌘: sin imán) · doble clic para encuadrar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag to move · handles to stretch (Shift: free proportions, ⌘: no snapping) · double-click to reframe"
+          }
+        }
+      }
+    },
+    "Otra distribución…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another layout…"
+          }
+        }
+      }
+    },
+    "Otra distribución" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another layout"
+          }
+        }
+      }
+    },
+    "Reparte de nuevo con algo de azar, siempre entre opciones que encajan bien. Lo que tiene candado no se mueve. Si no te gusta, ⌘Z vuelve a la de antes; si vuelves a pedirla, sale otra." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lays the album out again with some randomness, always among options that fit well. Anything locked stays put. If you don't like it, ⌘Z goes back; ask again for another one."
+          }
+        }
+      }
+    },
+    "Qué cambia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What changes"
+          }
+        }
+      }
+    },
+    "Cortes y composiciones" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breaks and layouts"
+          }
+        }
+      }
+    },
+    "Las fotos siguen en su orden; cambia cuántas van en cada pliego y cómo se colocan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos keep their order; how many go on each spread and how they are arranged changes."
+          }
+        }
+      }
+    },
+    "Solo composiciones" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layouts only"
+          }
+        }
+      }
+    },
+    "Cada pliego conserva sus fotos; solo cambia cómo se colocan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each spread keeps its photos; only their arrangement changes."
+          }
+        }
+      }
+    },
+    "También el orden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order too"
+          }
+        }
+      }
+    },
+    "Además se mezclan las fotos: la tira cambia." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos are also shuffled: the strip changes."
+          }
+        }
+      }
+    },
+    "Mezclar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shuffle"
+          }
+        }
+      }
+    },
+    "Solo fotos del mismo momento" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only photos from the same moment"
+          }
+        }
+      }
+    },
+    "Del mismo momento: las hechas seguidas, sin más de 2 minutos entre una y otra. Así la historia del álbum sigue en orden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same moment: photos taken in a row, no more than 2 minutes apart. The album's story stays in order."
+          }
+        }
+      }
+    },
+    "Todo el álbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The whole album"
+          }
+        }
+      }
+    },
+    "Este pliego (%lld) en adelante" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This spread (%lld) onwards"
+          }
+        }
+      }
+    },
+    "Este pliego en adelante" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This spread onwards"
+          }
+        }
+      }
+    },
+    "Hasta el borde (a sangre)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To the edge (full bleed)"
+          }
+        }
+      }
+    },
+    "Las fotos llegan hasta el filo, sin marco blanco; el margen de seguridad es la zona donde no deben quedar caras. Cada pliego se puede cambiar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos run to the edge with no white frame; the safety margin is where no faces should be. Each spread can be changed."
+          }
+        }
+      }
+    },
+    "Las fotos quedan dentro del margen de seguridad, con un marco blanco alrededor. Cada pliego se puede cambiar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos stay inside the safety margin, with a white frame around them. Each spread can be changed."
+          }
+        }
+      }
+    },
+    "Margen por dentro del corte donde no deben quedar caras." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Margin inside the trim where no faces should be."
+          }
+        }
+      }
+    },
+    "Con margen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With margin"
+          }
+        }
+      }
+    },
+    "Las fotos de este pliego llegan hasta el filo. Pulsa para dejarlas con margen blanco." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This spread's photos run to the edge. Click to give them a white margin."
+          }
+        }
+      }
+    },
+    "Las fotos de este pliego quedan dentro del margen de seguridad. Pulsa para llevarlas hasta el filo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This spread's photos stay inside the safety margin. Click to run them to the edge."
+          }
+        }
+      }
+    },
+    "Cara en el corte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face at the trim"
+          }
+        }
+      }
+    },
+    "Cara en el lomo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face in the spine"
+          }
+        }
+      }
+    },
+    "Hay una cara a menos del margen de seguridad del borde: al cortar el álbum puede quedar cortada. Encuádrala hacia dentro." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A face is closer to the edge than the safety margin: it may be cut off when the album is trimmed. Reframe it inwards."
+          }
+        }
+      }
+    },
+    "Hay una cara en la franja del lomo: se perderá en el pliegue. Encuádrala o mueve la foto." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A face is in the spine strip: it will be lost in the fold. Reframe it or move the photo."
+          }
+        }
+      }
+    },
+    "Hay caras que pueden quedar cortadas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some faces may be cut off"
+          }
+        }
+      }
+    },
+    "Están a menos del margen de seguridad del borde (la guillotina puede llevárselas) o en la franja del lomo (se pierden en el pliegue). Puedes encuadrarlas hacia dentro, mover la foto o exportar igualmente." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They are closer to the edge than the safety margin (the trimmer may cut them) or in the spine strip (lost in the fold). You can reframe them inwards, move the photo or export anyway."
+          }
+        }
+      }
+    },
     "Ajustar" : {
       "localizations" : {
         "en" : {

@@ -11,7 +11,8 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     public var pageHeightMM: Double
     /// Lo que se corta al encuadernar: la imagen crece esto por cada lado del pliego.
     public var bleedMM: Double
-    /// Margen por dentro del corte que las fotos no invaden (por fuera y junto al lomo).
+    /// Margen de seguridad por dentro del corte (por fuera y junto al lomo). Con margen blanco, las
+    /// fotos no lo invaden; a sangre (`fullBleed`), es la zona donde no deben quedar caras.
     public var safetyMM: Double
     /// Franja a cada lado del lomo donde no deben quedar caras (se pierde en el pliegue).
     public var spineMM: Double
@@ -29,6 +30,10 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     /// Ancho del lomo entre las dos páginas. En los pliegos es 0 (el lomo es una línea); lo usa
     /// la portada, que lleva contraportada, lomo y tapa (`coverSpec`).
     public var spineWidthMM: Double
+    /// Fotos hasta el borde: las casillas ocupan la página entera al corte y las que tocan el borde
+    /// se alargan hasta el filo del sangrado (las del lomo, hasta su línea). Cada pliego lo puede
+    /// cambiar (`AlbumSpread.fullBleed`). Los tipos de antes se leen con margen blanco.
+    public var fullBleed: Bool
 
     /// Separación fija entre casillas. «Solo fotos»: no se configura.
     public static let gapMM = 4.0
@@ -36,7 +41,7 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
 
     public init(pageWidthMM: Double = 300, pageHeightMM: Double = 300, bleedMM: Double = 3, safetyMM: Double = 10,
                 spineMM: Double = 10, spreads: Int? = nil, singleFirstLast: Bool = false, cover: AlbumCover? = nil, ppi: Int = 300,
-                singlePageExport: AlbumSinglePageExport = .fullSpread, spineWidthMM: Double = 0) {
+                singlePageExport: AlbumSinglePageExport = .fullSpread, spineWidthMM: Double = 0, fullBleed: Bool = false) {
         self.pageWidthMM = pageWidthMM
         self.pageHeightMM = pageHeightMM
         self.bleedMM = bleedMM
@@ -48,6 +53,7 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
         self.ppi = ppi
         self.singlePageExport = singlePageExport
         self.spineWidthMM = spineWidthMM
+        self.fullBleed = fullBleed
     }
 
     /// Lee lo guardado siendo tolerante: lo que falte se queda por defecto.
@@ -65,6 +71,16 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
         ppi = try c.decodeIfPresent(Int.self, forKey: .ppi) ?? base.ppi
         singlePageExport = (try? c.decodeIfPresent(AlbumSinglePageExport.self, forKey: .singlePageExport)) ?? .fullSpread
         spineWidthMM = try c.decodeIfPresent(Double.self, forKey: .spineWidthMM) ?? 0
+        fullBleed = try c.decodeIfPresent(Bool.self, forKey: .fullBleed) ?? false
+    }
+
+    /// Las medidas con las que se maqueta este pliego: las del álbum, con su «a sangre» o no si el
+    /// pliego lo ha cambiado.
+    public func forSpread(_ spread: AlbumSpread?) -> AlbumSpec {
+        guard let value = spread?.fullBleed, value != fullBleed else { return self }
+        var copy = self
+        copy.fullBleed = value
+        return copy
     }
 
     // MARK: - Geometría del pliego (mm, origen arriba-izquierda del corte)
@@ -78,16 +94,30 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     /// Centro del lomo.
     public var spineCenter: Double { pageWidthMM + spineWidthMM / 2 }
 
-    /// Zona útil de todo el pliego (lo de dentro del margen de seguridad). La usan las fotos que
-    /// cruzan el lomo.
+    /// Lo que se separan las casillas del corte: el margen de seguridad, o nada si va a sangre.
+    public var contentInset: Double { fullBleed ? 0 : safetyMM }
+
+    /// Zona donde van las casillas en todo el pliego (las fotos que cruzan el lomo): dentro del
+    /// margen de seguridad, o el pliego entero al corte si va a sangre.
     public var spreadContent: CGRect {
-        CGRect(x: safetyMM, y: safetyMM, width: spreadSize.width - safetyMM * 2, height: pageHeightMM - safetyMM * 2)
+        let inset = contentInset
+        return CGRect(x: inset, y: inset, width: spreadSize.width - inset * 2, height: pageHeightMM - inset * 2)
     }
 
-    /// Zona útil de una página: el margen de seguridad también va junto al lomo.
+    /// Zona donde van las casillas en una página (el margen también va junto al lomo, salvo a sangre).
     public func pageContent(_ side: AlbumPageSide) -> CGRect {
-        let x = side == .left ? safetyMM : spineEnd + safetyMM
-        return CGRect(x: x, y: safetyMM, width: pageWidthMM - safetyMM * 2, height: pageHeightMM - safetyMM * 2)
+        pageRect(side).insetBy(dx: contentInset, dy: contentInset)
+    }
+
+    /// Lo de dentro del margen de seguridad de una página, a sangre o no: la línea discontinua del
+    /// editor. A sangre, lo de fuera es la zona donde no deben quedar caras.
+    public func safeZone(_ side: AlbumPageSide) -> CGRect {
+        pageRect(side).insetBy(dx: safetyMM, dy: safetyMM)
+    }
+
+    /// Lo de dentro del margen de seguridad de todo el pliego (para las fotos que cruzan el lomo).
+    public var spreadSafeZone: CGRect {
+        CGRect(origin: .zero, size: spreadSize).insetBy(dx: safetyMM, dy: safetyMM)
     }
 
     /// La página entera al corte (sin márgenes).

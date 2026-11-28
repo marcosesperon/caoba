@@ -26,7 +26,8 @@ final class AlbumTypeStore {
     /// Tipo nuevo con medidas de partida (30 × 30) y un nombre libre.
     @discardableResult
     func add() -> AlbumType {
-        let type = AlbumType(name: uniqueName(L("Álbum nuevo")))
+        // Los tipos nuevos empiezan con las fotos a sangre, como trabajan los laboratorios.
+        let type = AlbumType(name: uniqueName(L("Álbum nuevo")), spec: AlbumSpec(fullBleed: true))
         types.append(type)
         save()
         return type

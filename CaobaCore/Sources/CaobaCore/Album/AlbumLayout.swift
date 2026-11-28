@@ -134,12 +134,27 @@ public struct AlbumBlock: Codable, Sendable, Equatable {
     }
 }
 
+/// Un marco suelto de un pliego libre: su casilla (foto, encuadre, candado) y dónde está, en mm
+/// del pliego (origen arriba-izquierda del corte). Puede salirse del pliego.
+public struct AlbumFreeItem: Codable, Sendable, Equatable {
+    public var cell: AlbumCell
+    public var rect: CGRect
+
+    public init(cell: AlbumCell, rect: CGRect) {
+        self.cell = cell
+        self.rect = rect
+    }
+}
+
 /// Cómo va repartido un pliego: una composición que cruza el lomo, o una por página.
 public enum AlbumSpreadLayout: Codable, Sendable, Equatable {
     /// Ocupa la zona útil del pliego entero, lomo incluido (una panorámica, un grupo grande…).
     case full(AlbumBlock)
     /// Cada página por su lado. `nil` = página en blanco.
     case pages(left: AlbumBlock?, right: AlbumBlock?)
+    /// Pliego libre: sin rejilla, cada foto en un marco suelto que se mueve y se estira a mano
+    /// (puede salirse del pliego). El orden es el de apilado: la última, encima.
+    case free([AlbumFreeItem])
 
     public static let empty = AlbumSpreadLayout.pages(left: nil, right: nil)
 
@@ -147,34 +162,40 @@ public enum AlbumSpreadLayout: Codable, Sendable, Equatable {
         switch self {
         case .full(let block): return block.cells
         case .pages(let left, let right): return (left?.cells ?? []) + (right?.cells ?? [])
+        case .free(let items): return items.map(\.cell)
         }
     }
 
-    /// Lo que se dibuja de cada casilla, en mm: su rectángulo y, si va «a sangre», alargado por
-    /// los lados que tocan el margen de seguridad hasta el corte más el sangrado (en un pliego de
-    /// páginas sueltas, el lado del lomo llega hasta el lomo). Lo usan el pliego en pantalla y la
-    /// exportación, para que se vea lo mismo que sale. Con `pageOnly` (un pliego de una página que
-    /// se exporta solo con su página), el lado del lomo también llena el sangrado.
+    /// Lo que se dibuja de cada casilla, en mm: su rectángulo y, si va «a sangre» (la casilla, o
+    /// todo el pliego con `spec.fullBleed`), alargado por los lados que tocan el borde de su zona
+    /// hasta el corte más el sangrado (en un pliego de páginas sueltas, el lado del lomo llega hasta
+    /// el lomo). Lo usan el pliego en pantalla y la exportación, para que se vea lo mismo que sale.
+    /// Con `pageOnly` (un pliego de una página que se exporta solo con su página), el lado del lomo
+    /// también llena el sangrado.
     public func drawRects(_ spec: AlbumSpec, pageOnly: Bool = false) -> [(cell: AlbumCell, rect: CGRect)] {
+        // En un pliego libre cada marco está donde se ha puesto (lo de fuera se recorta al dibujar).
+        if case .free = self { return cellRects(spec) }
         let isFull: Bool = { if case .full = self { return true }; return false }()
         return cellRects(spec).map { entry in
-            guard entry.cell.bleed else { return entry }
+            guard entry.cell.bleed || spec.fullBleed else { return entry }
             return (entry.cell, Self.bled(entry.rect, spec: spec, crossesSpine: isFull, pageOnly: pageOnly))
         }
     }
 
     /// Si la casilla toca algún margen (y por tanto puede ir «a sangre»).
     public func touchesMargin(_ id: UUID, spec: AlbumSpec) -> Bool {
+        if case .free = self { return false }
         guard let rect = cellRects(spec).first(where: { $0.cell.id == id })?.rect else { return false }
         let isFull: Bool = { if case .full = self { return true }; return false }()
         return Self.bled(rect, spec: spec, crossesSpine: isFull) != rect
     }
 
-    /// Un rectángulo alargado hasta el sangrado por los lados que tocan el margen de seguridad.
+    /// Un rectángulo alargado hasta el sangrado por los lados que tocan el borde de su zona (el
+    /// margen de seguridad, o el corte si el pliego va a sangre).
     static func bled(_ rect: CGRect, spec: AlbumSpec, crossesSpine: Bool, pageOnly: Bool = false) -> CGRect {
         let tolerance = 0.5
         let size = spec.spreadSize
-        let safety = spec.safetyMM
+        let safety = spec.contentInset
         let bleed = spec.bleedMM
         var minX = rect.minX, maxX = rect.maxX, minY = rect.minY, maxY = rect.maxY
         if abs(minY - safety) < tolerance { minY = -bleed }
@@ -197,6 +218,8 @@ public enum AlbumSpreadLayout: Codable, Sendable, Equatable {
             return block.cellRects(in: spec.spreadContent)
         case .pages(let left, let right):
             return (left?.cellRects(in: spec.pageContent(.left)) ?? []) + (right?.cellRects(in: spec.pageContent(.right)) ?? [])
+        case .free(let items):
+            return items.map { ($0.cell, $0.rect) }
         }
     }
 }
@@ -225,13 +248,18 @@ public struct AlbumSpread: Codable, Sendable, Equatable, Identifiable {
     /// Candado de pliego: la cascada y «Repartir automáticamente» lo saltan. Se pone solo al
     /// retocarlo a mano.
     public var locked: Bool
+    /// Fotos a sangre o con margen blanco en este pliego, si se ha cambiado a mano; `nil` = lo que
+    /// diga el álbum (`AlbumSpec.fullBleed`).
+    public var fullBleed: Bool?
 
-    public init(id: UUID = UUID(), layout: AlbumSpreadLayout = .empty, manualCount: Int? = nil, reason: AlbumSpreadReason? = nil, locked: Bool = false) {
+    public init(id: UUID = UUID(), layout: AlbumSpreadLayout = .empty, manualCount: Int? = nil, reason: AlbumSpreadReason? = nil,
+                locked: Bool = false, fullBleed: Bool? = nil) {
         self.id = id
         self.layout = layout
         self.manualCount = manualCount
         self.reason = reason
         self.locked = locked
+        self.fullBleed = fullBleed
     }
 
     public init(from decoder: Decoder) throws {
@@ -241,6 +269,7 @@ public struct AlbumSpread: Codable, Sendable, Equatable, Identifiable {
         manualCount = try c.decodeIfPresent(Int.self, forKey: .manualCount)
         reason = try c.decodeIfPresent(AlbumSpreadReason.self, forKey: .reason)
         locked = try c.decodeIfPresent(Bool.self, forKey: .locked) ?? false
+        fullBleed = try c.decodeIfPresent(Bool.self, forKey: .fullBleed)
     }
 
     /// Fotos del pliego en orden de lectura.

@@ -741,4 +741,294 @@ final class AlbumTests: XCTestCase {
             XCTAssertEqual(layout.cells.compactMap(\.photo).sorted(), photos.sorted())
         }
     }
+
+    // MARK: - Fotos a sangre
+
+    private var bleedSpec: AlbumSpec {
+        var copy = spec
+        copy.fullBleed = true
+        return copy
+    }
+
+    func testFullBleedLaysPhotosOutToTheTrim() {
+        // A sangre, la zona de las casillas es la página al corte; la línea de seguridad no cambia.
+        XCTAssertEqual(bleedSpec.pageContent(.left), CGRect(x: 0, y: 0, width: 300, height: 300))
+        XCTAssertEqual(bleedSpec.pageContent(.right), CGRect(x: 300, y: 0, width: 300, height: 300))
+        XCTAssertEqual(bleedSpec.spreadContent, CGRect(x: 0, y: 0, width: 600, height: 300))
+        XCTAssertEqual(bleedSpec.safeZone(.left), spec.pageContent(.left))
+    }
+
+    func testFullBleedCellsReachTheBleedButStopAtTheSpine() {
+        let layout = AlbumSpreadLayout.pages(left: AlbumBlock(node: .cell(AlbumCell(photo: "a.jpg"))), right: nil)
+        let rect = layout.drawRects(bleedSpec)[0].rect
+        // Por fuera, hasta el filo del sangrado; junto al lomo, hasta su línea.
+        XCTAssertEqual(rect, CGRect(x: -3, y: -3, width: 303, height: 306))
+        // Con margen blanco, la misma casilla se queda dentro del margen.
+        XCTAssertEqual(layout.drawRects(spec)[0].rect, CGRect(x: 10, y: 10, width: 280, height: 280))
+    }
+
+    func testOldAlbumsAndSpreadsReadWithMargin() throws {
+        let oldSpec = try JSONDecoder().decode(AlbumSpec.self, from: Data(#"{"pageWidthMM":300,"pageHeightMM":300}"#.utf8))
+        XCTAssertFalse(oldSpec.fullBleed)
+        let oldSpread = try JSONDecoder().decode(AlbumSpread.self, from: Data(#"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF"}"#.utf8))
+        XCTAssertNil(oldSpread.fullBleed)
+        // Y lo nuevo se guarda y se vuelve a leer.
+        var spread = AlbumSpread()
+        spread.fullBleed = true
+        let again = try JSONDecoder().decode(AlbumSpread.self, from: JSONEncoder().encode(spread))
+        XCTAssertEqual(again.fullBleed, true)
+        XCTAssertTrue(try JSONDecoder().decode(AlbumSpec.self, from: JSONEncoder().encode(bleedSpec)).fullBleed)
+    }
+
+    func testSpreadCanOverrideTheAlbumBleed() {
+        var spread = AlbumSpread()
+        XCTAssertFalse(spec.forSpread(spread).fullBleed)
+        spread.fullBleed = true
+        XCTAssertTrue(spec.forSpread(spread).fullBleed)
+        spread.fullBleed = false
+        XCTAssertFalse(bleedSpec.forSpread(spread).fullBleed)
+        XCTAssertTrue(bleedSpec.forSpread(nil).fullBleed)
+    }
+
+    func testFaceNearTheTrimIsFlagged() {
+        // Una foto cuadrada en una casilla cuadrada que llena la página izquierda, a sangre.
+        let face = CGRect(x: 0.01, y: 0.4, width: 0.1, height: 0.1)
+        let info = ["a.jpg": AlbumPhotoInfo(aspect: 1, captureDate: start, faces: [face], focus: CGPoint(x: 0.5, y: 0.5))]
+        let layout = AlbumSpreadLayout.pages(left: AlbumBlock(node: .cell(AlbumCell(photo: "a.jpg"))), right: nil)
+        let entry = layout.drawRects(bleedSpec)[0]
+        XCTAssertEqual(AlbumExport.faceRisk(cell: entry.cell, rect: entry.rect, spec: bleedSpec, info: info), .cut)
+        // La misma cara en el centro no da aviso.
+        let centred = ["a.jpg": AlbumPhotoInfo(aspect: 1, captureDate: start, faces: [CGRect(x: 0.45, y: 0.45, width: 0.1, height: 0.1)])]
+        XCTAssertNil(AlbumExport.faceRisk(cell: entry.cell, rect: entry.rect, spec: bleedSpec, info: centred))
+        // Pegada al lomo (lado derecho de la página izquierda): cae en su franja.
+        let byTheSpine = ["a.jpg": AlbumPhotoInfo(aspect: 1, captureDate: start, faces: [CGRect(x: 0.97, y: 0.45, width: 0.02, height: 0.1)])]
+        XCTAssertEqual(AlbumExport.faceRisk(cell: entry.cell, rect: entry.rect, spec: bleedSpec, info: byTheSpine), .spine)
+        // Y el aviso sale en la lista de antes de exportar.
+        var document = AlbumDocument(typeName: "t", spec: bleedSpec, photos: ["a.jpg"], spreads: [AlbumSpread(layout: layout)], info: info)
+        XCTAssertEqual(AlbumExport.faceIssues(in: document).map(\.risk), [.cut])
+        // Si ese pliego se cambia a margen blanco, la cara ya queda dentro.
+        document.spreads[0].fullBleed = false
+        XCTAssertTrue(AlbumExport.faceIssues(in: document).isEmpty)
+    }
+
+    func testBleedLayoutPenalisesFacesInTheSafetyMargin() {
+        let info = AlbumPhotoInfo(aspect: 1, captureDate: start, faces: [CGRect(x: 0.0, y: 0.4, width: 0.05, height: 0.1)])
+        let rect = CGRect(x: 0, y: 0, width: 300, height: 300)
+        let bleedPlanner = AlbumAutoLayout.Planner(photos: [], spec: bleedSpec)
+        XCTAssertGreaterThan(bleedPlanner.edgeCost(info, rect: rect, zone: bleedSpec.safeZone(.left)), 0)
+        // Con margen blanco no cuenta: las casillas ya van por dentro.
+        let marginPlanner = AlbumAutoLayout.Planner(photos: [], spec: spec)
+        XCTAssertEqual(marginPlanner.edgeCost(info, rect: rect, zone: spec.safeZone(.left)), 0)
+    }
+
+    // MARK: - Otra distribución
+
+    /// Cómo quedan los pliegos: cuántas fotos lleva cada uno y la forma de sus casillas.
+    private func fingerprint(_ spreads: [AlbumSpread]) -> [String] {
+        spreads.map { spread in
+            "\(spread.photos.count):" + spread.layout.cellRects(spec).map { "\(Int($0.rect.minX)),\(Int($0.rect.minY)),\(Int($0.rect.width))" }.joined(separator: ";")
+        }
+    }
+
+    func testAnotherDistributionChangesSomethingAndKeepsEveryPhoto() {
+        let doc = document(24)
+        let base = fingerprint(doc.spreads)
+        var different = 0
+        for seed in UInt64(1)...6 {
+            let spreads = AlbumAutoLayout.redistribute(doc, variation: seed)
+            // Todas las fotos, una vez y en el orden de la tira.
+            XCTAssertEqual(spreads.flatMap(\.photos), doc.photos)
+            if fingerprint(spreads) != base { different += 1 }
+            // Nunca una vertical en una casilla apaisada (ni al revés).
+            for spread in spreads {
+                for entry in spread.layout.cellRects(spec) {
+                    guard let photo = entry.cell.photo, let aspect = doc.info[photo]?.aspect else { continue }
+                    let cell = entry.rect.width / entry.rect.height
+                    XCTAssertFalse(aspect < 0.9 && cell > 1.15, "vertical en casilla apaisada")
+                    XCTAssertFalse(aspect > 1.15 && cell < 0.9, "apaisada en casilla vertical")
+                }
+            }
+        }
+        XCTAssertGreaterThanOrEqual(different, 4, "casi siempre tiene que salir otra")
+        // La misma semilla da lo mismo (repetible).
+        XCTAssertEqual(fingerprint(AlbumAutoLayout.redistribute(doc, variation: 7)), fingerprint(AlbumAutoLayout.redistribute(doc, variation: 7)))
+    }
+
+    func testAnotherDistributionRespectsLocks() {
+        var doc = document(24)
+        doc.spreads[1].locked = true
+        let locked = doc.spreads[1]
+        for seed in UInt64(1)...4 {
+            let spreads = AlbumAutoLayout.redistribute(doc, variation: seed)
+            XCTAssertTrue(spreads.contains(locked))
+            let layouts = AlbumShuffle.reshuffledLayouts(doc, from: 0, seed: seed)
+            XCTAssertEqual(layouts[1], locked)
+        }
+    }
+
+    func testLayoutsOnlyKeepsEachSpreadsPhotos() {
+        let doc = document(24)
+        let spreads = AlbumShuffle.reshuffledLayouts(doc, from: 0, seed: 3)
+        XCTAssertEqual(spreads.map { Set($0.photos) }, doc.spreads.map { Set($0.photos) })
+        XCTAssertEqual(spreads.map(\.id), doc.spreads.map(\.id))
+        XCTAssertNotEqual(fingerprint(spreads), fingerprint(doc.spreads))
+        // Desde el pliego 2: los de antes no cambian.
+        let later = AlbumShuffle.reshuffledLayouts(doc, from: 2, seed: 3)
+        XCTAssertEqual(Array(later.prefix(2)), Array(doc.spreads.prefix(2)))
+    }
+
+    func testShuffledStripMixesOnlyWithinMoments() {
+        // Tres momentos de 5 fotos, a 10 s entre ellas y una hora entre momentos.
+        let names = (0..<15).map { "m\($0).jpg" }
+        var doc = AlbumDocument(typeName: "Prueba", spec: spec, photos: names)
+        for (i, name) in names.enumerated() {
+            doc.info[name] = AlbumPhotoInfo(aspect: 1.5, captureDate: start.addingTimeInterval(Double(i / 5) * 3600 + Double(i % 5) * 10), faces: [])
+        }
+        doc.spreads = AlbumAutoLayout.redistribute(doc)
+        let strip = AlbumShuffle.shuffledStrip(doc, from: 0, mixing: .withinMoments, seed: 5)
+        XCTAssertNotEqual(strip, names)
+        for moment in 0..<3 {
+            XCTAssertEqual(Set(strip[moment * 5..<moment * 5 + 5]), Set(names[moment * 5..<moment * 5 + 5]))
+        }
+        // Todo mezclado: mismas fotos, y alguna cambia de momento.
+        let all = AlbumShuffle.shuffledStrip(doc, from: 0, mixing: .everything, seed: 5)
+        XCTAssertEqual(Set(all), Set(names))
+        XCTAssertTrue((0..<3).contains { Set(all[$0 * 5..<$0 * 5 + 5]) != Set(names[$0 * 5..<$0 * 5 + 5]) })
+    }
+
+    func testShuffledStripKeepsLockedPhotosInPlace() {
+        var doc = document(20)
+        doc.spreads[0].locked = true
+        let pinned = doc.spreads[0].photos
+        let strip = AlbumShuffle.shuffledStrip(doc, from: 0, mixing: .everything, seed: 9)
+        XCTAssertEqual(Array(strip.prefix(pinned.count)), pinned)
+        XCTAssertEqual(Set(strip), Set(doc.photos))
+    }
+
+    // MARK: - Pliego libre
+
+    func testFreeingKeepsPhotosAndPlaces() {
+        let doc = document(12)
+        let grid = doc.spreads[1].layout
+        let free = grid.freed(spec)
+        XCTAssertTrue(free.isFree)
+        XCTAssertEqual(free.cells.map(\.photo), grid.cells.map(\.photo))
+        XCTAssertEqual(free.drawRects(spec).map(\.rect), grid.drawRects(spec).map(\.rect))
+        // Sin rejilla no hay guías, ni se divide, ni se iguala.
+        XCTAssertTrue(free.guides(spec).isEmpty)
+        let id = free.cells[0].id
+        XCTAssertEqual(free.splitting(id, axis: .columns), free)
+        XCTAssertEqual(free.equalizing(around: id, spec: spec), free)
+    }
+
+    func testFreeLayoutRoundTripsAndOldFilesStillRead() throws {
+        let free = AlbumSpreadLayout.free([AlbumFreeItem(cell: AlbumCell(photo: "a.jpg"), rect: CGRect(x: -40, y: 10, width: 120, height: 80))])
+        let again = try JSONDecoder().decode(AlbumSpreadLayout.self, from: JSONEncoder().encode(free))
+        XCTAssertEqual(again, free)
+        let grid = document(6).spreads[0].layout
+        XCTAssertEqual(try JSONDecoder().decode(AlbumSpreadLayout.self, from: JSONEncoder().encode(grid)), grid)
+    }
+
+    func testFreeMoveSnapsToTrimAndOtherFrames() {
+        let a = AlbumFreeItem(cell: AlbumCell(photo: "a.jpg"), rect: CGRect(x: 50, y: 50, width: 100, height: 60))
+        let b = AlbumFreeItem(cell: AlbumCell(photo: "b.jpg"), rect: CGRect(x: 200, y: 50, width: 80, height: 60))
+        let layout = AlbumSpreadLayout.free([a, b])
+        // A 2 mm del corte por la izquierda: se pega al 0.
+        let moved = layout.snappingMove(a.cell.id, rect: CGRect(x: 2, y: 120, width: 100, height: 60), spec: spec, threshold: 3)
+        XCTAssertEqual(moved.rect.minX, 0, accuracy: 0.001)
+        XCTAssertEqual(moved.snap.x, 0)
+        // Su borde derecho a 1 mm del izquierdo de la otra: se pegan.
+        let near = layout.snappingMove(a.cell.id, rect: CGRect(x: 99, y: 123, width: 100, height: 60), spec: spec, threshold: 3)
+        XCTAssertEqual(near.rect.maxX, 200, accuracy: 0.001)
+        // Sin imán no se mueve nada.
+        let free = layout.snappingMove(a.cell.id, rect: CGRect(x: 2, y: 123, width: 100, height: 60), spec: spec, threshold: 0)
+        XCTAssertEqual(free.rect.minX, 2, accuracy: 0.001)
+    }
+
+    func testFreeResizeKeepsAspectUnlessAsked() {
+        let item = AlbumFreeItem(cell: AlbumCell(photo: "a.jpg"), rect: CGRect(x: 100, y: 100, width: 90, height: 60))
+        let layout = AlbumSpreadLayout.free([item])
+        // Desde la esquina de abajo a la derecha, con proporción: 3:2 y la esquina contraria quieta.
+        let kept = layout.resizingFree(item.cell.id, from: item.rect, handle: .bottomRight, to: CGPoint(x: 280, y: 200),
+                                       keepAspect: true, spec: spec, threshold: 0).rect
+        XCTAssertEqual(kept.origin, item.rect.origin)
+        XCTAssertEqual(kept.width / kept.height, 1.5, accuracy: 0.001)
+        XCTAssertEqual(kept.width, 180, accuracy: 0.001)
+        // Sin proporción (Mayús): llega justo al punto.
+        let stretched = layout.resizingFree(item.cell.id, from: item.rect, handle: .bottomRight, to: CGPoint(x: 280, y: 200),
+                                            keepAspect: false, spec: spec, threshold: 0).rect
+        XCTAssertEqual(stretched, CGRect(x: 100, y: 100, width: 180, height: 100))
+        // Desde el lado izquierdo con proporción: el alto acompaña, centrado.
+        let side = layout.resizingFree(item.cell.id, from: item.rect, handle: .left, to: CGPoint(x: 70, y: 0),
+                                       keepAspect: true, spec: spec, threshold: 0).rect
+        XCTAssertEqual(side.width, 120, accuracy: 0.001)
+        XCTAssertEqual(side.height, 80, accuracy: 0.001)
+        XCTAssertEqual(side.midY, item.rect.midY, accuracy: 0.001)
+        // Nunca más pequeño que el mínimo.
+        let tiny = layout.resizingFree(item.cell.id, from: item.rect, handle: .bottomRight, to: CGPoint(x: 0, y: 0),
+                                       keepAspect: false, spec: spec, threshold: 0).rect
+        XCTAssertEqual(tiny.width, AlbumSpreadLayout.minFreeMM, accuracy: 0.001)
+    }
+
+    func testFreeStackingAddingAndRemoving() {
+        let a = AlbumFreeItem(cell: AlbumCell(photo: "a.jpg"), rect: CGRect(x: 0, y: 0, width: 50, height: 50))
+        let b = AlbumFreeItem(cell: AlbumCell(photo: "b.jpg"), rect: CGRect(x: 20, y: 20, width: 50, height: 50))
+        var layout = AlbumSpreadLayout.free([a, b])
+        layout = layout.reordering(a.cell.id, toFront: true)
+        XCTAssertEqual(layout.cells.map(\.photo), ["b.jpg", "a.jpg"])
+        layout = layout.reordering(a.cell.id, toFront: false)
+        XCTAssertEqual(layout.cells.map(\.photo), ["a.jpg", "b.jpg"])
+        // Una foto nueva: un cuarto de página, con su proporción, centrada donde se suelta y encima.
+        layout = layout.addingFreePhoto("c.jpg", aspect: 1.5, at: CGPoint(x: 400, y: 150), spec: spec)
+        let added = layout.freeItems.last!
+        XCTAssertEqual(added.cell.photo, "c.jpg")
+        XCTAssertEqual(added.rect.width * added.rect.height, 300 * 300 / 4, accuracy: 0.5)
+        XCTAssertEqual(added.rect.width / added.rect.height, 1.5, accuracy: 0.001)
+        XCTAssertEqual(added.rect.midX, 400, accuracy: 0.001)
+        // Quitar una foto se lleva su marco.
+        let removed = layout.removing(b.cell.id)
+        XCTAssertEqual(removed?.displaced, "b.jpg")
+        XCTAssertEqual(removed?.layout.cells.map(\.photo), ["a.jpg", "c.jpg"])
+    }
+
+    func testFreeFrameOutsideTheSpreadIsFlaggedAndNotStretchedToBleed() {
+        let face = CGRect(x: 0.1, y: 0.4, width: 0.1, height: 0.1)
+        let info = ["a.jpg": AlbumPhotoInfo(aspect: 1.5, captureDate: start, faces: [face])]
+        // Medio marco fuera por la izquierda: la cara cae fuera del pliego.
+        let item = AlbumFreeItem(cell: AlbumCell(photo: "a.jpg"), rect: CGRect(x: -60, y: 50, width: 120, height: 80))
+        var bleed = spec
+        bleed.fullBleed = true
+        let layout = AlbumSpreadLayout.free([item])
+        // A sangre no se alarga: está donde se ha puesto.
+        XCTAssertEqual(layout.drawRects(bleed)[0].rect, item.rect)
+        XCTAssertEqual(AlbumExport.faceRisk(cell: item.cell, rect: item.rect, spec: spec, info: info), .cut)
+    }
+
+    func testFreeCornerResizeSnapsTheBottomToTheTrim() {
+        // Un marco 3:2 que crece desde la esquina de abajo a la derecha; el ancho manda, pero el borde
+        // de abajo queda a 1,5 mm del corte (300): se pega al corte y el ancho se ajusta.
+        let item = AlbumFreeItem(cell: AlbumCell(photo: "a.jpg"), rect: CGRect(x: 0, y: 0, width: 300, height: 200))
+        let layout = AlbumSpreadLayout.free([item])
+        let result = layout.resizingFree(item.cell.id, from: item.rect, handle: .bottomRight, to: CGPoint(x: 447.75, y: 250),
+                                         keepAspect: true, spec: spec, threshold: 3)
+        XCTAssertEqual(result.rect.maxY, 300, accuracy: 0.001)
+        XCTAssertEqual(result.rect.width / result.rect.height, 1.5, accuracy: 0.001)
+        XCTAssertEqual(result.snap.y, 300)
+        XCTAssertNil(result.snap.x)
+        // Desde el lado de abajo, también.
+        let side = layout.resizingFree(item.cell.id, from: item.rect, handle: .bottom, to: CGPoint(x: 0, y: 298.5),
+                                       keepAspect: true, spec: spec, threshold: 3)
+        XCTAssertEqual(side.rect.maxY, 300, accuracy: 0.001)
+    }
+
+    func testEmptyFreeSpreadSurvivesTheRelayout() {
+        // Un álbum con su primer pliego libre y aún vacío: al repartir las fotos, ese pliego sigue
+        // ahí (libre y vacío) y las fotos van a los de detrás.
+        var doc = document(8)
+        doc.spreads.insert(AlbumSpread(layout: .free([]), locked: true), at: 0)
+        let spreads = AlbumAutoLayout.redistribute(doc)
+        XCTAssertTrue(spreads[0].layout.isFree)
+        XCTAssertTrue(spreads[0].photos.isEmpty)
+        XCTAssertEqual(spreads.dropFirst().flatMap(\.photos), doc.photos)
+    }
 }

@@ -58,10 +58,15 @@ public enum AlbumAutoLayout {
     static let maxFullSpread = 6
     /// Blanco alrededor de una composición que no llena la página (por cada página entera vacía).
     static let whiteSpaceCost = 1.5
+    /// Lo mismo en un pliego a sangre.
+    static let bleedWhiteSpaceCost = 6.0
     /// Cada cara que cae en la franja del lomo: se pierde en el pliegue.
     static let spineFaceCost = 8.0
     /// Un borde de casilla dentro de la franja del lomo (un corte justo en el pliegue).
     static let spineEdgeCost = 3.0
+    /// Cada cara que cae en el margen de seguridad de un pliego a sangre: la guillotina puede
+    /// llevársela.
+    static let edgeFaceCost = 8.0
     /// Pequeña preferencia por componer página a página cuando todo lo demás empata.
     static let fullSpreadBias = 0.15
     /// Proporción a partir de la cual una foto es panorámica y pide el ancho del pliego.
@@ -69,6 +74,12 @@ public enum AlbumAutoLayout {
     /// Lo que cuesta que una foto con candado cambie de casilla: por lo que se mueven sus bordes,
     /// en parte del ancho del pliego.
     static let anchorMoveCost = 20.0
+    /// «Otra distribución»: hasta cuánto ruido se suma al coste de cada trozo de la tira (cambia
+    /// los cortes entre pliegos) …
+    static let segmentNoise = 1.5
+    /// … y cuánto peor que la mejor puede ser la composición que se elige al azar en cada pliego.
+    /// Las malas (una vertical en una casilla apaisada, caras en el lomo) cuestan mucho más.
+    static let layoutTolerance = 1.5
 
     // MARK: - Entrada principal
 
@@ -78,7 +89,8 @@ public enum AlbumAutoLayout {
     ///   las fotos de la tira que le tocan;
     /// - si el pliego `start` tiene un número de fotos pedido a mano, lo respeta;
     /// - las fotos con candado se quedan en su casilla y las demás se colocan alrededor.
-    public static func redistribute(_ document: AlbumDocument, from start: Int = 0) -> [AlbumSpread] {
+    /// Con `variation` (una semilla), sale otra distribución entre las buenas («Otra distribución»).
+    public static func redistribute(_ document: AlbumDocument, from start: Int = 0, variation: UInt64? = nil) -> [AlbumSpread] {
         let info = { (name: String) in document.info[name] ?? AlbumPhotoInfo(aspect: 1.5, captureDate: .distantPast) }
         var kept = Array(document.spreads.prefix(max(0, start)))
         // Lo que se queda tiene que coincidir con el principio de la tira; si no, se recorta.
@@ -97,8 +109,9 @@ public enum AlbumAutoLayout {
         var placedBefore = 0
         for spread in rest {
             defer { placedBefore += spread.photos.count }
-            // Con candado y algo dentro (fotos o, en un pliego maquetado a mano, casillas vacías).
-            if spread.locked && !spread.layout.cells.isEmpty {
+            // Con candado y algo dentro (fotos o, en un pliego maquetado a mano, casillas vacías), o
+            // un pliego libre aunque aún no tenga fotos.
+            if spread.locked && (!spread.layout.cells.isEmpty || spread.layout.isFree) {
                 runs[runs.count - 1].locked = spread
                 runs[runs.count - 1].before = placedBefore
                 runs.append(Run(spreads: [], locked: nil))
@@ -145,7 +158,8 @@ public enum AlbumAutoLayout {
             // Primer y último pliego de una página: el primero del álbum y el último del último tramo.
             let single = document.spec.singleFirstLast
             var spreads = solveRun(pools[r], old: run.spreads, count: count, required: required, spec: document.spec,
-                                   firstSingle: single && result.isEmpty, lastSingle: single && r == runs.count - 1)
+                                   firstSingle: single && result.isEmpty, lastSingle: single && r == runs.count - 1,
+                                   variation: variation)
             // Con número fijo y menos fotos que pliegos, los que faltan salen en blanco.
             if let count, spreads.count < count {
                 spreads += (spreads.count..<count).map { i in AlbumSpread(id: run.spreads.indices.contains(i) ? run.spreads[i].id : UUID()) }
@@ -172,7 +186,7 @@ public enum AlbumAutoLayout {
     /// donde estaban.
     public static func alternatives(for spread: AlbumSpread, document: AlbumDocument, spec: AlbumSpec? = nil,
                                     side: AlbumPageSide? = nil, limit: Int = 24) -> [AlbumSpreadLayout] {
-        let spec = spec ?? document.spec
+        let spec = spec ?? document.spec.forSpread(spread)
         let photos = spread.photos.map { Photo(name: $0, info: document.info[$0] ?? AlbumPhotoInfo(aspect: 1.5, captureDate: .distantPast)) }
         guard !photos.isEmpty else { return [] }
         let planner = Planner(photos: photos, spec: spec)
@@ -201,7 +215,7 @@ public enum AlbumAutoLayout {
     /// (la nueva, si no está en ella, al final) y las fijadas se quedan donde estaban.
     public static func recomposed(_ spread: AlbumSpread, adding photo: String, document: AlbumDocument,
                                   spec: AlbumSpec? = nil, side: AlbumPageSide? = nil) -> AlbumSpreadLayout {
-        let spec = spec ?? document.spec
+        let spec = spec ?? document.spec.forSpread(spread)
         let order = Dictionary(document.photos.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         let names = (spread.photos.filter { $0 != photo } + [photo])
             .sorted { (order[$0] ?? Int.max) < (order[$1] ?? Int.max) }
@@ -225,7 +239,7 @@ public enum AlbumAutoLayout {
     /// qué foto irá ahí). Para «otras composiciones» de un pliego con casillas vacías.
     public static func composedOptions(_ photos: [String], cells: Int, document: AlbumDocument, keeping spread: AlbumSpread? = nil,
                                        spec: AlbumSpec? = nil, side: AlbumPageSide? = nil, limit: Int = 24) -> [AlbumSpreadLayout] {
-        let spec = spec ?? document.spec
+        let spec = spec ?? document.spec.forSpread(spread)
         guard cells > 0 else { return [] }
         let real = photos.prefix(cells).map { Photo(name: $0, info: document.info[$0] ?? AlbumPhotoInfo(aspect: 1.5, captureDate: .distantPast)) }
         // Las casillas de más, como fotos 3:2 «sin analizar»: así no cruzan el lomo y no deciden
@@ -293,7 +307,7 @@ public enum AlbumAutoLayout {
     /// Reparte un tramo: `old` son sus pliegos de antes (para conservar ids y fotos con candado) y
     /// `required`, las fotos pedidas a mano en algunos de ellos (por su sitio en el tramo).
     static func solveRun(_ photos: [Photo], old: [AlbumSpread], count: Int?, required: [Int: Int], spec: AlbumSpec,
-                         firstSingle: Bool = false, lastSingle: Bool = false) -> [AlbumSpread] {
+                         firstSingle: Bool = false, lastSingle: Bool = false, variation: UInt64? = nil) -> [AlbumSpread] {
         guard !photos.isEmpty else { return [] }
         // Fotos con candado de los pliegos de este tramo.
         var anchors: [UUID: Anchor] = [:]
@@ -304,7 +318,8 @@ public enum AlbumAutoLayout {
             anchors[spread.id] = anchor
             for photo in anchor.cells.keys { if let i = index[photo] { anchorOf[i] = spread.id } }
         }
-        let planner = Planner(photos: photos, spec: spec, anchors: anchors, anchorOf: anchorOf, firstSingle: firstSingle, lastSingle: lastSingle)
+        let planner = Planner(photos: photos, spec: spec, anchors: anchors, anchorOf: anchorOf, firstSingle: firstSingle, lastSingle: lastSingle,
+                              variation: variation)
         let maxPerSpread = maxPerPage * 2
         let wanted = required.mapValues { min(max($0, 1), maxPerSpread) }
         var cuts: [Int]?
@@ -344,6 +359,21 @@ public enum AlbumAutoLayout {
     /// Parte visible de una foto (0-1 sobre la foto) en una casilla de otra proporción, centrada
     /// en `focus` sin salirse de la foto, con `zoom` (1 = justo lo que llena la casilla). Es la
     /// misma cuenta que `CropGeometry.rect`.
+    /// Dónde caen las caras de una foto en su casilla, en mm del pliego: solo la parte que se ve
+    /// (lo recortado por el encuadre no cuenta).
+    public static func faceRects(_ faces: [CGRect], photoAspect: Double, rect: CGRect, focus: CGPoint, zoom: Double = 1) -> [CGRect] {
+        guard rect.width > 0, rect.height > 0 else { return [] }
+        let visible = visibleRegion(photoAspect: photoAspect, cellAspect: rect.width / rect.height, focus: focus, zoom: zoom)
+        return faces.compactMap { face in
+            let mapped = CGRect(x: rect.minX + (face.minX - visible.minX) / visible.width * rect.width,
+                                y: rect.minY + (face.minY - visible.minY) / visible.height * rect.height,
+                                width: face.width / visible.width * rect.width,
+                                height: face.height / visible.height * rect.height)
+            let shown = mapped.intersection(rect)
+            return shown.isNull || shown.isEmpty ? nil : shown
+        }
+    }
+
     public static func visibleRegion(photoAspect: Double, cellAspect: Double, focus: CGPoint, zoom: Double = 1) -> CGRect {
         var w = 1.0, h = 1.0
         if cellAspect > photoAspect { h = photoAspect / cellAspect } else { w = cellAspect / photoAspect }
@@ -432,15 +462,18 @@ public enum AlbumAutoLayout {
         /// último, el último, de una página (la izquierda).
         let firstSingle: Bool
         let lastSingle: Bool
+        /// Semilla de «Otra distribución»: con ella, los cortes y las composiciones llevan algo de azar.
+        let variation: UInt64?
 
         init(photos: [Photo], spec: AlbumSpec, anchors: [UUID: Anchor] = [:], anchorOf: [Int: UUID] = [:],
-             firstSingle: Bool = false, lastSingle: Bool = false) {
+             firstSingle: Bool = false, lastSingle: Bool = false, variation: UInt64? = nil) {
             self.photos = photos
             self.spec = spec
             self.anchors = anchors
             self.anchorOf = anchorOf
             self.firstSingle = firstSingle
             self.lastSingle = lastSingle
+            self.variation = variation
         }
 
         /// Qué página se usa en el trozo `start..<end`, si es un pliego de una página.
@@ -496,8 +529,12 @@ public enum AlbumAutoLayout {
         func cost(of layout: AlbumSpreadLayout, start: Int, count: Int) -> Double {
             let infos = Dictionary((start..<start + count).map { (photos[$0].name, photos[$0].info) }, uniquingKeysWith: { a, _ in a })
             let page = spec.pageContent(.left).height
+            let crosses: Bool = { if case .full = layout { return true }; return false }()
             return layout.cellRects(spec).reduce(0.0) { total, entry in
-                total + (entry.cell.photo.flatMap { infos[$0] }.map { cellCost($0, rect: entry.rect, pageHeight: page, spreadWidth: spec.spreadContent.width) } ?? 0)
+                total + (entry.cell.photo.flatMap { infos[$0] }.map {
+                    cellCost($0, rect: entry.rect, pageHeight: page, spreadWidth: spec.spreadContent.width)
+                        + edgeCost($0, rect: entry.rect, zone: safeZone(for: entry.rect, crossesSpine: crosses))
+                } ?? 0)
             }
         }
 
@@ -525,6 +562,10 @@ public enum AlbumAutoLayout {
                 let a = photos[i - 1].info.captureDate, b = photos[i].info.captureDate
                 guard a != .distantPast, b != .distantPast else { continue }
                 cost += 0.5 * (1 - exp(-abs(b.timeIntervalSince(a)) / 900))
+            }
+            // «Otra distribución»: un poco de ruido para que los cortes cambien.
+            if let variation {
+                cost += segmentNoise * AlbumShuffle.noise(variation, photos[start].name, count)
             }
             return cost
         }
@@ -609,7 +650,16 @@ public enum AlbumAutoLayout {
         func bestSpread(start: Int, count: Int, side: AlbumPageSide? = nil) -> (spread: AlbumSpread, cost: Double) {
             let key = (start * 1000 + count) * 3 + (side == nil ? 0 : side == .left ? 1 : 2)
             if let cached = spreadCache[key] { return cached }
-            let best = ranked(start: start, count: count, limit: 1, anchor: nil, side: side).first ?? (AlbumSpread(), blankPageCost * 2)
+            var best = ranked(start: start, count: count, limit: 1, anchor: nil, side: side).first ?? (AlbumSpread(), blankPageCost * 2)
+            // «Otra distribución»: una al azar entre las casi tan buenas como la mejor.
+            if let variation {
+                let options = ranked(start: start, count: count, limit: 8, anchor: nil, side: side)
+                let good = options.filter { $0.cost <= best.cost + layoutTolerance }
+                if !good.isEmpty {
+                    let pick = Int(AlbumShuffle.noise(variation, photos[start].name, key) * Double(good.count))
+                    best = good[min(pick, good.count - 1)]
+                }
+            }
             spreadCache[key] = best
             return best
         }
@@ -647,6 +697,7 @@ public enum AlbumAutoLayout {
                     for (i, entry) in block.cellRects(in: content).enumerated() {
                         cost += cellCost(items[i].info, rect: entry.rect, pageHeight: pageHeight, spreadWidth: content.width)
                             + spineCost(items[i].info, rect: entry.rect)
+                            + edgeCost(items[i].info, rect: entry.rect, zone: spec.spreadSafeZone)
                     }
                     options.append((.full(block), cost))
                 }
@@ -692,9 +743,25 @@ public enum AlbumAutoLayout {
             return result
         }
 
-        /// Coste del blanco que deja una composición que no llena su zona.
+        /// Coste del blanco que deja una composición que no llena su zona. A sangre cuesta bastante
+        /// más: una foto que llega al filo por arriba y deja una franja blanca al lado queda rara.
         func whiteSpace(_ block: AlbumBlock) -> Double {
-            whiteSpaceCost * (1 - block.area.width * block.area.height)
+            (spec.fullBleed ? bleedWhiteSpaceCost : whiteSpaceCost) * (1 - block.area.width * block.area.height)
+        }
+
+        /// En un pliego a sangre, lo que cuesta cada cara que se sale de `zone` (lo de dentro del
+        /// margen de seguridad): la guillotina puede llevársela. Con margen blanco no hace falta,
+        /// porque las casillas ya van por dentro.
+        func edgeCost(_ info: AlbumPhotoInfo, rect: CGRect, zone: CGRect) -> Double {
+            guard spec.fullBleed, let faces = info.faces, !faces.isEmpty, !zone.contains(rect) else { return 0 }
+            let placed = AlbumAutoLayout.faceRects(faces, photoAspect: info.aspect, rect: rect, focus: info.focus ?? CGPoint(x: 0.5, y: 0.5))
+            return Double(placed.filter { !zone.contains($0) }.count) * edgeFaceCost
+        }
+
+        /// Lo de dentro del margen de seguridad para una casilla: el del pliego entero si cruza el
+        /// lomo; si no, el de su página (también junto al lomo).
+        func safeZone(for rect: CGRect, crossesSpine: Bool) -> CGRect {
+            crossesSpine ? spec.spreadSafeZone : spec.safeZone(rect.midX < spec.spineCenter ? .left : .right)
         }
 
         /// Lo que cuesta esta casilla del pliego por el lomo: caras en su franja y bordes dentro de ella.
@@ -744,7 +811,10 @@ public enum AlbumAutoLayout {
             for block in AlbumAutoLayout.candidates(items, content: content, templates: true) {
                 var cost = whiteSpace(block)
                 for (i, entry) in block.cellRects(in: content).enumerated() {
+                    // Se calcula en la página izquierda y vale para las dos: su margen va por los
+                    // cuatro lados (también junto al lomo), así que es simétrico.
                     cost += cellCost(items[i].info, rect: entry.rect, pageHeight: content.height, spreadWidth: spec.spreadContent.width)
+                        + edgeCost(items[i].info, rect: entry.rect, zone: spec.safeZone(.left))
                 }
                 all.append((block, cost))
             }

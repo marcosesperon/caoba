@@ -62,6 +62,9 @@ struct Stripes: View {
     let color: Color
     var fillOpacity = 0.18
     var strokeOpacity = 0.45
+    /// Separación entre rayas y grosor de cada una.
+    var spacing: CGFloat = 10
+    var lineWidth: CGFloat = 3
 
     var body: some View {
         Canvas { context, size in
@@ -71,9 +74,9 @@ struct Stripes: View {
             while x < size.width {
                 stripes.move(to: CGPoint(x: x, y: size.height))
                 stripes.addLine(to: CGPoint(x: x + size.height, y: 0))
-                x += 10
+                x += spacing
             }
-            context.stroke(stripes, with: .color(color.opacity(strokeOpacity)), lineWidth: 3)
+            context.stroke(stripes, with: .color(color.opacity(strokeOpacity)), lineWidth: lineWidth)
         }
     }
 }

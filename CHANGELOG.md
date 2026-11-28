@@ -2,6 +2,13 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.31.0 — 2026-11-28
+
+- **Fotos a sangre**: en el tipo de álbum eliges «Hasta el borde (a sangre)» y las fotos llegan al filo, sin marco blanco. Cada pliego se puede cambiar con el botón «A sangre / Con margen». El margen de seguridad pasa a ser la zona donde no deben quedar caras: el reparto las evita, y si una cara queda en el corte o en el lomo, la casilla lo avisa y lo verás antes de exportar.
+- **Pliego libre**: con «Libre», un pliego deja de tener rejilla. Cada foto va en un marco que se arrastra, se estira desde las esquinas (Mayús para deformarlo) y se imanta al corte, al margen, al lomo y a las otras fotos (⌘ para no imantar). Puede salirse del pliego: lo de fuera no se imprime. Un álbum nuevo nace con su pliego en blanco para poder empezarlo libre.
+- **Otra distribución**: en el desplegable de «Repartir», reparte de nuevo con algo de azar. Puede cambiar los cortes y las composiciones, solo las composiciones o también el orden, en todo el álbum o desde el pliego que ves. ⌘Z vuelve a la de antes.
+- **Editor más claro**: el sangrado se ve rayado en rojo, hay reglas en cm (que se ocultan con el botón de la regla) y las líneas de seguridad van en gris suave.
+
 ## 3.30.1 — 2026-11-26
 
 - **Más sitio para el pliego en el Álbum**: los controles del pliego van en una sola fila, con texto en los botones si cabe y solo iconos si la ventana es estrecha. El bloque de pliegos y tira de abajo ocupa siempre su alto justo.

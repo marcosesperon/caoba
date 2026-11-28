@@ -17,7 +17,20 @@ struct AlbumSpecForm: View {
                 }
             }
             LabeledRow("Sangrado") { mm($spec.bleedMM, help: "Lo que se corta: la imagen crece esto por fuera.") }
-            LabeledRow("Seguridad") { mm($spec.safetyMM, help: "Margen por dentro que las fotos no invaden.") }
+            LabeledRow("Seguridad") {
+                mm($spec.safetyMM, help: spec.fullBleed ? "Margen por dentro del corte donde no deben quedar caras."
+                                                         : "Margen por dentro que las fotos no invaden.")
+            }
+            LabeledRow("Fotos") {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Hasta el borde (a sangre)", isOn: $spec.fullBleed)
+                    Text(spec.fullBleed
+                         ? "Las fotos llegan hasta el filo, sin marco blanco; el margen de seguridad es la zona donde no deben quedar caras. Cada pliego se puede cambiar."
+                         : "Las fotos quedan dentro del margen de seguridad, con un marco blanco alrededor. Cada pliego se puede cambiar.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             LabeledRow("Franja del lomo") { mm($spec.spineMM, help: "A cada lado del lomo: ahí no deben quedar caras.") }
             LabeledRow("Pliegos") {
                 VStack(alignment: .leading, spacing: 4) {
@@ -140,7 +153,8 @@ struct AlbumSpecForm: View {
 }
 
 /// Dibujo pequeño del pliego abierto con sus tres zonas: sangrado (por fuera, rayado), margen
-/// de seguridad (línea discontinua) y franja del lomo (sombreada en el centro).
+/// de seguridad (línea discontinua) y franja del lomo (sombreada en el centro). A sangre, la zona
+/// de las fotos (en gris) llega hasta el filo.
 struct AlbumSpecPreview: View {
     let spec: AlbumSpec
 
@@ -162,10 +176,17 @@ struct AlbumSpecPreview: View {
                         .offset(x: origin.x, y: origin.y)
                     let trim = map(CGRect(origin: .zero, size: spec.spreadSize))
                     Rectangle().fill(Color.white).frame(width: trim.width, height: trim.height).offset(x: trim.minX, y: trim.minY)
+                    // Dónde van las fotos: hasta el filo del sangrado si van a sangre; si no, dentro del margen.
+                    ForEach([AlbumPageSide.left, .right], id: \.self) { side in
+                        let page = spec.pageContent(side)
+                        let photos = map(spec.fullBleed ? page.insetBy(dx: -bleed, dy: -bleed) : page)
+                        Rectangle().fill(Color.gray.opacity(0.3))
+                            .frame(width: photos.width, height: photos.height).offset(x: photos.minX, y: photos.minY)
+                    }
                     let strip = map(spec.spineStrip)
                     Rectangle().fill(Color.red.opacity(0.15)).frame(width: strip.width, height: strip.height).offset(x: strip.minX, y: strip.minY)
                     ForEach([AlbumPageSide.left, .right], id: \.self) { side in
-                        let content = map(spec.pageContent(side))
+                        let content = map(spec.safeZone(side))
                         Rectangle().stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
                             .frame(width: content.width, height: content.height).offset(x: content.minX, y: content.minY)
                     }

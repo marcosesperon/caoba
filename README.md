@@ -82,7 +82,11 @@ Convierte una colección de fotos en un vídeo con música, montado en un **time
 - **Varios álbumes por sesión** (por personas, localizaciones o versiones), cada uno guardado solo en `Álbum/<nombre>`.
 - **Reparto automático** según el formato de cada foto, sus caras y el momento en que se hizo: las verticales en casillas verticales, nada importante en el lomo y caras que no queden diminutas. Se ve el álbum según eliges las fotos; desmarcando «Reparto automático», nada se mueve hasta pulsar «Repartir».
 - **Retoque a mano**: guías que se arrastran con imán, encuadre con zoom, fotos que cruzan las dos hojas, otras composiciones, plantillas, dividir, fusionar o quitar casillas como en una tabla, intercambiar fotos y candados de pliego y de foto. Todo se deshace con ⌘Z.
-- **Exportación** a JPEG sRGB a calidad máxima, a la medida real con sangrado y a la resolución del álbum (300 a 600 ppp): `00.jpg` (portada), `01.jpg`, `02.jpg`… Avisa de las fotos que se amplían demasiado.
+- **Fotos a sangre** hasta el filo (opción del tipo, y cada pliego se puede cambiar): el margen de seguridad pasa a ser la zona sin caras, y CAOBA avisa si una cara queda en el corte o en el lomo.
+- **Pliego libre**: sin rejilla, cada foto en un marco que se mueve, se estira desde las esquinas (con imán) y puede salirse del pliego.
+- **Otra distribución**: reparte de nuevo con algo de azar (cortes, composiciones o también el orden), siempre entre opciones que encajan.
+- **Editor como el de los laboratorios**: sangrado rayado, reglas en cm y líneas de seguridad.
+- **Exportación** a JPEG sRGB a calidad máxima, a la medida real con sangrado y a la resolución del álbum (300 a 600 ppp): `00.jpg` (portada), `01.jpg`, `02.jpg`… Avisa de las fotos que se amplían demasiado y de las caras en peligro.
 
 ### 📇 Contact Sheet
 

@@ -19,6 +19,10 @@ struct SpreadGeometry {
     }
 
     func x(_ mm: Double) -> Double { origin.x + (mm + bleed) * scale }
+    /// Un punto de la vista en mm del pliego (para lo que se suelta o se arrastra).
+    func millimetres(_ point: CGPoint) -> CGPoint {
+        CGPoint(x: (point.x - origin.x) / max(scale, 0.0001) - bleed, y: (point.y - origin.y) / max(scale, 0.0001) - bleed)
+    }
     func y(_ mm: Double) -> Double { origin.y + (mm + bleed) * scale }
     /// Puntos de la vista → mm (para lo que se arrastra).
     func mm(_ points: Double) -> Double { points / max(scale, 0.0001) }
@@ -47,13 +51,21 @@ struct SpreadCanvas: View {
             let g = SpreadGeometry(spec: spec, size: geo.size)
             ZStack(alignment: .topLeading) {
                 SpreadBackground(geometry: g, showGuides: showGuides)
-                ForEach(layout.drawRects(spec), id: \.cell.id) { entry in
-                    let rect = g.rect(entry.rect)
-                    AlbumCellImage(url: entry.cell.photo.flatMap { folder?.appendingPathComponent($0) },
-                                   focus: Self.focus(of: entry.cell, info: info), zoom: entry.cell.scale,
-                                   size: rect.size, maxPixelSize: thumbnailSize)
-                        .frame(width: rect.width, height: rect.height)
-                        .offset(x: rect.minX, y: rect.minY)
+                // Las fotos, recortadas al borde del sangrado (en un pliego libre pueden salirse).
+                ZStack(alignment: .topLeading) {
+                    ForEach(layout.drawRects(spec), id: \.cell.id) { entry in
+                        let rect = g.rect(entry.rect)
+                        AlbumCellImage(url: entry.cell.photo.flatMap { folder?.appendingPathComponent($0) },
+                                       focus: Self.focus(of: entry.cell, info: info), zoom: entry.cell.scale,
+                                       size: rect.size, maxPixelSize: thumbnailSize)
+                            .frame(width: rect.width, height: rect.height)
+                            .offset(x: rect.minX, y: rect.minY)
+                    }
+                }
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                .mask(alignment: .topLeading) {
+                    let bleed = g.bleedRect
+                    Rectangle().frame(width: bleed.width, height: bleed.height).offset(x: bleed.minX, y: bleed.minY)
                 }
                 if showGuides { SpreadGuidesOverlay(geometry: g) }
                 SpineLine(geometry: g)
@@ -68,7 +80,8 @@ struct SpreadCanvas: View {
     }
 }
 
-/// Fondo del pliego: el sangrado (se imprime pero se corta) y el blanco del corte.
+/// Fondo del pliego: el sangrado (se imprime pero se corta), rayado en rojo claro como en los
+/// editores de los laboratorios, y el blanco del corte.
 struct SpreadBackground: View {
     let geometry: SpreadGeometry
     var showGuides = true
@@ -77,9 +90,16 @@ struct SpreadBackground: View {
         let trim = geometry.trim
         let bleed = geometry.bleedRect
         ZStack(alignment: .topLeading) {
-            Rectangle().fill(Color.orange.opacity(showGuides ? 0.18 : 0))
-                .frame(width: bleed.width, height: bleed.height)
-                .offset(x: bleed.minX, y: bleed.minY)
+            Group {
+                if showGuides {
+                    Stripes(color: .red, fillOpacity: 0.05, strokeOpacity: 0.45, spacing: 4, lineWidth: 0.7)
+                        .background(Color.white)
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(width: bleed.width, height: bleed.height)
+            .offset(x: bleed.minX, y: bleed.minY)
             Rectangle().fill(Color.white)
                 .frame(width: trim.width, height: trim.height)
                 .offset(x: trim.minX, y: trim.minY)
@@ -89,7 +109,8 @@ struct SpreadBackground: View {
     }
 }
 
-/// Margen de seguridad (discontinuo) y franja del lomo (sombreada).
+/// Margen de seguridad (discontinuo) y franja del lomo (sombreada). En un pliego a sangre, el
+/// margen ya no es donde acaban las fotos sino la zona donde no deben quedar caras.
 struct SpreadGuidesOverlay: View {
     let geometry: SpreadGeometry
 
@@ -101,8 +122,9 @@ struct SpreadGuidesOverlay: View {
                 .frame(width: strip.width, height: strip.height)
                 .offset(x: strip.minX, y: strip.minY)
             ForEach([AlbumPageSide.left, .right], id: \.self) { side in
-                let content = geometry.rect(spec.pageContent(side))
-                Rectangle().stroke(Color.accentColor.opacity(0.8), style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
+                let content = geometry.rect(spec.safeZone(side))
+                // En gris y suave: es una referencia, no debe competir con las fotos ni con el sangrado.
+                Rectangle().stroke(Color.gray.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
                     .frame(width: content.width, height: content.height)
                     .offset(x: content.minX, y: content.minY)
             }
@@ -188,5 +210,87 @@ struct AlbumCellImage: View {
         let rect = CGRect(x: region.minX * Double(image.width), y: region.minY * Double(image.height),
                           width: region.width * Double(image.width), height: region.height * Double(image.height))
         return image.croppedTopLeft(rect)
+    }
+}
+
+/// Reglas en cm arriba y a la izquierda del pliego, con el 0 en la línea de corte (el sangrado
+/// queda en negativo). Se dibujan con la misma geometría que el pliego, que va desplazado
+/// `thickness` puntos a la derecha y abajo para dejarles sitio.
+struct SpreadRulers: View {
+    static let thickness: CGFloat = 18
+    static let preferenceKey = "album.rulers"
+    let spec: AlbumSpec
+
+    var body: some View {
+        GeometryReader { geo in
+            let band = Self.thickness
+            let g = SpreadGeometry(spec: spec, size: CGSize(width: max(geo.size.width - band, 1), height: max(geo.size.height - band, 1)))
+            Canvas { context, size in
+                let background = Color(nsColor: .controlBackgroundColor)
+                context.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: band)), with: .color(background))
+                context.fill(Path(CGRect(x: 0, y: 0, width: band, height: size.height)), with: .color(background))
+                let steps = Self.steps(pointsPerMM: g.scale)
+                let ink = GraphicsContext.Shading.color(.secondary)
+                // Arriba: de un borde del sangrado al otro.
+                var ticks = Path()
+                for mm in Self.marks(from: -spec.bleedMM, to: spec.spreadSize.width + spec.bleedMM, every: steps.minor) {
+                    let x = band + g.x(mm)
+                    let long = Self.isMultiple(mm, of: steps.label)
+                    ticks.move(to: CGPoint(x: x, y: band))
+                    ticks.addLine(to: CGPoint(x: x, y: band - (long ? 8 : Self.isMultiple(mm, of: 10) ? 5 : 3)))
+                    if long {
+                        context.draw(Text(Self.label(mm)).font(.system(size: 8)).foregroundStyle(.secondary),
+                                     at: CGPoint(x: x + 2, y: 1), anchor: .topLeading)
+                    }
+                }
+                // Izquierda: de arriba abajo, con los números girados.
+                for mm in Self.marks(from: -spec.bleedMM, to: spec.spreadSize.height + spec.bleedMM, every: steps.minor) {
+                    let y = band + g.y(mm)
+                    let long = Self.isMultiple(mm, of: steps.label)
+                    ticks.move(to: CGPoint(x: band, y: y))
+                    ticks.addLine(to: CGPoint(x: band - (long ? 8 : Self.isMultiple(mm, of: 10) ? 5 : 3), y: y))
+                    if long {
+                        var rotated = context
+                        rotated.translateBy(x: 1, y: y + 2)
+                        rotated.rotate(by: .degrees(-90))
+                        rotated.draw(Text(Self.label(mm)).font(.system(size: 8)).foregroundStyle(.secondary),
+                                     at: .zero, anchor: .topTrailing)
+                    }
+                }
+                context.stroke(ticks, with: ink, lineWidth: 0.5)
+                // Las líneas de separación con el pliego y la esquina con la unidad.
+                var edges = Path()
+                edges.move(to: CGPoint(x: 0, y: band)); edges.addLine(to: CGPoint(x: size.width, y: band))
+                edges.move(to: CGPoint(x: band, y: 0)); edges.addLine(to: CGPoint(x: band, y: size.height))
+                context.stroke(edges, with: .color(Color(nsColor: .separatorColor)), lineWidth: 1)
+                context.draw(Text("cm").font(.system(size: 7)).foregroundStyle(.secondary), at: CGPoint(x: band / 2, y: band / 2))
+            }
+            .allowsHitTesting(false)
+        }
+    }
+
+    /// Cada cuánto va una marca y cada cuánto un número (en mm), según lo grande que se vea.
+    static func steps(pointsPerMM scale: Double) -> (minor: Double, label: Double) {
+        let minor: Double = scale >= 2.5 ? 1 : (scale >= 0.8 ? 5 : 10)
+        // Números con al menos ~30 puntos entre uno y otro: cada 1, 2, 5 o 10 cm.
+        let label = [10.0, 20, 50, 100].first { $0 * scale >= 30 } ?? 200
+        return (minor, label)
+    }
+
+    /// Las posiciones (en mm) múltiplos de `step` entre `from` y `to`.
+    static func marks(from: Double, to: Double, every step: Double) -> [Double] {
+        let first = (from / step).rounded(.up)
+        let last = (to / step).rounded(.down)
+        guard first <= last else { return [] }
+        return stride(from: first, through: last, by: 1).map { $0 * step }
+    }
+
+    static func isMultiple(_ value: Double, of step: Double) -> Bool {
+        abs(value / step - (value / step).rounded()) < 0.001
+    }
+
+    /// El número en cm («0», «12», «-1»…).
+    static func label(_ mm: Double) -> String {
+        String(Int((mm / 10).rounded()))
     }
 }

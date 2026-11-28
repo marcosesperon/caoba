@@ -12,6 +12,8 @@ struct AlbumView: View {
     @State private var types = AlbumTypeStore.shared
 
     @State private var showNewAlbum = false
+    /// El diálogo de «Otra distribución».
+    @State private var showShuffle = false
     @State private var showSettings = false
     @State private var renameText: String?
     @State private var confirmDelete = false
@@ -65,6 +67,7 @@ struct AlbumView: View {
             }
         }
         .sheet(isPresented: $showNewAlbum) { NewAlbumSheet() }
+        .sheet(isPresented: $showShuffle) { AlbumShuffleSheet(isPresented: $showShuffle) }
         .alert("Renombrar álbum", isPresented: Binding(get: { renameText != nil }, set: { if !$0 { renameText = nil } })) {
             TextField("Nombre", text: Binding(get: { renameText ?? "" }, set: { renameText = $0 }))
             Button("Renombrar") { if let text = renameText { album.rename(to: text) } }
@@ -105,6 +108,7 @@ struct AlbumView: View {
                 for _ in 0..<40 where album.isRelayouting { try? await Task.sleep(for: .milliseconds(100)) }
             }
         }
+        if state["album.shuffle"] == "sheet" { showShuffle = true }
         if let spread = state["album.spread"].flatMap(Int.init) {
             // Se espera al análisis de caras, que rehace el reparto al acabar.
             for _ in 0..<40 where album.pendingAnalysis > 0 { try? await Task.sleep(for: .milliseconds(250)) }
@@ -196,6 +200,9 @@ struct AlbumView: View {
                     .help("Hay cambios sin repartir")
             }
             Menu {
+                Button("Otra distribución…") { showShuffle = true }
+                    .disabled(document.spreads.isEmpty)
+                Divider()
                 Button("Quitar los números de fotos fijados a mano") { album.forgetRequestedCounts() }
                 Button("Quitar todos los candados") { album.unlockAll() }
             } label: {
@@ -385,6 +392,8 @@ private struct AlbumSpreadEditor: View {
     @State private var alternativesKey = ""
     @State private var alternativeIndex = -1
     @State private var showTemplates = false
+    /// Reglas del pliego (las dibuja `SpreadEditorCanvas`, que lee la misma preferencia).
+    @AppStorage(SpreadRulers.preferenceKey) private var showRulers = true
 
     var body: some View {
         let album = appState.album
@@ -420,6 +429,7 @@ private struct AlbumSpreadEditor: View {
                         HStack(spacing: 10) {
                             navigation(spread: spread, index: index, mode: .icons)
                             Spacer(minLength: 0)
+                            rulersToggle
                             statusIcon(spread: spread, isCover: isCover)
                         }
                         spreadTools(spread: spread, index: index, spec: spec, isCover: isCover, mode: .icons)
@@ -444,7 +454,8 @@ private struct AlbumSpreadEditor: View {
         let state = appState.launchState
         guard state["album.alternative"] != nil || state["album.crop"] != nil || state["album.lockPhoto"] != nil
                 || state["album.bleed"] != nil || state["album.export"] != nil || state["album.retoggle"] != nil
-                || state["album.undo"] != nil || state["album.manualtest"] != nil || state["album.emptytest"] != nil || state["album.celltest"] != nil || state["album.striptest"] != nil || state["album.count"] != nil || state["album.addone"] != nil || state["album.swaptest"] != nil else { return }
+                || state["album.undo"] != nil || state["album.manualtest"] != nil || state["album.emptytest"] != nil || state["album.celltest"] != nil || state["album.striptest"] != nil || state["album.count"] != nil || state["album.addone"] != nil || state["album.swaptest"] != nil
+                || state["album.spreadBleed"] != nil || state["album.shuffle"] != nil || state["album.free"] != nil else { return }
         // Se espera a que acaben el análisis y el reparto (y a que `album.spread` elija el pliego).
         try? await Task.sleep(for: .seconds(2))
         for _ in 0..<60 where appState.album.pendingAnalysis > 0 || appState.album.isRelayouting { try? await Task.sleep(for: .milliseconds(250)) }
@@ -469,12 +480,17 @@ private struct AlbumSpreadEditor: View {
             }
         }
         // `album.emptytest=1`: en manual, añade un pliego vacío, le pone 3 casillas y (con `=drop`)
-        // le suelta la última foto de la tira.
+        // le suelta la última foto de la tira. Con `=free`, lo pasa a libre antes de soltársela.
         if let mode = state["album.emptytest"] {
             album.setAutoLayout(false)
             album.changeSpreadCount(by: 1)
             let target = album.selectedSpread
-            album.setPhotoCount(3, forSpread: target)
+            if mode == "free" {
+                album.makeFree(target)
+                if let last = album.document?.photos.last { album.dropOnSpread(last, index: target) }
+            } else {
+                album.setPhotoCount(3, forSpread: target)
+            }
             if mode == "drop", let last = album.document?.photos.last {
                 album.dropOnSpread(last, index: target)
             }
@@ -543,6 +559,28 @@ private struct AlbumSpreadEditor: View {
         if state["album.bleed"] != nil, let layout = album.piece(index)?.layout, let cell = layout.cells.first {
             album.setLayout(layout.updatingCell(cell.id) { $0.bleed = true }, forSpread: index)
         }
+        // `album.shuffle=cutsAndLayouts|layoutsOnly|order`: «Otra distribución» de todo el álbum (el
+        // orden mezcla dentro de cada momento). Con `sheet`, solo se abre el diálogo (lo hace `AlbumView`).
+        if let shuffle = state["album.shuffle"] {
+            if let mode = AlbumShuffle.Mode(rawValue: shuffle) {
+                album.anotherDistribution(mode: mode, mixing: .withinMoments, fromCurrent: false)
+            }
+        }
+        // `album.free=1`: pasa el pliego a libre y, para ver cómo queda, saca la primera foto medio
+        // fuera por la izquierda y monta la segunda sobre la primera.
+        if state["album.free"] != nil {
+            album.makeFree(index)
+            if let items = album.piece(index)?.layout.freeItems, items.count >= 2 {
+                var layout = album.piece(index)!.layout
+                let a = items[0].rect, b = items[1].rect
+                layout = layout.settingFreeRect(items[0].cell.id, a.offsetBy(dx: -a.width / 2, dy: 20))
+                layout = layout.settingFreeRect(items[1].cell.id, CGRect(x: a.midX - 30, y: a.midY, width: b.width * 0.8, height: b.height * 0.8))
+                album.setLayout(layout, forSpread: index)
+                selectedCell = items[1].cell.id
+            }
+        }
+        // `album.spreadBleed=1`: cambia el pliego que se ve entre a sangre y con margen.
+        if state["album.spreadBleed"] != nil { album.toggleSpreadBleed(index) }
         // `--state album.export=all` (o el número de un pliego) exporta sin el aviso de ampliación.
         if let what = state["album.export"] {
             album.export(only: what == "all" ? nil : Int(what).map { $0 - 1 })
@@ -630,6 +668,18 @@ private struct AlbumSpreadEditor: View {
         Text(name).bold() + Text(verbatim: " — ") + Text(detail)
     }
 
+    /// Enseña u oculta las reglas del pliego (se recuerda).
+    private var rulersToggle: some View {
+        Button { showRulers.toggle() } label: {
+            Label("Reglas", systemImage: "ruler")
+                .labelStyle(.iconOnly)
+                .foregroundStyle(showRulers ? Color.accentColor : Color.secondary)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityValue(showRulers ? Text("Activadas") : Text("Desactivadas"))
+        .caobaTip(tip("Reglas", "Enseña u oculta las reglas en cm alrededor del pliego (el 0 es la línea de corte)."))
+    }
+
     /// La fila entera del pliego, con más o menos texto en los botones según `mode`.
     private func spreadRow(spread: AlbumSpread, index: Int, spec: AlbumSpec, isCover: Bool, mode: AlbumToolMode) -> some View {
         HStack(spacing: 10) {
@@ -640,6 +690,7 @@ private struct AlbumSpreadEditor: View {
             }
             spreadTools(spread: spread, index: index, spec: spec, isCover: isCover, mode: mode)
             Spacer(minLength: 0)
+            rulersToggle
             statusIcon(spread: spread, isCover: isCover)
         }
     }
@@ -665,6 +716,23 @@ private struct AlbumSpreadEditor: View {
             }
             .caobaTip(tip(spread.locked ? "Con candado" : "Sin candado",
                       "Con candado, la cascada y «Repartir automáticamente» no tocan este pliego. Se pone solo al retocarlo."))
+            // Fotos a sangre o con margen blanco en este pliego (empieza con lo del álbum).
+            Button { album.toggleSpreadBleed(index) } label: {
+                toolLabel(spec.fullBleed ? "A sangre" : "Con margen", short: spec.fullBleed ? "A sangre" : "Con margen",
+                          systemImage: spec.fullBleed ? "rectangle.fill" : "rectangle.inset.filled", mode: mode)
+            }
+            .caobaTip(tip(spec.fullBleed ? "A sangre" : "Con margen",
+                          spec.fullBleed ? "Las fotos de este pliego llegan hasta el filo. Pulsa para dejarlas con margen blanco."
+                                         : "Las fotos de este pliego quedan dentro del margen de seguridad. Pulsa para llevarlas hasta el filo."))
+            // Pliego libre: sin rejilla, cada foto en un marco que se mueve y se estira a mano.
+            Button { album.makeFree(index) } label: {
+                toolLabel("Libre", short: "Libre", systemImage: "rectangle.on.rectangle.angled", mode: mode)
+            }
+            // También en un pliego vacío: así las fotos entran sueltas desde la primera.
+            .disabled(spread.layout.isFree)
+            .caobaTip(tip("Libre", spread.layout.isFree
+                          ? "Este pliego ya es libre. Para volver a una rejilla, elige otra composición o una plantilla."
+                          : "Quita la rejilla: cada foto pasa a un marco suelto que se mueve, se estira desde las esquinas y puede salirse del pliego."))
             Divider().frame(height: 16)
             // ‹ › para ir pasando por otras composiciones; mientras se recorren, «2/5» entre medias.
             HStack(spacing: 4) {
@@ -686,7 +754,7 @@ private struct AlbumSpreadEditor: View {
             Button { if let cell = selectedCell { album.setLayout(spread.layout.equalizing(around: cell, spec: spec), forSpread: index, action: L("Igualar")) } } label: {
                 toolLabel("Igualar", short: "Igualar", systemImage: "equal.square", mode: mode)
             }
-            .disabled(selectedCell == nil)
+            .disabled(selectedCell == nil || spread.layout.isFree)
             .caobaTip(tip("Igualar", "Reparte a partes iguales la fila o columna de la casilla elegida"),
                       showNow: appState.launchState["album.tip"] != nil) // para capturas: el globo a la vista
             Button {
@@ -694,7 +762,7 @@ private struct AlbumSpreadEditor: View {
             } label: {
                 toolLabel("Ajustar a las fotos", short: "Ajustar", systemImage: "rectangle.arrowtriangle.2.inward", mode: mode)
             }
-            .disabled(spread.layout.cells.isEmpty)
+            .disabled(spread.layout.cells.isEmpty || spread.layout.isFree)
             .caobaTip(tip("Ajustar a las fotos", "Coloca las guías para que cada casilla tenga la proporción de su foto, sin cambiar la rejilla"))
             Menu {
                 if let cell = selectedCell {
@@ -705,7 +773,7 @@ private struct AlbumSpreadEditor: View {
             }
             .menuIndicator(.hidden)
             .fixedSize()
-            .disabled(selectedCell == nil)
+            .disabled(selectedCell == nil || spread.layout.isFree)
             .caobaTip(tip("Casilla", "Dividir, fusionar o quitar la casilla elegida (como las celdas de una tabla)"))
             Button { showTemplates = true } label: { toolLabel("Plantilla…", short: "Plantilla", systemImage: "square.grid.3x2", mode: mode) }
                 .disabled(spread.layout.cells.isEmpty)
@@ -944,7 +1012,7 @@ private struct AlbumBottomBlock: View {
                         }
                         ForEach(Array(document.spreads.enumerated()), id: \.element.id) { index, spread in
                             VStack(spacing: 2) {
-                                SpreadCanvas(spec: document.spec, layout: spread.layout, info: document.info,
+                                SpreadCanvas(spec: document.spec.forSpread(spread), layout: spread.layout, info: document.info,
                                              folder: appState.sourceFolder, showGuides: false, thumbnailSize: 240,
                                              glued: document.singleSide(ofSpread: index).map { $0 == .left ? AlbumPageSide.right : .left })
                                     .frame(width: 150, height: 80)
@@ -1149,6 +1217,7 @@ private struct AlbumExportBar: View {
     struct PendingExport: Identifiable {
         let only: Int?
         let issues: [AlbumExport.Issue]
+        let faces: [AlbumExport.FaceIssue]
         let id = UUID()
     }
 
@@ -1175,7 +1244,7 @@ private struct AlbumExportBar: View {
         }
         .caobaPanel(padding: 8)
         .sheet(item: $pending) { export in
-            AlbumResolutionSheet(issues: export.issues, onExport: {
+            AlbumResolutionSheet(issues: export.issues, faces: export.faces, onExport: {
                 pending = nil
                 album.export(only: export.only)
             }, onCancel: { pending = nil })
@@ -1196,42 +1265,26 @@ private struct AlbumExportBar: View {
     private func start(only: Int?) {
         let album = appState.album
         let issues = album.resolutionIssues(spreads: only.map { [$0] })
-        if issues.isEmpty {
+        let faces = album.faceIssues(spreads: only.map { [$0] })
+        if issues.isEmpty && faces.isEmpty {
             album.export(only: only)
         } else {
-            pending = PendingExport(only: only, issues: issues)
+            pending = PendingExport(only: only, issues: issues, faces: faces)
         }
     }
 }
 
-/// Lista de fotos que se amplían demasiado, antes de exportar.
+/// Avisos antes de exportar: fotos que se amplían demasiado y caras cerca del corte o en el lomo.
 private struct AlbumResolutionSheet: View {
     let issues: [AlbumExport.Issue]
+    let faces: [AlbumExport.FaceIssue]
     let onExport: () -> Void
     let onCancel: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Hay fotos que se amplían demasiado", systemImage: "exclamationmark.triangle.fill")
-                .font(.headline)
-                .foregroundStyle(issues.contains { $0.level == .veryLow } ? Color.red : Color.orange)
-            Text("Sus píxeles no llegan para imprimirlas a ese tamaño y pueden verse blandas. Por debajo de 200 ppp efectivos, en naranja; por debajo de 150, en rojo. Puedes hacer su casilla más pequeña, quitar la ampliación del encuadre o exportar igualmente.")
-                .font(.callout).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            List(issues, id: \.photo) { issue in
-                HStack {
-                    Circle().fill(issue.level == .veryLow ? Color.red : Color.orange).frame(width: 9, height: 9)
-                    Group {
-                        if issue.spread == AlbumExport.coverIndex { Text("Portada") } else { Text("Pliego \(issue.spread + 1)") }
-                    }
-                    .monospacedDigit().frame(width: 80, alignment: .leading)
-                    Text(issue.photo).lineLimit(1).truncationMode(.middle)
-                    Spacer()
-                    Text("\(Int(issue.ppi.rounded())) ppp").monospacedDigit()
-                        .foregroundStyle(issue.level == .veryLow ? Color.red : Color.orange)
-                }
-            }
-            .frame(height: min(260, CGFloat(issues.count) * 28 + 20))
+            if !issues.isEmpty { resolution }
+            if !faces.isEmpty { faceList }
             HStack {
                 Spacer()
                 Button("Volver", role: .cancel) { onCancel() }
@@ -1242,5 +1295,120 @@ private struct AlbumResolutionSheet: View {
         }
         .padding(20)
         .frame(width: 520)
+    }
+
+    /// «Pliego 3» o «Portada».
+    private func pieceName(_ index: Int) -> Text {
+        index == AlbumExport.coverIndex ? Text("Portada") : Text("Pliego \(index + 1)")
+    }
+
+    private var faceList: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Hay caras que pueden quedar cortadas", systemImage: "person.crop.circle.badge.exclamationmark")
+                .font(.headline)
+                .foregroundStyle(Color.orange)
+            Text("Están a menos del margen de seguridad del borde (la guillotina puede llevárselas) o en la franja del lomo (se pierden en el pliegue). Puedes encuadrarlas hacia dentro, mover la foto o exportar igualmente.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            List(Array(faces.enumerated()), id: \.offset) { _, issue in
+                HStack {
+                    Circle().fill(Color.orange).frame(width: 9, height: 9)
+                    pieceName(issue.spread).monospacedDigit().frame(width: 80, alignment: .leading)
+                    Text(issue.photo).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Text(issue.risk == .cut ? LocalizedStringKey("Cara en el corte") : LocalizedStringKey("Cara en el lomo"))
+                        .foregroundStyle(Color.orange)
+                }
+            }
+            .frame(height: min(200, CGFloat(faces.count) * 28 + 20))
+        }
+    }
+
+    private var resolution: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Hay fotos que se amplían demasiado", systemImage: "exclamationmark.triangle.fill")
+                .font(.headline)
+                .foregroundStyle(issues.contains { $0.level == .veryLow } ? Color.red : Color.orange)
+            Text("Sus píxeles no llegan para imprimirlas a ese tamaño y pueden verse blandas. Por debajo de 200 ppp efectivos, en naranja; por debajo de 150, en rojo. Puedes hacer su casilla más pequeña, quitar la ampliación del encuadre o exportar igualmente.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            List(issues, id: \.photo) { issue in
+                HStack {
+                    Circle().fill(issue.level == .veryLow ? Color.red : Color.orange).frame(width: 9, height: 9)
+                    pieceName(issue.spread).monospacedDigit().frame(width: 80, alignment: .leading)
+                    Text(issue.photo).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Text("\(Int(issue.ppi.rounded())) ppp").monospacedDigit()
+                        .foregroundStyle(issue.level == .veryLow ? Color.red : Color.orange)
+                }
+            }
+            .frame(height: min(faces.isEmpty ? 260 : 180, CGFloat(issues.count) * 28 + 20))
+        }
+    }
+}
+
+/// «Otra distribución»: qué puede cambiar, cuánto se mezclan las fotos y desde dónde. Lo elegido
+/// se recuerda para la próxima vez.
+private struct AlbumShuffleSheet: View {
+    @Environment(AppState.self) private var appState
+    @Binding var isPresented: Bool
+    @AppStorage("album.shuffle.mode") private var mode = AlbumShuffle.Mode.cutsAndLayouts.rawValue
+    @AppStorage("album.shuffle.mixing") private var mixing = AlbumShuffle.Mixing.withinMoments.rawValue
+    @AppStorage("album.shuffle.fromCurrent") private var fromCurrent = false
+
+    var body: some View {
+        let album = appState.album
+        VStack(alignment: .leading, spacing: 14) {
+            Label("Otra distribución", systemImage: "shuffle")
+                .font(.headline)
+            Text("Reparte de nuevo con algo de azar, siempre entre opciones que encajan bien. Lo que tiene candado no se mueve. Si no te gusta, ⌘Z vuelve a la de antes; si vuelves a pedirla, sale otra.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Picker("Qué cambia", selection: $mode) {
+                option("Cortes y composiciones", "Las fotos siguen en su orden; cambia cuántas van en cada pliego y cómo se colocan.")
+                    .tag(AlbumShuffle.Mode.cutsAndLayouts.rawValue)
+                option("Solo composiciones", "Cada pliego conserva sus fotos; solo cambia cómo se colocan.")
+                    .tag(AlbumShuffle.Mode.layoutsOnly.rawValue)
+                option("También el orden", "Además se mezclan las fotos: la tira cambia.")
+                    .tag(AlbumShuffle.Mode.order.rawValue)
+            }
+            .pickerStyle(.radioGroup)
+            if mode == AlbumShuffle.Mode.order.rawValue {
+                Picker("Mezclar", selection: $mixing) {
+                    Text("Solo fotos del mismo momento").tag(AlbumShuffle.Mixing.withinMoments.rawValue)
+                    Text("Todas").tag(AlbumShuffle.Mixing.everything.rawValue)
+                }
+                .pickerStyle(.radioGroup)
+                .help("Del mismo momento: las hechas seguidas, sin más de 2 minutos entre una y otra. Así la historia del álbum sigue en orden.")
+            }
+            Picker("Desde", selection: $fromCurrent) {
+                Text("Todo el álbum").tag(false)
+                Text(album.selectedSpread > 0 ? L("Este pliego (\(album.selectedSpread + 1)) en adelante") : L("Este pliego en adelante"))
+                    .tag(true)
+            }
+            .pickerStyle(.radioGroup)
+            HStack {
+                Spacer()
+                Button("Cancelar", role: .cancel) { isPresented = false }
+                    .keyboardShortcut(.cancelAction)
+                Button("Repartir") {
+                    album.anotherDistribution(mode: AlbumShuffle.Mode(rawValue: mode) ?? .cutsAndLayouts,
+                                              mixing: AlbumShuffle.Mixing(rawValue: mixing) ?? .withinMoments,
+                                              fromCurrent: fromCurrent)
+                    isPresented = false
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 460)
+    }
+
+    /// Una opción con su explicación debajo.
+    private func option(_ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title)
+            Text(detail).font(.caption).foregroundStyle(.secondary)
+        }
     }
 }
