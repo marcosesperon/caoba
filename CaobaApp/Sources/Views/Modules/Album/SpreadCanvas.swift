@@ -118,6 +118,12 @@ struct SpreadGuidesOverlay: View {
         let spec = geometry.spec
         let strip = geometry.rect(spec.spineStrip)
         ZStack(alignment: .topLeading) {
+            // El sangrado, rayado también por encima de las fotos: se ve qué parte se pierde al cortar.
+            let bleed = geometry.bleedRect
+            Stripes(color: .red, fillOpacity: 0.12, strokeOpacity: 0.55, spacing: 4, lineWidth: 0.7)
+                .frame(width: bleed.width, height: bleed.height)
+                .mask(BleedBand(trim: geometry.trim.offsetBy(dx: -bleed.minX, dy: -bleed.minY)).fill(style: FillStyle(eoFill: true)))
+                .offset(x: bleed.minX, y: bleed.minY)
             Rectangle().fill(Color.red.opacity(0.10))
                 .frame(width: strip.width, height: strip.height)
                 .offset(x: strip.minX, y: strip.minY)
@@ -130,6 +136,17 @@ struct SpreadGuidesOverlay: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// La franja del sangrado: todo el rectángulo menos el corte (se rellena par-impar).
+struct BleedBand: Shape {
+    let trim: CGRect
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect)
+        path.addRect(trim)
+        return path
     }
 }
 

@@ -350,7 +350,7 @@ Maqueta de álbumes de fotos por **pliegos** (la doble página abierta: un álbu
     - Las miniaturas (`SpreadCanvas`) también recortan al sangrado.
   - **Para capturas**: `--state album.free=1` pasa a libre el pliego que se ve, saca la primera foto medio fuera y monta la segunda encima.
 - **Aspecto del pliego grande** (2026-11-28, como los editores de los laboratorios):
-  - El sangrado se dibuja rayado en rojo claro (`SpreadBackground` con `Stripes(spacing:lineWidth:)`). En las miniaturas no se dibuja.
+  - El sangrado se dibuja rayado en rojo claro (`SpreadBackground` con `Stripes(spacing:lineWidth:)`) y otra vez **por encima de las fotos** (`SpreadGuidesOverlay`, recortado a la franja con `BleedBand` par-impar), para que se vea qué parte de una foto a sangre se pierde al cortar. En las miniaturas no se dibuja.
   - Las líneas de seguridad van en gris discontinuo al 45 % (`SpreadGuidesOverlay`).
   - Reglas en cm (`SpreadRulers`) arriba y a la izquierda, con el 0 en la línea de corte. Hay marcas cada 1, 5 o 10 mm y números cada 1, 2, 5 o 10 cm según lo grande que se vea el pliego. `SpreadEditorCanvas` deja `SpreadRulers.thickness` (18 pt) arriba y a la izquierda, y las reglas calculan la misma `SpreadGeometry` con ese mismo tamaño, así que las marcas caen justo sobre el pliego.
   - Se enseñan u ocultan con el botón de la regla, al final de la fila del pliego. Se recuerda en `album.rulers`.

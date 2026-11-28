@@ -2,6 +2,10 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.31.1 — 2026-11-28
+
+- **Sangrado a la vista en las fotos a sangre**: la franja rayada del sangrado se ve también por encima de las fotos, para saber qué parte se pierde al cortar el álbum.
+
 ## 3.31.0 — 2026-11-28
 
 - **Fotos a sangre**: en el tipo de álbum eliges «Hasta el borde (a sangre)» y las fotos llegan al filo, sin marco blanco. Cada pliego se puede cambiar con el botón «A sangre / Con margen». El margen de seguridad pasa a ser la zona donde no deben quedar caras: el reparto las evita, y si una cara queda en el corte o en el lomo, la casilla lo avisa y lo verás antes de exportar.

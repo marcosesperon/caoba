@@ -6162,3 +6162,44 @@ Al meter una foto vertical en un pliego libre, el marco salía apaisado (3:2). *
 
 ### 6. Pendiente de comprobar
 - Nada.
+
+## 2026-11-28 — El sangrado rayado, por encima de las fotos
+
+### 1. La petición tal como se ha entendido
+«Las franjas del sangrado se deberían ver por encima de las fotos»: en los pliegos a sangre, las fotos tapaban el rayado y no se veía qué se pierde al cortar. *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `SpreadCanvas.swift` (`SpreadBackground`, `SpreadGuidesOverlay`).
+
+### 4. Decisiones
+- El rayado se dibuja también en la capa de guías, encima de las fotos. Se recorta a la franja (todo el sangrado menos el corte) con `BleedBand`, rellena par-impar, y con algo de color de fondo (12 %) para que la foto se vea a través.
+- Solo en el pliego grande del editor, donde van las guías; en las miniaturas y en la exportación no.
+
+### 5. Alternativas descartadas
+- Dibujar las fotos solo hasta el corte en el editor: se perdería ver cuánto sangrado lleva cada foto.
+
+### 6. Pendiente de comprobar
+- Nada.
+
+## 2026-11-28 — Publicar la versión 3.31.1
+
+### 1. La petición tal como se ha entendido
+«ok, commit, push y release» con el sangrado rayado por encima de las fotos.
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `CHANGELOG.md`, `project.yml` y `CaobaCore.swift`.
+
+### 4. Decisiones
+- Versión 3.31.1 (un retoque visual), con su punto en el CHANGELOG. Se publica con la cuenta personal de `gh`, se vuelve luego a la de EDISA y se borra la release anterior (las etiquetas se quedan).
+
+### 5. Alternativas descartadas
+- Ninguna.
+
+### 6. Pendiente de comprobar
+- Nada.
