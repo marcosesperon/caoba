@@ -24,6 +24,51 @@ public enum AlbumTemplates {
 
     public static let all: [Entry] = CollageTemplates.all.compactMap(convert)
 
+    /// Todas las plantillas de ese número de fotos en una sola lista: primero las rejillas sencillas
+    /// (`grids`) y luego las de collage que no tienen ya la misma forma que una rejilla.
+    public static func all(photos: Int) -> [Entry] {
+        let grids = grids(photos: photos)
+        var seen = Set(grids.map { shape(of: $0.node) })
+        return grids + templates(photos: photos).filter { seen.insert(shape(of: $0.node)).inserted }
+    }
+
+    /// Rejillas sencillas para `photos` fotos: columnas del mismo ancho con 1, 2 o 3 fotos apiladas
+    /// en cada una (hasta 6 columnas) y lo mismo en filas. Para las distribuciones que no salen en
+    /// las plantillas de collage (por ejemplo, 5 fotos en 2 + 1 + 1 + 1).
+    public static func grids(photos: Int) -> [Entry] {
+        guard photos >= 1 else { return [] }
+        if photos == 1 { return [Entry(id: "grid-1", name: "1", photos: 1, aspect: 1, node: .cell(AlbumCell(photo: nil)))] }
+        var result: [Entry] = []
+        for parts in compositions(of: photos, maxPart: 3, maxParts: 6) {
+            let name = parts.map(String.init).joined(separator: " + ")
+            for axis in [AlbumSplitAxis.columns, .rows] {
+                let across: AlbumSplitAxis = axis == .columns ? .rows : .columns
+                let children: [AlbumNode] = parts.map { count in
+                    count == 1 ? .cell(AlbumCell(photo: nil))
+                        : .split(axis: across, fractions: Array(repeating: 1, count: count),
+                                 children: (0..<count).map { _ in .cell(AlbumCell(photo: nil)) })
+                }
+                let node: AlbumNode = .split(axis: axis, fractions: Array(repeating: 1, count: parts.count), children: children)
+                result.append(Entry(id: "grid-\(axis.rawValue)-\(name)", name: name, photos: photos, aspect: 1, node: node))
+            }
+        }
+        // Todo en columnas de 1 y todo en filas de 1 son la misma rejilla girada: ya salen las dos.
+        return result
+    }
+
+    /// Las formas de sumar `total` con partes de 1 a `maxPart`, en orden y con como mucho `maxParts`.
+    static func compositions(of total: Int, maxPart: Int, maxParts: Int) -> [[Int]] {
+        guard total > 0 else { return [[]] }
+        guard maxParts > 0 else { return [] }
+        var result: [[Int]] = []
+        for first in 1...min(maxPart, total) {
+            for rest in compositions(of: total - first, maxPart: maxPart, maxParts: maxParts - 1) {
+                result.append([first] + rest)
+            }
+        }
+        return result
+    }
+
     /// Las plantillas con ese número de fotos, sin repetidas: muchas de collage solo cambian en la
     /// proporción del lienzo y, estiradas al pliego, son la misma rejilla (las de 1 foto, todas).
     public static func templates(photos: Int) -> [Entry] {

@@ -924,6 +924,27 @@ final class AlbumWorkspace {
         piece(index)?.layout.merging(id, side: side) != nil
     }
 
+    /// Si la columna (o fila) de esta casilla se puede mover un paso hacia ese lado.
+    func canMoveBranch(cell id: UUID, axis: AlbumSplitAxis, step: Int, inSpread index: Int) -> Bool {
+        piece(index)?.layout.movingBranch(of: id, axis: axis, step: step) != nil
+    }
+
+    /// «Mover columna a la izquierda / a la derecha», «Mover fila arriba / abajo»: la columna (o
+    /// fila) entera de la casilla, con su ancho (o su alto). Pone candado y se deshace con ⌘Z.
+    func moveBranch(cell id: UUID, axis: AlbumSplitAxis, step: Int, inSpread index: Int) {
+        guard index != AlbumExport.coverIndex, let layout = piece(index)?.layout.movingBranch(of: id, axis: axis, step: step) else { return }
+        setLayout(layout, forSpread: index, action: axis == .columns ? L("Mover columna") : L("Mover fila"))
+    }
+
+    /// ⌥ + arrastrar una foto sobre otra del mismo pliego: intercambia sus columnas o filas enteras
+    /// (o las páginas). `false` si no se puede (y entonces se hace lo de siempre).
+    @discardableResult
+    func swapBranches(_ a: UUID, _ b: UUID, inSpread index: Int) -> Bool {
+        guard index != AlbumExport.coverIndex, let layout = piece(index)?.layout.swappingBranches(a, b) else { return false }
+        setLayout(layout, forSpread: index, action: L("Intercambiar columnas"))
+        return true
+    }
+
     func canRemove(cell id: UUID, inSpread index: Int) -> Bool {
         piece(index)?.layout.removing(id) != nil
     }

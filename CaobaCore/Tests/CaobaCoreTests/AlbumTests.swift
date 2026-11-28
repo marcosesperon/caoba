@@ -1031,4 +1031,76 @@ final class AlbumTests: XCTestCase {
         XCTAssertTrue(spreads[0].photos.isEmpty)
         XCTAssertEqual(spreads.dropFirst().flatMap(\.photos), doc.photos)
     }
+
+    // MARK: - Mover columnas y filas
+
+    /// El caso del usuario: vertical | (dos horizontales apiladas) | vertical | vertical.
+    private func columnsLayout() -> (layout: AlbumSpreadLayout, ids: [String: UUID]) {
+        let cells = ["v1", "h1", "h2", "v2", "v3"].map { AlbumCell(photo: $0) }
+        let ids = Dictionary(uniqueKeysWithValues: cells.map { ($0.photo!, $0.id) })
+        let node = AlbumNode.split(axis: .columns, fractions: [3, 4, 2, 2], children: [
+            .cell(cells[0]),
+            .split(axis: .rows, fractions: [1, 1], children: [.cell(cells[1]), .cell(cells[2])]),
+            .cell(cells[3]), .cell(cells[4]),
+        ])
+        return (.full(AlbumBlock(node: node)), ids)
+    }
+
+    /// Las fotos de izquierda a derecha y de arriba abajo, y el ancho de cada columna.
+    private func columns(_ layout: AlbumSpreadLayout) -> (photos: [String], widths: [Double]) {
+        guard case .full(let block) = layout, case .split(_, let fractions, let children) = block.node else { return ([], []) }
+        let total = fractions.reduce(0, +)
+        return (children.map { $0.cells.compactMap(\.photo).joined(separator: "+") }, fractions.map { $0 / total })
+    }
+
+    func testMovingAColumnTakesItsWidthAndItsStack() {
+        let (layout, ids) = columnsLayout()
+        // La vertical de la izquierda, una columna a la derecha: detrás de las horizontales.
+        let moved = layout.movingBranch(of: ids["v1"]!, axis: .columns, step: 1)!
+        XCTAssertEqual(columns(moved).photos, ["h1+h2", "v1", "v2", "v3"])
+        XCTAssertEqual(columns(moved).widths, [4.0 / 11, 3.0 / 11, 2.0 / 11, 2.0 / 11])
+        // Una horizontal mueve su columna entera (con las dos apiladas).
+        let stack = layout.movingBranch(of: ids["h2"]!, axis: .columns, step: -1)!
+        XCTAssertEqual(columns(stack).photos, ["h1+h2", "v1", "v2", "v3"])
+        // Mover su fila la sube dentro de su columna.
+        let row = layout.movingBranch(of: ids["h2"]!, axis: .rows, step: -1)!
+        XCTAssertEqual(columns(row).photos, ["v1", "h2+h1", "v2", "v3"])
+        // No hay hacia dónde.
+        XCTAssertNil(layout.movingBranch(of: ids["v1"]!, axis: .columns, step: -1))
+        XCTAssertNil(layout.movingBranch(of: ids["v1"]!, axis: .rows, step: 1))
+    }
+
+    func testOptionDragSwapsWholeColumnsOrPages() {
+        let (layout, ids) = columnsLayout()
+        // La vertical sobre una horizontal: se cambian sus columnas enteras.
+        let swapped = layout.swappingBranches(ids["v1"]!, ids["h1"]!)!
+        XCTAssertEqual(columns(swapped).photos, ["h1+h2", "v1", "v2", "v3"])
+        // Dos de la misma columna apilada: se cambian sus filas.
+        let rows = layout.swappingBranches(ids["h1"]!, ids["h2"]!)!
+        XCTAssertEqual(columns(rows).photos, ["v1", "h2+h1", "v2", "v3"])
+        // Página a página, una en cada página: se cambian las páginas.
+        let a = AlbumCell(photo: "a"), b = AlbumCell(photo: "b")
+        let pages = AlbumSpreadLayout.pages(left: AlbumBlock(node: .cell(a)), right: AlbumBlock(node: .cell(b)))
+        XCTAssertEqual(pages.swappingBranches(a.id, b.id)?.cells.map(\.photo), ["b", "a"])
+    }
+
+    func testGridsCoverEveryColumnSplit() {
+        let grids = AlbumTemplates.grids(photos: 5)
+        let names = Set(grids.map(\.name))
+        XCTAssertTrue(names.isSuperset(of: ["2 + 1 + 1 + 1", "1 + 2 + 1 + 1", "1 + 1 + 1 + 2", "3 + 2", "1 + 1 + 1 + 1 + 1"]))
+        XCTAssertTrue(grids.allSatisfy { $0.node.cells.count == 5 })
+        // Columnas y filas de cada reparto: 13 formas de sumar 5 con partes de 1 a 3, por dos.
+        XCTAssertEqual(grids.count, 26)
+        XCTAssertEqual(AlbumTemplates.grids(photos: 1).count, 1)
+    }
+
+    func testAllTemplatesJoinGridsAndCollageForEveryCount() {
+        for count in 1...12 {
+            let all = AlbumTemplates.all(photos: count)
+            XCTAssertFalse(all.isEmpty, "\(count) fotos")
+            XCTAssertTrue(all.allSatisfy { $0.node.cells.count == count })
+            XCTAssertEqual(Set(all.map(\.id)).count, all.count, "sin repetidas")
+            XCTAssertGreaterThanOrEqual(all.count, AlbumTemplates.grids(photos: count).count)
+        }
+    }
 }

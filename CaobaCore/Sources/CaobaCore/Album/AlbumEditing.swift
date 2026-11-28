@@ -524,3 +524,83 @@ extension AlbumSpreadLayout {
         return (layout, displaced)
     }
 }
+
+// MARK: - Mover columnas o filas enteras
+
+extension AlbumNode {
+    /// Mueve un paso (`step` = -1 o 1) la rama donde está la casilla `id` dentro del corte más
+    /// cercano de ese sentido que la contiene: su columna (o su fila) entera, con su ancho (o su
+    /// alto). `nil` si no hay hacia dónde.
+    func movingBranch(of id: UUID, axis: AlbumSplitAxis, step: Int) -> AlbumNode? {
+        guard case .split(let own, var fractions, var children) = self,
+              let i = children.firstIndex(where: { $0.contains(id) }) else { return nil }
+        // Primero lo más cercano a la casilla: si dentro hay un corte del mismo sentido, manda él.
+        if let inner = children[i].movingBranch(of: id, axis: axis, step: step) {
+            children[i] = inner
+            return .split(axis: own, fractions: fractions, children: children)
+        }
+        let j = i + step
+        guard own == axis, children.indices.contains(j) else { return nil }
+        children.swapAt(i, j)
+        fractions.swapAt(i, j)
+        return .split(axis: own, fractions: fractions, children: children)
+    }
+
+    /// Intercambia las ramas donde están `a` y `b` en el corte que tienen en común más cerca:
+    /// sus columnas enteras si ese corte es de columnas, sus filas si es de filas. Cada una se lleva
+    /// su ancho (o su alto). `nil` si no comparten corte (o son la misma casilla).
+    func swappingBranches(_ a: UUID, _ b: UUID) -> AlbumNode? {
+        guard case .split(let own, var fractions, var children) = self,
+              let i = children.firstIndex(where: { $0.contains(a) }),
+              let j = children.firstIndex(where: { $0.contains(b) }) else { return nil }
+        if i == j {
+            // Las dos están en la misma rama: el corte común está más abajo.
+            guard let inner = children[i].swappingBranches(a, b) else { return nil }
+            children[i] = inner
+            return .split(axis: own, fractions: fractions, children: children)
+        }
+        children.swapAt(i, j)
+        fractions.swapAt(i, j)
+        return .split(axis: own, fractions: fractions, children: children)
+    }
+}
+
+extension AlbumSpreadLayout {
+    /// «Mover columna a la izquierda / a la derecha» (`axis` columnas) o «Mover fila arriba /
+    /// abajo» (filas). Las columnas no pasan de una página a otra. `nil` si no hay hacia dónde.
+    public func movingBranch(of id: UUID, axis: AlbumSplitAxis, step: Int) -> AlbumSpreadLayout? {
+        guard !isFree else { return nil }
+        var possible = false
+        let layout = changingBlock(of: id) { node in
+            guard let moved = node.movingBranch(of: id, axis: axis, step: step) else { return node }
+            possible = true
+            return moved
+        }
+        return possible ? layout : nil
+    }
+
+    /// ⌥ + arrastrar una foto sobre otra: intercambia sus columnas o filas enteras (o, si están en
+    /// páginas distintas de un pliego página a página, las dos páginas). `nil` si no se puede.
+    public func swappingBranches(_ a: UUID, _ b: UUID) -> AlbumSpreadLayout? {
+        guard a != b else { return nil }
+        switch self {
+        case .full(let block):
+            return block.node.swappingBranches(a, b).map { .full(AlbumBlock(node: $0, area: block.area)) }
+        case .pages(let left, let right):
+            let aLeft = left?.node.contains(a) == true, bLeft = left?.node.contains(b) == true
+            if aLeft != bLeft {
+                // Una en cada página: se cambian las páginas enteras.
+                return .pages(left: right, right: left)
+            }
+            if aLeft, let left {
+                return left.node.swappingBranches(a, b).map { .pages(left: AlbumBlock(node: $0, area: left.area), right: right) }
+            }
+            if let right {
+                return right.node.swappingBranches(a, b).map { .pages(left: left, right: AlbumBlock(node: $0, area: right.area)) }
+            }
+            return nil
+        case .free:
+            return nil
+        }
+    }
+}

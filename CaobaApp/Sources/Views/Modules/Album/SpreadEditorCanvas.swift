@@ -205,7 +205,7 @@ struct SpreadEditorCanvas: View {
                 }
             }
             .help(isCover ? LocalizedStringKey("Doble clic para encuadrar · suelta otra foto encima para cambiarla")
-                          : LocalizedStringKey("Doble clic para encuadrar · clic derecho para dividir, fusionar o quitar la casilla"))
+                          : LocalizedStringKey("Doble clic para encuadrar · clic derecho para dividir, fusionar, mover o quitar la casilla · ⌥ al arrastrar sobre otra foto cambia sus columnas enteras"))
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {
                 guard cell.photo != nil, !album.isRelayouting else { return }
@@ -310,6 +310,12 @@ struct SpreadEditorCanvas: View {
             return true
         }
         let inAlbum = album.contains(photo)
+        // ⌥ al soltar una foto del mismo pliego: se cambian sus columnas (o filas) enteras.
+        if NSEvent.modifierFlags.contains(.option), fromAlbum, !spread.layout.isFree,
+           let source = spread.layout.cells.first(where: { $0.photo == photo }),
+           album.swapBranches(source.id, cell.id, inSpread: spreadIndex) {
+            return true
+        }
         // Casilla vacía: entra sin preguntar. Del mismo pliego: se intercambian.
         if cell.photo == nil {
             album.drop(photo, onCell: cell.id, inSpread: spreadIndex, action: .replaceAndFlow)

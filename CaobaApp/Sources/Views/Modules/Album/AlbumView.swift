@@ -455,7 +455,8 @@ private struct AlbumSpreadEditor: View {
         guard state["album.alternative"] != nil || state["album.crop"] != nil || state["album.lockPhoto"] != nil
                 || state["album.bleed"] != nil || state["album.export"] != nil || state["album.retoggle"] != nil
                 || state["album.undo"] != nil || state["album.manualtest"] != nil || state["album.emptytest"] != nil || state["album.celltest"] != nil || state["album.striptest"] != nil || state["album.count"] != nil || state["album.addone"] != nil || state["album.swaptest"] != nil
-                || state["album.spreadBleed"] != nil || state["album.shuffle"] != nil || state["album.free"] != nil else { return }
+                || state["album.spreadBleed"] != nil || state["album.shuffle"] != nil || state["album.free"] != nil
+                || state["album.movecol"] != nil else { return }
         // Se espera a que acaben el análisis y el reparto (y a que `album.spread` elija el pliego).
         try? await Task.sleep(for: .seconds(2))
         for _ in 0..<60 where appState.album.pendingAnalysis > 0 || appState.album.isRelayouting { try? await Task.sleep(for: .milliseconds(250)) }
@@ -578,6 +579,10 @@ private struct AlbumSpreadEditor: View {
                 album.setLayout(layout, forSpread: index)
                 selectedCell = items[1].cell.id
             }
+        }
+        // `album.movecol=1`: lleva la columna de la primera casilla un paso a la derecha.
+        if state["album.movecol"] != nil, let first = album.piece(index)?.layout.cells.first {
+            album.moveBranch(cell: first.id, axis: .columns, step: 1, inSpread: index)
         }
         // `album.spreadBleed=1`: cambia el pliego que se ve entre a sangre y con margen.
         if state["album.spreadBleed"] != nil { album.toggleSpreadBleed(index) }
@@ -885,6 +890,16 @@ struct AlbumCellMenuItems: View {
         Button("Fusionar con la de abajo") { album.cellAction(.merge(.bottom), cell: cell, inSpread: spreadIndex) }
             .disabled(!album.canMerge(cell: cell, side: .bottom, inSpread: spreadIndex))
         Divider()
+        // La columna o la fila entera (con sus fotos y su ancho o alto). También con ⌥ + arrastrar.
+        Button("Mover columna a la izquierda") { album.moveBranch(cell: cell, axis: .columns, step: -1, inSpread: spreadIndex) }
+            .disabled(!album.canMoveBranch(cell: cell, axis: .columns, step: -1, inSpread: spreadIndex))
+        Button("Mover columna a la derecha") { album.moveBranch(cell: cell, axis: .columns, step: 1, inSpread: spreadIndex) }
+            .disabled(!album.canMoveBranch(cell: cell, axis: .columns, step: 1, inSpread: spreadIndex))
+        Button("Mover fila arriba") { album.moveBranch(cell: cell, axis: .rows, step: -1, inSpread: spreadIndex) }
+            .disabled(!album.canMoveBranch(cell: cell, axis: .rows, step: -1, inSpread: spreadIndex))
+        Button("Mover fila abajo") { album.moveBranch(cell: cell, axis: .rows, step: 1, inSpread: spreadIndex) }
+            .disabled(!album.canMoveBranch(cell: cell, axis: .rows, step: 1, inSpread: spreadIndex))
+        Divider()
         Button("Quitar casilla") { album.cellAction(.remove, cell: cell, inSpread: spreadIndex) }
             .disabled(!album.canRemove(cell: cell, inSpread: spreadIndex))
     }
@@ -906,7 +921,8 @@ private struct AlbumTemplatePicker: View {
     var body: some View {
         let album = appState.album
         let count = album.photoCount(of: place, inSpread: index)
-        let templates = AlbumTemplates.templates(photos: count)
+        // Todas las de ese número de fotos en una sola lista: rejillas sencillas y de collage.
+        let templates = AlbumTemplates.all(photos: count)
         let isPages: Bool = { if case .pages = spread.layout { return true }; return false }()
         // Proporción de la zona donde se aplica, para dibujar las miniaturas como quedarán.
         let zone = place == .full ? spec.spreadContent : spec.pageContent(.left)
@@ -921,7 +937,7 @@ private struct AlbumTemplatePicker: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
             }
-            Text(count == 1 ? LocalizedStringKey("Plantillas de 1 foto") : LocalizedStringKey("Plantillas de \(count) fotos (las de collage que no se pisan)"))
+            Text(count == 1 ? LocalizedStringKey("Plantillas de 1 foto") : LocalizedStringKey("Plantillas de \(count) fotos"))
                 .font(.caption).foregroundStyle(.secondary)
             if templates.isEmpty {
                 Text("No hay plantillas con ese número de fotos.")
@@ -929,26 +945,32 @@ private struct AlbumTemplatePicker: View {
                     .frame(maxWidth: .infinity, minHeight: 80)
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: place == .full ? 120 : 70), spacing: 10)], spacing: 10) {
-                        ForEach(templates) { template in
-                            AlbumNodePreview(node: template.node)
-                                .aspectRatio(zone.width / zone.height, contentMode: .fit)
-                                .contentShape(Rectangle())
-                                .onTapGesture {
-                                    album.apply(template, to: place, inSpread: index)
-                                    onApply()
-                                }
-                                .help(template.name)
-                        }
-                    }
-                    .padding(2)
+                    templateGrid(templates, zone: zone)
+                        .padding(2)
                 }
-                .frame(height: 300)
+                .frame(height: 340)
             }
         }
         .padding(16)
         .frame(width: 460)
         .onAppear { if let single { place = single == .left ? .left : .right } }
+    }
+
+    /// Miniaturas que se aplican al pulsarlas.
+    private func templateGrid(_ entries: [AlbumTemplates.Entry], zone: CGRect) -> some View {
+        let album = appState.album
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: place == .full ? 120 : 70), spacing: 10)], spacing: 10) {
+            ForEach(entries) { template in
+                AlbumNodePreview(node: template.node)
+                    .aspectRatio(zone.width / zone.height, contentMode: .fit)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        album.apply(template, to: place, inSpread: index)
+                        onApply()
+                    }
+                    .help(template.name)
+            }
+        }
     }
 }
 

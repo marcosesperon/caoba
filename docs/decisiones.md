@@ -6203,3 +6203,85 @@ Al meter una foto vertical en un pliego libre, el marco salía apaisado (3:2). *
 
 ### 6. Pendiente de comprobar
 - Nada.
+
+## 2026-11-28 — Mover columnas o filas enteras de la rejilla
+
+### 1. La petición tal como se ha entendido
+Poder mover **columnas o filas enteras** de la rejilla de un pliego, con sus fotos y sus guías.
+- **Qué es una columna o una fila**: la parte de la rejilla donde está la casilla, dentro del corte (vertical u horizontal) más cercano que la contiene. Si una columna tiene dos fotos apiladas, se mueve la columna entera con las dos.
+- **Menú de la casilla** (clic derecho y menú «Casilla»): «Mover columna a la izquierda / a la derecha» y «Mover fila arriba / abajo», un paso cada vez. Se desactivan si no hay hacia dónde.
+- **Arrastrar una foto con ⌥ pulsado sobre otra** del mismo pliego intercambia sus columnas enteras si son vecinas en el mismo corte de columnas; si no, sus filas. Si están en páginas distintas de un pliego página a página, intercambia las dos páginas enteras. Sin ⌥, arrastrar sigue intercambiando solo las fotos.
+- **Cada columna o fila conserva su ancho o su alto**: las guías se mueven con ella.
+- **Página a página**: las columnas no pasan de una página a otra (solo con ⌥, cambiando las páginas enteras). En un pliego que cruza el lomo, se mueven por todo el pliego.
+- Es un retoque a mano: el pliego coge candado y todo se deshace con ⌘Z. Las fotos fijadas van con su casilla. En un pliego libre o en la portada no aplica.
+- **Rejillas en «Plantilla…»**: arriba del selector, un apartado «Rejillas» con todas las rejillas sencillas para ese número de fotos.
+  - De columnas: cada columna con 1, 2 o 3 fotos apiladas, hasta 6 columnas, del mismo ancho.
+  - De filas: lo mismo girado.
+  
+  Para 5 fotos, por ejemplo, salen 2+1+1+1, 1+2+1+1, 1+1+2+1… Debajo, las plantillas de collage como ahora. Se aplican igual: a una página o al pliego entero.
+
+*Confirmación:* «vamos». El cambio está acotado y se tomó como visto bueno también del plan, que va en el apartado 4.
+
+### 2. Preguntas y respuestas
+- **Contexto:** en un pliego con una columna vertical a la izquierda, una columna con dos horizontales apiladas y dos verticales, el usuario quiere llevar la primera columna detrás de la de las horizontales. Hoy solo se consigue con una plantilla y varios intercambios de foto, o pasando el pliego a libre. Pide plantearlo como cambio.
+- **P1. ¿Cómo se mueve una columna o fila?** — Con las dos formas: en el menú de la casilla, «Mover columna ← / →» y «Mover fila ↑ / ↓», un paso cada vez; y arrastrando una foto con ⌥ sobre otra, para intercambiar sus columnas (o filas) enteras de golpe.
+- **P2. Página a página, ¿una columna puede pasar a la otra página?** — Solo dentro de su página. Para cambiar entre páginas, «⌥ arrastrar» sobre una foto de la otra página intercambia las dos páginas enteras.
+- **P3. (Al señalar el usuario que no hay plantillas de 5 con esa distribución.) ¿Se añaden al selector de «Plantilla…» las rejillas sencillas de columnas y filas?** — Sí, en su propio apartado, arriba.
+
+### 3. Fuentes analizadas
+- `AlbumEditing.swift` (árbol de cortes, `changingBlock`, fusionar y quitar), `AlbumTemplates.swift`, el menú de la casilla y el selector de plantillas de `AlbumView.swift`, y `SpreadEditorCanvas.handleDrop`.
+- Con una prueba aparte se listaron las 22 plantillas de 5 fotos que hay: ninguna es una columna de 2 apiladas más 3 columnas.
+
+### 4. Decisiones
+- **«Columna»** es la rama donde está la casilla dentro del corte de columnas más cercano. Así, en una columna de dos fotos apiladas, cualquiera de las dos mueve la columna entera. Si dentro hay un corte del mismo sentido, manda el más cercano. Al moverse, las fracciones se intercambian con las ramas: cada columna conserva su ancho.
+- **⌥ + arrastrar** intercambia las ramas en el corte común más cercano de las dos casillas. Es columnas o filas según cómo estén, sin tener que elegir. Si no se puede (pliego libre, foto de otro pliego), se hace lo de siempre.
+- **Rejillas**: columnas o filas del mismo tamaño, con partes de 1 a 3 y hasta 6. Es la familia que usa el reparto y basta para 12 fotos (6 × 2 o 4 × 3). Se ajustan luego con las guías y «Ajustar a las fotos».
+
+### 5. Alternativas descartadas
+- Arrastrar la columna por su guía: las guías ya sirven para cambiar anchos y se confundirían.
+- Añadir a mano plantillas de collage nuevas: siempre faltaría alguna. Las rejillas generadas las cubren todas.
+
+### 6. Pendiente de comprobar
+- Probar a mano ⌥ + arrastrar (que macOS dé la tecla al soltar) y el apartado «Rejillas» del selector: la ventana flotante no sale en las capturas.
+
+## 2026-11-28 — Plantillas en un solo apartado, para cualquier número de fotos
+
+### 1. La petición tal como se ha entendido
+«Junta las plantillas en un único apartado; que valga para todas las combinaciones de número de fotos que puede tener un pliego.» Al preguntar, el usuario aclara que se refiere a que las rejillas nuevas no sean solo para 5 fotos. *(Hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- **P1. ¿Elegir otro número en el selector, que no falte ninguna forma, o las dos cosas?** — «No, me refiero a que el cambio que hicimos no solo fuera para casos de 5 fotos.»
+
+### 3. Fuentes analizadas
+- `AlbumTemplates.swift` y el selector de plantillas de `AlbumView.swift`.
+
+### 4. Decisiones
+- Las rejillas ya se generaban para cualquier número de fotos (de 1 a 18 con partes de 1 a 3 y hasta 6). El 5 era solo el ejemplo. Un test nuevo lo comprueba de 1 a 12.
+- **Un solo apartado**: `AlbumTemplates.all(photos:)` pone primero las rejillas y luego las de collage, quitando las de collage con la misma forma que una rejilla. Un solo título: «Plantillas de N fotos».
+
+### 5. Alternativas descartadas
+- Columnas de hasta 4 fotos: para 12 fotos serían más de 1.000 rejillas. Con 3 por columna salen 344, que ya cubren lo que cabe con comodidad.
+
+### 6. Pendiente de comprobar
+- Ver a mano el selector con muchas fotos (12): 344 rejillas más las de collage en la lista, por si hace falta filtrar.
+
+
+## 2026-11-28 — Publicar la versión 3.32.0
+
+### 1. La petición tal como se ha entendido
+«ok, commit, push y release», con mover columnas y filas enteras y las rejillas en «Plantilla…».
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `CHANGELOG.md`, `README.md`, `project.yml` y `CaobaCore.swift`.
+
+### 4. Decisiones
+- Versión 3.32.0, una menor (funciones nuevas), con dos puntos en el CHANGELOG y el README del Álbum al día. Se publica con la cuenta personal de `gh`, se vuelve luego a la de EDISA y se borra la release anterior (las etiquetas se quedan).
+
+### 5. Alternativas descartadas
+- Ninguna.
+
+### 6. Pendiente de comprobar
+- Nada.

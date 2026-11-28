@@ -2,6 +2,11 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.32.0 — 2026-11-28
+
+- **Mover columnas y filas enteras**: en el menú de la casilla, «Mover columna a la izquierda / a la derecha» y «Mover fila arriba / abajo» llevan la columna o la fila entera, con sus fotos y su ancho. Con ⌥ pulsado, arrastrar una foto sobre otra intercambia sus columnas (o filas, o páginas) enteras.
+- **Todas las rejillas en «Plantilla…»**: junto a las plantillas de collage, en una sola lista, salen todas las rejillas de columnas o filas con 1, 2 o 3 fotos cada una, para cualquier número de fotos (por ejemplo, 5 fotos en 2 + 1 + 1 + 1).
+
 ## 3.31.1 — 2026-11-28
 
 - **Sangrado a la vista en las fotos a sangre**: la franja rayada del sangrado se ve también por encima de las fotos, para saber qué parte se pierde al cortar el álbum.

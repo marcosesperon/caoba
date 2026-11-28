@@ -1,6 +1,96 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Mover columna a la izquierda" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move column left"
+          }
+        }
+      }
+    },
+    "Mover columna a la derecha" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move column right"
+          }
+        }
+      }
+    },
+    "Mover fila arriba" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move row up"
+          }
+        }
+      }
+    },
+    "Mover fila abajo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move row down"
+          }
+        }
+      }
+    },
+    "Mover columna" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move column"
+          }
+        }
+      }
+    },
+    "Mover fila" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move row"
+          }
+        }
+      }
+    },
+    "Intercambiar columnas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swap columns"
+          }
+        }
+      }
+    },
+    "Rejillas: columnas o filas con 1, 2 o 3 fotos cada una" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grids: columns or rows with 1, 2 or 3 photos each"
+          }
+        }
+      }
+    },
+    "Doble clic para encuadrar · clic derecho para dividir, fusionar, mover o quitar la casilla · ⌥ al arrastrar sobre otra foto cambia sus columnas enteras" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Double-click to reframe · right-click to split, merge, move or remove the cell · ⌥ while dragging onto another photo swaps their whole columns"
+          }
+        }
+      }
+    },
     "Sin rejilla: cada foto que sueltes se queda donde la sueltes y se mueve y se estira a mano." : {
       "localizations" : {
         "en" : {

@@ -325,6 +325,13 @@ Maqueta de álbumes de fotos por **pliegos** (la doble página abierta: un álbu
   - `toggleSpreadBleed(_:)` cambia un pliego (botón «A sangre» / «Con margen» de la fila del pliego) y le pone candado: si se le quita, el siguiente reparto lo rehace con lo del álbum.
   - Avisos: `AlbumExport.faceRisk(cell:rect:spec:info:)` mira dónde caen las caras con el encuadre real (`AlbumAutoLayout.faceRects`). `.cut` si alguna queda a menos del margen de seguridad del borde exterior y `.spine` si toca la franja del lomo. Sale como etiqueta naranja en la casilla («Cara en el corte» / «Cara en el lomo») y en la hoja de avisos antes de exportar (`faceIssues`), junto a la de pocos ppp.
   - Para capturas: `--state album.spreadBleed=1` cambia el pliego que se ve.
+- **Mover columnas y filas enteras** (2026-11-28):
+  - `AlbumSpreadLayout.movingBranch(of:axis:step:)`: un paso a un lado, dentro del corte de ese sentido más cercano a la casilla. Es la columna (o fila) entera, con su ancho (o alto). Va en el menú de la casilla: «Mover columna a la izquierda / a la derecha», «Mover fila arriba / abajo».
+  - `swappingBranches(_:_:)`, con ⌥ + arrastrar una foto sobre otra del mismo pliego: intercambia sus ramas en el corte que tienen en común (columnas o filas) o, página a página y una en cada página, las dos páginas.
+  - Las columnas no pasan de una página a otra. En el pliego libre y en la portada no aplica.
+  - En la app: `AlbumWorkspace.moveBranch`, `canMoveBranch` y `swapBranches`, que ponen candado y entran en ⌘Z.
+  - Para capturas: `--state album.movecol=1` mueve la columna de la primera casilla a la derecha.
+- **Rejillas en «Plantilla…»**: `AlbumTemplates.grids(photos:)` genera todas las rejillas sencillas para **cualquier** número de fotos, en columnas o en filas del mismo tamaño, con 1, 2 o 3 fotos cada una y hasta 6. Son 8 para 3 fotos, 26 para 5, 48 para 6 y 344 para 12. `AlbumTemplates.all(photos:)` las junta con las de collage en **una sola lista**: primero las rejillas y luego las de collage que no repiten forma. Es lo que enseña el selector.
 - **Pliego libre** (2026-11-28): `AlbumSpreadLayout.free([AlbumFreeItem])`, un pliego sin rejilla.
   - **Modelo**: cada `AlbumFreeItem` es una casilla (foto, encuadre, candado) con su rectángulo en mm del pliego, que puede salirse del pliego. El orden de la lista es el de apilado: la última va encima. Los álbumes de antes se leen igual: es un caso más del enum.
   - **Sin rejilla**: `cellRects` y `drawRects` dan los marcos tal cual (sin alargarlos a sangre) y no hay guías. Dividir, fusionar, igualar y ajustar no hacen nada. `removing` quita el marco con su foto, que queda en el álbum como al quitar una casilla.
