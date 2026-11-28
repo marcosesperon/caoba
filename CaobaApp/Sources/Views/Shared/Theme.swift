@@ -237,3 +237,14 @@ struct LabeledRow<Content: View>: View {
         }
     }
 }
+
+extension View {
+    /// Ocupa siempre lo que ocuparía `widest` (alineado a la derecha): un número que cambia de
+    /// largo («9 mm», «10 mm») no mueve lo que tiene al lado, por ejemplo las flechas de un Stepper.
+    func fixedWidth(like widest: Text) -> some View {
+        ZStack(alignment: .trailing) {
+            widest.hidden()
+            self
+        }
+    }
+}

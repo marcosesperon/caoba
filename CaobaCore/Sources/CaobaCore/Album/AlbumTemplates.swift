@@ -32,6 +32,32 @@ public enum AlbumTemplates {
         return grids + templates(photos: photos).filter { seen.insert(shape(of: $0.node)).inserted }
     }
 
+    /// Las plantillas ordenadas por lo bien que encajan estas fotos (por sus proporciones, en el
+    /// orden en que se colocan) en sus casillas dentro de `zone`: primero las que dejan cada foto en
+    /// una casilla de su misma orientación (vertical con vertical, apaisada con apaisada) y, a
+    /// igualdad, las de proporciones más parecidas. Las demás se quedan en su orden. `nil` en una
+    /// proporción = casilla vacía o foto sin datos (no cuenta).
+    public static func sorted(_ entries: [Entry], aspects: [Double?], zone: CGRect, gap: Double) -> [Entry] {
+        guard aspects.contains(where: { $0 != nil }) else { return entries }
+        let scored = entries.enumerated().map { index, entry -> (entry: Entry, mismatches: Int, distance: Double, index: Int) in
+            var mismatches = 0
+            var distance = 0.0
+            for (i, cell) in entry.node.cellRects(in: zone, gap: gap).enumerated() where i < aspects.count {
+                guard let photo = aspects[i], cell.rect.width > 0, cell.rect.height > 0 else { continue }
+                let aspect = cell.rect.width / cell.rect.height
+                if AlbumAutoLayout.isVertical(photo) && AlbumAutoLayout.isHorizontal(aspect)
+                    || AlbumAutoLayout.isHorizontal(photo) && AlbumAutoLayout.isVertical(aspect) { mismatches += 1 }
+                distance += abs(log(aspect / max(photo, 0.01)))
+            }
+            return (entry, mismatches, distance, index)
+        }
+        return scored.sorted {
+            if $0.mismatches != $1.mismatches { return $0.mismatches < $1.mismatches }
+            if abs($0.distance - $1.distance) > 0.0001 { return $0.distance < $1.distance }
+            return $0.index < $1.index
+        }.map(\.entry)
+    }
+
     /// Rejillas sencillas para `photos` fotos: columnas del mismo ancho con 1, 2 o 3 fotos apiladas
     /// en cada una (hasta 6 columnas) y lo mismo en filas. Para las distribuciones que no salen en
     /// las plantillas de collage (por ejemplo, 5 fotos en 2 + 1 + 1 + 1).

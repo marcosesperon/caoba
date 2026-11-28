@@ -31,6 +31,19 @@ struct AlbumSpecForm: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            LabeledRow("Separación") {
+                HStack(spacing: 6) {
+                    // De 0 (fotos pegadas) a 10 mm, de medio en medio.
+                    Stepper(value: Binding(get: { spec.gapMM }, set: { spec.gapMM = min(max($0, 0), 10) }), in: AlbumSpec.gapRange, step: 0.5) {
+                        Text(verbatim: spec.gapMM.formatted(.number.precision(.fractionLength(0...1))) + " mm").monospacedDigit()
+                            .fixedWidth(like: Text(verbatim: (9.5).formatted(.number.precision(.fractionLength(0...1))) + " mm").monospacedDigit())
+                    }
+                    .fixedSize()
+                    Text("Entre las fotos de la rejilla. Con 0 quedan pegadas. Cada pliego la puede cambiar.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             LabeledRow("Franja del lomo") { mm($spec.spineMM, help: "A cada lado del lomo: ahí no deben quedar caras.") }
             LabeledRow("Pliegos") {
                 VStack(alignment: .leading, spacing: 4) {

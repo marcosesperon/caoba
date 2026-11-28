@@ -1,6 +1,36 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Entre las fotos de la rejilla. Con 0 quedan pegadas. Cada pliego la puede cambiar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Between the photos of the grid. With 0 they touch. Each spread can change it."
+          }
+        }
+      }
+    },
+    "Separación entre fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo spacing"
+          }
+        }
+      }
+    },
+    "Lo que se separan las fotos de este pliego (de 0 a 10 mm). Empieza con la del álbum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How far apart this spread's photos are (0 to 10 mm). Starts with the album's."
+          }
+        }
+      }
+    },
     "Mover columna a la izquierda" : {
       "localizations" : {
         "en" : {

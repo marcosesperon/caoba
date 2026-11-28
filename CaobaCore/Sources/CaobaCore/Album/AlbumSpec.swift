@@ -34,14 +34,20 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     /// se alargan hasta el filo del sangrado (las del lomo, hasta su línea). Cada pliego lo puede
     /// cambiar (`AlbumSpread.fullBleed`). Los tipos de antes se leen con margen blanco.
     public var fullBleed: Bool
+    /// Separación entre las fotos de la rejilla (mm). Cada pliego la puede cambiar
+    /// (`AlbumSpread.gapMM`). Los álbumes de antes se leen con 4 mm.
+    public var gapMM: Double
 
-    /// Separación fija entre casillas. «Solo fotos»: no se configura.
-    public static let gapMM = 4.0
+    /// Separación entre casillas por defecto (la de los álbumes de antes).
+    public static let defaultGapMM = 4.0
+    /// Lo que se puede elegir de separación (mm).
+    public static let gapRange = 0.0...10.0
     public static let ppiRange = 300...600
 
     public init(pageWidthMM: Double = 300, pageHeightMM: Double = 300, bleedMM: Double = 3, safetyMM: Double = 10,
                 spineMM: Double = 10, spreads: Int? = nil, singleFirstLast: Bool = false, cover: AlbumCover? = nil, ppi: Int = 300,
-                singlePageExport: AlbumSinglePageExport = .fullSpread, spineWidthMM: Double = 0, fullBleed: Bool = false) {
+                singlePageExport: AlbumSinglePageExport = .fullSpread, spineWidthMM: Double = 0, fullBleed: Bool = false,
+                gapMM: Double = AlbumSpec.defaultGapMM) {
         self.pageWidthMM = pageWidthMM
         self.pageHeightMM = pageHeightMM
         self.bleedMM = bleedMM
@@ -54,6 +60,7 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
         self.singlePageExport = singlePageExport
         self.spineWidthMM = spineWidthMM
         self.fullBleed = fullBleed
+        self.gapMM = gapMM
     }
 
     /// Lee lo guardado siendo tolerante: lo que falte se queda por defecto.
@@ -72,14 +79,15 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
         singlePageExport = (try? c.decodeIfPresent(AlbumSinglePageExport.self, forKey: .singlePageExport)) ?? .fullSpread
         spineWidthMM = try c.decodeIfPresent(Double.self, forKey: .spineWidthMM) ?? 0
         fullBleed = try c.decodeIfPresent(Bool.self, forKey: .fullBleed) ?? false
+        gapMM = try c.decodeIfPresent(Double.self, forKey: .gapMM) ?? Self.defaultGapMM
     }
 
-    /// Las medidas con las que se maqueta este pliego: las del álbum, con su «a sangre» o no si el
-    /// pliego lo ha cambiado.
+    /// Las medidas con las que se maqueta este pliego: las del álbum, con su «a sangre» o no y su
+    /// separación entre fotos si el pliego las ha cambiado.
     public func forSpread(_ spread: AlbumSpread?) -> AlbumSpec {
-        guard let value = spread?.fullBleed, value != fullBleed else { return self }
         var copy = self
-        copy.fullBleed = value
+        if let value = spread?.fullBleed { copy.fullBleed = value }
+        if let value = spread?.gapMM { copy.gapMM = value }
         return copy
     }
 

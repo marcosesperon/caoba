@@ -175,8 +175,7 @@ extension AlbumNode {
 }
 
 extension AlbumBlock {
-    func guides(in content: CGRect, minCell: Double, place: AlbumBlockPlace) -> [AlbumGuide] {
-        let gap = AlbumSpec.gapMM
+    func guides(in content: CGRect, gap: Double, minCell: Double, place: AlbumBlockPlace) -> [AlbumGuide] {
         let frame = frame(in: content)
         var result = node.guides(in: frame, gap: gap, minCell: minCell, place: place)
         // Bordes del bloque, solo si no llena su zona en esa dirección.
@@ -223,15 +222,15 @@ extension AlbumSpreadLayout {
         let minCell = Self.minCellMM
         switch self {
         case .full(let block):
-            return block.guides(in: spec.spreadContent, minCell: minCell, place: .full)
+            return block.guides(in: spec.spreadContent, gap: spec.gapMM, minCell: minCell, place: .full)
         case .pages(let left, let right):
-            var result = (left?.guides(in: spec.pageContent(.left), minCell: minCell, place: .left) ?? [])
-                + (right?.guides(in: spec.pageContent(.right), minCell: minCell, place: .right) ?? [])
+            var result = (left?.guides(in: spec.pageContent(.left), gap: spec.gapMM, minCell: minCell, place: .left) ?? [])
+                + (right?.guides(in: spec.pageContent(.right), gap: spec.gapMM, minCell: minCell, place: .right) ?? [])
             // El lomo hace de guía si hay fotos a los dos lados: al moverlo se juntan las páginas.
             if let left, let right {
                 let content = spec.spreadContent
-                let minL = left.node.minLength(.columns, gap: AlbumSpec.gapMM, minCell: minCell)
-                let minR = right.node.minLength(.columns, gap: AlbumSpec.gapMM, minCell: minCell)
+                let minL = left.node.minLength(.columns, gap: spec.gapMM, minCell: minCell)
+                let minR = right.node.minLength(.columns, gap: spec.gapMM, minCell: minCell)
                 result.append(AlbumGuide(kind: .spine, axis: .columns, position: spec.spineCenter,
                                          range: Double(content.minX + minL)...Double(content.maxX - minR), span: Double(content.minY)...Double(content.maxY)))
             }
@@ -245,7 +244,7 @@ extension AlbumSpreadLayout {
     /// Mueve una guía. Devuelve el pliego nuevo y la medida de las dos casillas de los lados.
     public func moving(_ guide: AlbumGuide, to requested: Double, spec: AlbumSpec) -> AlbumGuideMove {
         let position = min(max(requested, guide.range.lowerBound), guide.range.upperBound)
-        let gap = AlbumSpec.gapMM
+        let gap = spec.gapMM
         var layout = self
         switch guide.kind {
         case .spine:

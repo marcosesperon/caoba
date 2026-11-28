@@ -456,7 +456,7 @@ private struct AlbumSpreadEditor: View {
                 || state["album.bleed"] != nil || state["album.export"] != nil || state["album.retoggle"] != nil
                 || state["album.undo"] != nil || state["album.manualtest"] != nil || state["album.emptytest"] != nil || state["album.celltest"] != nil || state["album.striptest"] != nil || state["album.count"] != nil || state["album.addone"] != nil || state["album.swaptest"] != nil
                 || state["album.spreadBleed"] != nil || state["album.shuffle"] != nil || state["album.free"] != nil
-                || state["album.movecol"] != nil else { return }
+                || state["album.movecol"] != nil || state["album.gap"] != nil else { return }
         // Se espera a que acaben el análisis y el reparto (y a que `album.spread` elija el pliego).
         try? await Task.sleep(for: .seconds(2))
         for _ in 0..<60 where appState.album.pendingAnalysis > 0 || appState.album.isRelayouting { try? await Task.sleep(for: .milliseconds(250)) }
@@ -580,6 +580,8 @@ private struct AlbumSpreadEditor: View {
                 selectedCell = items[1].cell.id
             }
         }
+        // `album.gap=N`: separación de N mm en el pliego que se ve.
+        if let gap = state["album.gap"].flatMap(Double.init) { album.setSpreadGap(gap, forSpread: index) }
         // `album.movecol=1`: lleva la columna de la primera casilla un paso a la derecha.
         if state["album.movecol"] != nil, let first = album.piece(index)?.layout.cells.first {
             album.moveBranch(cell: first.id, axis: .columns, step: 1, inSpread: index)
@@ -627,6 +629,8 @@ private struct AlbumSpreadEditor: View {
                     HStack(spacing: 4) {
                         Text(count == 1 ? LocalizedStringKey("1 foto") : LocalizedStringKey("\(count) fotos"))
                             .monospacedDigit()
+                            // Siempre el ancho del más largo: las flechas no se mueven al ir pulsando.
+                            .fixedWidth(like: Text("\(12) fotos"))
                         if countPending {
                             Text("(pendiente)").foregroundStyle(.orange)
                         }
@@ -729,6 +733,21 @@ private struct AlbumSpreadEditor: View {
             .caobaTip(tip(spec.fullBleed ? "A sangre" : "Con margen",
                           spec.fullBleed ? "Las fotos de este pliego llegan hasta el filo. Pulsa para dejarlas con margen blanco."
                                          : "Las fotos de este pliego quedan dentro del margen de seguridad. Pulsa para llevarlas hasta el filo."))
+            // Separación entre fotos de este pliego (empieza con la del álbum).
+            Stepper(value: Binding(get: { spec.gapMM }, set: { album.setSpreadGap($0, forSpread: index) }),
+                    in: AlbumSpec.gapRange, step: 0.5) {
+                Label {
+                    Text(verbatim: spec.gapMM.formatted(.number.precision(.fractionLength(0...1))) + " mm").monospacedDigit()
+                        // Siempre el ancho del más largo: las flechas no se mueven al ir pulsando.
+                        .fixedWidth(like: Text(verbatim: (9.5).formatted(.number.precision(.fractionLength(0...1))) + " mm").monospacedDigit())
+                } icon: {
+                    Image(systemName: "square.split.2x1")
+                }
+                .labelStyle(.titleAndIcon)
+            }
+            .fixedSize()
+            .disabled(spread.layout.isFree || spread.layout.cells.count < 2)
+            .caobaTip(tip("Separación", "Lo que se separan las fotos de este pliego (de 0 a 10 mm). Empieza con la del álbum."))
             // Pliego libre: sin rejilla, cada foto en un marco que se mueve y se estira a mano.
             Button { album.makeFree(index) } label: {
                 toolLabel("Libre", short: "Libre", systemImage: "rectangle.on.rectangle.angled", mode: mode)
@@ -921,8 +940,12 @@ private struct AlbumTemplatePicker: View {
     var body: some View {
         let album = appState.album
         let count = album.photoCount(of: place, inSpread: index)
-        // Todas las de ese número de fotos en una sola lista: rejillas sencillas y de collage.
-        let templates = AlbumTemplates.all(photos: count)
+        // Todas las de ese número de fotos en una sola lista (rejillas sencillas y de collage), con
+        // primero las que encajan con las fotos: cada una en una casilla de su misma orientación.
+        let zoneRect = place == .full ? spec.spreadContent : spec.pageContent(.left)
+        let templates = AlbumTemplates.sorted(AlbumTemplates.all(photos: count),
+                                              aspects: album.photoAspects(of: place, inSpread: index),
+                                              zone: zoneRect, gap: spec.gapMM)
         let isPages: Bool = { if case .pages = spread.layout { return true }; return false }()
         // Proporción de la zona donde se aplica, para dibujar las miniaturas como quedarán.
         let zone = place == .full ? spec.spreadContent : spec.pageContent(.left)

@@ -129,8 +129,8 @@ public struct AlbumBlock: Codable, Sendable, Equatable {
                width: area.width * content.width, height: area.height * content.height)
     }
 
-    public func cellRects(in content: CGRect) -> [(cell: AlbumCell, rect: CGRect)] {
-        node.cellRects(in: frame(in: content), gap: AlbumSpec.gapMM)
+    public func cellRects(in content: CGRect, gap: Double) -> [(cell: AlbumCell, rect: CGRect)] {
+        node.cellRects(in: frame(in: content), gap: gap)
     }
 }
 
@@ -215,9 +215,10 @@ public enum AlbumSpreadLayout: Codable, Sendable, Equatable {
     public func cellRects(_ spec: AlbumSpec) -> [(cell: AlbumCell, rect: CGRect)] {
         switch self {
         case .full(let block):
-            return block.cellRects(in: spec.spreadContent)
+            return block.cellRects(in: spec.spreadContent, gap: spec.gapMM)
         case .pages(let left, let right):
-            return (left?.cellRects(in: spec.pageContent(.left)) ?? []) + (right?.cellRects(in: spec.pageContent(.right)) ?? [])
+            return (left?.cellRects(in: spec.pageContent(.left), gap: spec.gapMM) ?? [])
+                + (right?.cellRects(in: spec.pageContent(.right), gap: spec.gapMM) ?? [])
         case .free(let items):
             return items.map { ($0.cell, $0.rect) }
         }
@@ -251,6 +252,8 @@ public struct AlbumSpread: Codable, Sendable, Equatable, Identifiable {
     /// Fotos a sangre o con margen blanco en este pliego, si se ha cambiado a mano; `nil` = lo que
     /// diga el álbum (`AlbumSpec.fullBleed`).
     public var fullBleed: Bool?
+    /// Separación entre fotos de este pliego, si se ha cambiado a mano; `nil` = la del álbum.
+    public var gapMM: Double?
 
     public init(id: UUID = UUID(), layout: AlbumSpreadLayout = .empty, manualCount: Int? = nil, reason: AlbumSpreadReason? = nil,
                 locked: Bool = false, fullBleed: Bool? = nil) {
@@ -270,6 +273,7 @@ public struct AlbumSpread: Codable, Sendable, Equatable, Identifiable {
         reason = try c.decodeIfPresent(AlbumSpreadReason.self, forKey: .reason)
         locked = try c.decodeIfPresent(Bool.self, forKey: .locked) ?? false
         fullBleed = try c.decodeIfPresent(Bool.self, forKey: .fullBleed)
+        gapMM = try c.decodeIfPresent(Double.self, forKey: .gapMM)
     }
 
     /// Fotos del pliego en orden de lectura.

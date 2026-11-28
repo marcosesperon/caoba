@@ -2,6 +2,12 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.33.0 — 2026-11-28
+
+- **Separación entre fotos a tu gusto**: en el tipo de álbum y en «Ajustes del álbum» eliges cuánto se separan las fotos de la rejilla, de 0 (pegadas) a 10 mm. Cada pliego puede tener la suya con el control «mm» de su fila.
+- **Plantillas que encajan, primero**: en «Plantilla…» salen arriba las que dejan cada foto en una casilla de su misma orientación (vertical con vertical, apaisada con apaisada).
+- **Flechas quietas**: al subir o bajar el número de fotos o la separación, las flechas ya no se mueven.
+
 ## 3.32.0 — 2026-11-28
 
 - **Mover columnas y filas enteras**: en el menú de la casilla, «Mover columna a la izquierda / a la derecha» y «Mover fila arriba / abajo» llevan la columna o la fila entera, con sus fotos y su ancho. Con ⌥ pulsado, arrastrar una foto sobre otra intercambia sus columnas (o filas, o páginas) enteras.

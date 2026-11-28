@@ -78,7 +78,7 @@ Convierte una colección de fotos en un vídeo con música, montado en un **time
 
 ### 📖 Álbum
 
-- **Tipos de álbum** en Ajustes › Álbumes con las medidas de tu laboratorio: página, sangrado, margen de seguridad, franja del lomo, número de pliegos (opcional), resolución, primer y último pliego de una página y portada.
+- **Tipos de álbum** en Ajustes › Álbumes con las medidas de tu laboratorio: página, sangrado, margen de seguridad, franja del lomo, separación entre fotos, número de pliegos (opcional), resolución, primer y último pliego de una página y portada.
 - **Varios álbumes por sesión** (por personas, localizaciones o versiones), cada uno guardado solo en `Álbum/<nombre>`.
 - **Reparto automático** según el formato de cada foto, sus caras y el momento en que se hizo: las verticales en casillas verticales, nada importante en el lomo y caras que no queden diminutas. Se ve el álbum según eliges las fotos; desmarcando «Reparto automático», nada se mueve hasta pulsar «Repartir».
 - **Retoque a mano**: guías que se arrastran con imán, encuadre con zoom, fotos que cruzan las dos hojas, otras composiciones, plantillas y todas las rejillas de columnas o filas, dividir, fusionar o quitar casillas como en una tabla, mover columnas y filas enteras, intercambiar fotos y candados de pliego y de foto. Todo se deshace con ⌘Z.

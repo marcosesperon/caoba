@@ -1103,4 +1103,46 @@ final class AlbumTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(all.count, AlbumTemplates.grids(photos: count).count)
         }
     }
+
+    // MARK: - Separación entre fotos
+
+    func testGapComesFromTheAlbumOrTheSpread() throws {
+        let node = AlbumNode.split(axis: .columns, fractions: [1, 1], children: [.cell(AlbumCell(photo: "a")), .cell(AlbumCell(photo: "b"))])
+        let layout = AlbumSpreadLayout.pages(left: AlbumBlock(node: node), right: nil)
+        // Con 4 mm (lo de siempre), la segunda empieza 4 mm después de la primera.
+        let four = layout.cellRects(spec).map(\.rect)
+        XCTAssertEqual(four[1].minX - four[0].maxX, 4, accuracy: 0.001)
+        // Sin separación: pegadas, y las de borde siguen en el margen.
+        var none = spec
+        none.gapMM = 0
+        let zero = layout.cellRects(none).map(\.rect)
+        XCTAssertEqual(zero[1].minX, zero[0].maxX, accuracy: 0.001)
+        XCTAssertEqual(zero[0].minX, four[0].minX, accuracy: 0.001)
+        XCTAssertEqual(zero[1].maxX, four[1].maxX, accuracy: 0.001)
+        // El pliego manda sobre el álbum.
+        var spread = AlbumSpread(layout: layout)
+        spread.gapMM = 1.5
+        XCTAssertEqual(spec.forSpread(spread).gapMM, 1.5)
+        // Lo de antes se lee con 4 mm, y lo nuevo se guarda.
+        let old = try JSONDecoder().decode(AlbumSpec.self, from: Data(#"{"pageWidthMM":300}"#.utf8))
+        XCTAssertEqual(old.gapMM, 4)
+        XCTAssertEqual(try JSONDecoder().decode(AlbumSpread.self, from: JSONEncoder().encode(spread)).gapMM, 1.5)
+    }
+
+    func testTemplatesThatFitThePhotosComeFirst() {
+        // El caso del usuario: vertical, dos apaisadas, dos verticales, en el pliego entero.
+        let aspects: [Double?] = [2.0 / 3, 1.5, 1.5, 2.0 / 3, 2.0 / 3]
+        let zone = spec.spreadContent
+        let sorted = AlbumTemplates.sorted(AlbumTemplates.all(photos: 5), aspects: aspects, zone: zone, gap: 4)
+        XCTAssertEqual(sorted.count, AlbumTemplates.all(photos: 5).count)
+        // La primera deja cada foto en una casilla de su orientación.
+        let first = sorted[0].node.cellRects(in: zone, gap: 4).map { $0.rect.width / $0.rect.height }
+        for (photo, cell) in zip(aspects.compactMap { $0 }, first) {
+            XCTAssertFalse(photo < 0.9 && cell > 1.1, "vertical en casilla apaisada")
+            XCTAssertFalse(photo > 1.1 && cell < 0.9, "apaisada en casilla vertical")
+        }
+        // Sin datos de las fotos, el orden no cambia.
+        let none = AlbumTemplates.sorted(AlbumTemplates.all(photos: 5), aspects: [nil, nil, nil, nil, nil], zone: zone, gap: 4)
+        XCTAssertEqual(none.map(\.id), AlbumTemplates.all(photos: 5).map(\.id))
+    }
 }

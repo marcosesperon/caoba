@@ -692,9 +692,9 @@ public enum AlbumAutoLayout {
                 let items = Array(photos[start..<start + count])
                 let content = spec.spreadContent
                 let pageHeight = spec.pageContent(.left).height
-                for block in AlbumAutoLayout.candidates(items, content: content, templates: true) {
+                for block in AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true) {
                     var cost = whiteSpace(block) + (count > 1 ? fullSpreadBias : 0)
-                    for (i, entry) in block.cellRects(in: content).enumerated() {
+                    for (i, entry) in block.cellRects(in: content, gap: spec.gapMM).enumerated() {
                         cost += cellCost(items[i].info, rect: entry.rect, pageHeight: pageHeight, spreadWidth: content.width)
                             + spineCost(items[i].info, rect: entry.rect)
                             + edgeCost(items[i].info, rect: entry.rect, zone: spec.spreadSafeZone)
@@ -808,9 +808,9 @@ public enum AlbumAutoLayout {
             let items = Array(photos[start..<start + count])
             let content = spec.pageContent(.left)
             var all: [(block: AlbumBlock, cost: Double)] = []
-            for block in AlbumAutoLayout.candidates(items, content: content, templates: true) {
+            for block in AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true) {
                 var cost = whiteSpace(block)
-                for (i, entry) in block.cellRects(in: content).enumerated() {
+                for (i, entry) in block.cellRects(in: content, gap: spec.gapMM).enumerated() {
                     // Se calcula en la página izquierda y vale para las dos: su margen va por los
                     // cuatro lados (también junto al lomo), así que es simétrico.
                     cost += cellCost(items[i].info, rect: entry.rect, pageHeight: content.height, spreadWidth: spec.spreadContent.width)
@@ -833,15 +833,15 @@ public enum AlbumAutoLayout {
     /// sale dos veces: estirada hasta llenar la zona (recortando algo las fotos) y a su
     /// proporción natural, centrada con blanco alrededor. Con `templates`, también las
     /// plantillas de collage con ese número de fotos, estiradas a la zona.
-    static func candidates(_ items: [Photo], content: CGRect, templates: Bool = false) -> [AlbumBlock] {
+    static func candidates(_ items: [Photo], content: CGRect, gap: Double = AlbumSpec.defaultGapMM, templates: Bool = false) -> [AlbumBlock] {
         let cells = items.map { AlbumCell(photo: $0.name) }
         var result: [AlbumBlock] = []
         let shapes: [([Int], AlbumSplitAxis)] = items.count == 1 ? [([1], .rows)]
             : compositions(items.count).flatMap { [($0, AlbumSplitAxis.rows), ($0, AlbumSplitAxis.columns)] }
         for (groups, axis) in shapes {
-            let node = build(groups, items: items, cells: cells, axis: axis, content: content)
+            let node = build(groups, items: items, cells: cells, axis: axis, content: content, gap: gap)
             result.append(AlbumBlock(node: node))
-            let fit = naturalArea(groups, items: items, axis: axis, content: content)
+            let fit = naturalArea(groups, items: items, axis: axis, content: content, gap: gap)
             if fit.width < 0.97 || fit.height < 0.97 { result.append(AlbumBlock(node: node, area: fit)) }
         }
         if templates, items.count > 1 {
@@ -853,8 +853,7 @@ public enum AlbumAutoLayout {
     }
 
     /// Parte de la zona que ocupa una forma sin estirar ninguna foto, centrada.
-    static func naturalArea(_ groups: [Int], items: [Photo], axis: AlbumSplitAxis, content: CGRect) -> CGRect {
-        let gap = AlbumSpec.gapMM
+    static func naturalArea(_ groups: [Int], items: [Photo], axis: AlbumSplitAxis, content: CGRect, gap: Double) -> CGRect {
         // En filas, el alto depende del ancho; en columnas, al revés. Se trabaja con «largo»
         // (lo que se reparte entre grupos) y «ancho» (lo que comparten).
         let across = axis == .rows ? content.width : content.height
@@ -896,8 +895,7 @@ public enum AlbumAutoLayout {
     }
 
     /// Monta el árbol: en `.rows`, cada grupo es una fila (fotos en columnas); en `.columns`, al revés.
-    private static func build(_ groups: [Int], items: [Photo], cells: [AlbumCell], axis: AlbumSplitAxis, content: CGRect) -> AlbumNode {
-        let gap = AlbumSpec.gapMM
+    private static func build(_ groups: [Int], items: [Photo], cells: [AlbumCell], axis: AlbumSplitAxis, content: CGRect, gap: Double) -> AlbumNode {
         var children: [AlbumNode] = []
         var fractions: [Double] = []
         var index = 0

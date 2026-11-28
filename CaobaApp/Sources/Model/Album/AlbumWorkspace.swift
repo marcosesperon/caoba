@@ -698,6 +698,22 @@ final class AlbumWorkspace {
         scheduleSave()
     }
 
+    /// Cambia la separación entre fotos de este pliego. Si queda igual que la del álbum, se olvida
+    /// el cambio. Es un retoque a mano: pone candado.
+    func setSpreadGap(_ value: Double, forSpread index: Int) {
+        guard let doc = document, index != AlbumExport.coverIndex, doc.spreads.indices.contains(index) else { return }
+        let value = min(max((value * 2).rounded() / 2, AlbumSpec.gapRange.lowerBound), AlbumSpec.gapRange.upperBound)
+        guard value != doc.spec.forSpread(doc.spreads[index]).gapMM else { return }
+        record(L("Separación entre fotos"))
+        guard var updated = document, update(index, in: &updated, { spread in
+            spread.gapMM = value == doc.spec.gapMM ? nil : value
+            spread.locked = true
+        }) else { return }
+        revision += 1
+        document = updated
+        scheduleSave()
+    }
+
     /// Pasa el pliego a libre: cada casilla, un marco suelto en el mismo sitio. Pone candado (el
     /// reparto no lo toca). Se vuelve a rejilla con «Otras composiciones» o una plantilla.
     func makeFree(_ index: Int) {
@@ -1009,6 +1025,22 @@ final class AlbumWorkspace {
         default:
             break
         }
+    }
+
+    /// Proporciones de las casillas de esa parte del pliego, en el orden en que una plantilla les
+    /// pone las fotos (`nil` = casilla vacía o foto sin datos). Para ordenar las plantillas.
+    func photoAspects(of place: AlbumBlockPlace, inSpread index: Int) -> [Double?] {
+        guard let doc = document, let layout = piece(index)?.layout else { return [] }
+        let cells: [AlbumCell]
+        switch (place, layout) {
+        case (.full, let layout): cells = layout.cells
+        case (.left, .pages(let left, _)): cells = left?.cells ?? []
+        case (.right, .pages(_, let right)): cells = right?.cells ?? []
+        default: cells = []
+        }
+        // Las fotos van primero y en orden (`apply` les pone las fotos así); las vacías, al final.
+        let photos = cells.compactMap(\.photo)
+        return photos.map { doc.info[$0]?.aspect ?? folderFiles[$0]?.size?.aspectRatio } + Array(repeating: nil, count: cells.count - photos.count)
     }
 
     /// Fotos que tiene cada parte del pliego, para filtrar las plantillas.

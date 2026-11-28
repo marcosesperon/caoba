@@ -6285,3 +6285,101 @@ Poder mover **columnas o filas enteras** de la rejilla de un pliego, con sus fot
 
 ### 6. Pendiente de comprobar
 - Nada.
+
+## 2026-11-28 — Separación entre fotos de la rejilla, por álbum y por pliego
+
+### 1. La petición tal como se ha entendido
+Poder cambiar la **separación entre las fotos de la rejilla**, que hoy es fija en 4 mm.
+- **En el álbum**: un campo «Separación entre fotos» en el tipo de álbum (Ajustes › Álbumes) y en «Ajustes del álbum», de 0 a 10 mm de 0,5 en 0,5. Con 0, las fotos quedan pegadas. Los tipos y álbumes de antes siguen en 4 mm.
+- **En cada pliego**: un control en la fila del pliego con el valor en mm. Empieza con el del álbum y se puede cambiar solo para ese pliego. Como «A sangre», es un retoque a mano: pone candado y se deshace con ⌘Z. Si vuelve al valor del álbum, se olvida el cambio.
+- **Qué cambia**: solo el hueco entre casillas. Las casillas se reparten la zona igual que ahora: las de borde no se mueven del margen o del corte y las guías siguen donde estaban en proporción. La exportación sale exactamente como se ve.
+- **Lo que no cambia**: el pliego libre (cada marco está donde se pone) y la portada.
+
+*Confirmación:* «dale». El cambio está acotado y se tomó como visto bueno también del plan, que va en el apartado 4.
+
+### 2. Preguntas y respuestas
+- **Contexto:** «¿habría posibilidad de poder reducir (por álbum o pliego) el margen entre fotos de la rejilla?». Hoy la separación es fija: `AlbumSpec.gapMM` = 4 mm.
+- **P1. ¿Dónde se elige?** — En el álbum (el tipo y «Ajustes del álbum»; los de antes siguen en 4 mm) y, además, en cada pliego desde su fila, como «A sangre».
+- **P2. ¿Qué valores?** — De 0 a 10 mm, de 0,5 en 0,5 (0 = fotos pegadas). En el pliego, un control pequeño con el valor en mm.
+
+### 3. Fuentes analizadas
+- Los usos de `AlbumSpec.gapMM` (antes una constante): `AlbumLayout.swift` (`AlbumBlock.cellRects`), `AlbumEditing.swift` (guías y mover guía) y `AlbumAutoLayout.swift` (`candidates`, `naturalArea`, `build` y los costes).
+
+### 4. Decisiones
+- **La constante pasa a ser un valor de las medidas** (`gapMM`), con el cambio por pliego por el mismo camino que «a sangre» (`forSpread`). Así llega igual al editor, a las miniaturas, al reparto y a la exportación.
+- **Cambiar la separación no recoloca**: la rejilla guarda fracciones y solo cambia el hueco. Por eso, al cambiarla en «Ajustes del álbum», no se rehace el reparto.
+- **En el pliego** es un `Stepper` con el valor (de 0,5 en 0,5), desactivado en el pliego libre o con una sola foto. Pone candado, como «A sangre».
+- **Comprobado** con un test (separación del álbum, del pliego, a 0 y lectura de lo de antes) y con una captura del pliego 4 a 0 mm: las fotos quedan pegadas y las de borde, en su sitio.
+
+### 5. Alternativas descartadas
+- Un menú con unos pocos valores: descartado en P2.
+
+### 6. Pendiente de comprobar
+- Probar a mano el control del pliego y el campo del tipo o del álbum.
+
+
+## 2026-11-28 — Que las flechas no se muevan al cambiar el número
+
+### 1. La petición tal como se ha entendido
+Al subir o bajar la separación, el número cambia de largo («0 mm», «9,5 mm») y las flechas del control se mueven: no se puede ir pulsando sin mover el ratón. *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- La fila del pliego de `AlbumView.swift` y el formulario `AlbumSpecForm.swift`.
+
+### 4. Decisiones
+- Nuevo `View.fixedWidth(like:)` (en `Theme.swift`): el texto ocupa siempre lo que ocuparía el más largo («9,5 mm» o «12 fotos»), alineado a la derecha, con dígitos de ancho fijo.
+- Se aplica a la separación del pliego, a la del formulario y también al número de fotos del pliego, que tenía el mismo problema (de «9 fotos» a «10 fotos»).
+
+### 5. Alternativas descartadas
+- Un ancho fijo en puntos: con otro idioma o tamaño de letra podría quedarse corto.
+
+### 6. Pendiente de comprobar
+- Nada.
+
+## 2026-11-28 — Plantillas ordenadas por cómo encajan con las fotos
+
+### 1. La petición tal como se ha entendido
+«En el listado de plantillas para el pliego, ordenar primero las que coinciden con las mismas proporciones de las fotos incluidas (verticales y horizontales).» *(Hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumTemplates.swift`, `AlbumWorkspace.apply(_:to:inSpread:)` (en qué orden pone las fotos) y el selector de `AlbumView.swift`.
+
+### 4. Decisiones
+- **Se puntúa con las fotos en su orden**, porque así las coloca una plantilla al aplicarla.
+  - Primero cuenta cuántas quedan en una casilla de otra orientación: vertical en apaisada o al revés, con los mismos umbrales que el reparto (menos de 0,9 o más de 1,1).
+  - Si empatan, la suma de diferencias de proporción.
+  - Si siguen empatadas, el orden de antes.
+- **Las casillas vacías** no cuentan. Sin datos de ninguna foto, la lista no cambia.
+- **La proporción** sale del análisis o, si falta, del fichero (como en el pliego libre).
+
+### 5. Alternativas descartadas
+- Probar todas las formas de colocar las fotos en cada plantilla: la plantilla las pone en orden; para cambiarlas está arrastrar, o ⌥ para columnas enteras.
+
+### 6. Pendiente de comprobar
+- Ver a mano el selector con el pliego de la captura: tendrían que salir primero las de una columna con dos apaisadas.
+
+## 2026-11-28 — Publicar la versión 3.33.0
+
+### 1. La petición tal como se ha entendido
+«ok, commit, push y release», con la separación entre fotos, las flechas quietas y el orden de las plantillas.
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `CHANGELOG.md`, `README.md`, `project.yml` y `CaobaCore.swift`.
+
+### 4. Decisiones
+- Versión 3.33.0, una menor (funciones nuevas), con tres puntos en el CHANGELOG y la separación en la lista de medidas del README. Se publica con la cuenta personal de `gh`, se vuelve luego a la de EDISA y se borra la release anterior (las etiquetas se quedan).
+
+### 5. Alternativas descartadas
+- Ninguna.
+
+### 6. Pendiente de comprobar
+- Nada.
