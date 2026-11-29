@@ -6760,3 +6760,521 @@ Confirmado: «si».
 
 ### 6. Pendiente de comprobar
 - Nada.
+
+## 2026-11-29 — ¿Mac App Store y de pago? (pendiente de analizar)
+
+### 1. La petición tal como se ha entendido
+Pregunta: «¿esta app se podría llegar a publicar en la Mac App Store? ¿podría llegar a ser de pago?». Se contestó con una primera valoración y el usuario pidió dejarlo como puntos pendientes a analizar («déjalo como puntos pendientes a analizar»). No se ha hecho ningún cambio.
+
+### 2. Preguntas y respuestas
+- Ninguna todavía.
+
+### 3. Fuentes analizadas
+- `project.yml`: sandbox desactivado («Sin sandbox (decisión P6): distribución fuera del App Store»), hardened runtime activado y firma ad hoc.
+- `PhotoRecRunner.swift` / `DiskMounter.swift`: Recuperar fotos lee la tarjeta en bruto con `authopen` y monta discos con `diskutil`.
+- `ShutterCountReader.swift`: Shutter Count usa ExifTool (script de Perl dentro de la app).
+- `Updater.swift`: actualizador propio (descarga el DMG y sustituye la app).
+- `ContentView.swift` / `DonationSheet.swift`: botón «Donación» con enlace externo.
+- README («Licencias de terceros»): PhotoRec con GPL v2, ExifTool con la licencia de Perl. El repositorio no tiene fichero de licencia propio, aunque la web dice «gratis y de código abierto».
+
+### 4. Decisiones
+- Ninguna: queda para analizar.
+
+### 5. Alternativas descartadas
+- Ninguna todavía.
+
+### 6. Pendiente de comprobar
+- **Camino a elegir**: Mac App Store (más alcance, pero con versión en sandbox) o venta directa firmada con Developer ID y notarizada (Paddle, Lemon Squeezy, Gumroad… con claves de licencia), que mantiene todos los módulos. También cabría Setapp.
+- **Para la App Store**:
+  - activar el sandbox;
+  - quitar Recuperar fotos (raw disk con `authopen`/`diskutil`; además, GPL v2 incompatible con las condiciones de la tienda);
+  - rehacer Shutter Count sin ExifTool/Perl, o quitarlo;
+  - quitar el actualizador propio;
+  - guardar permisos de acceso (*bookmarks*) para sesiones, «Recientes», carpetas de álbumes y fotos enlazadas fuera;
+  - en Descargar tarjeta, que el usuario elija la tarjeta (al menos la primera vez);
+  - quitar el botón de donación o cobrar a través de Apple.
+- **Modelo de cobro**: precio único, gratis con compra dentro de la app (p. ej. Álbum o Slideshow) o suscripción. Costes: 99 $/año de la cuenta de desarrollador y comisión del 15 % (programa para pequeños desarrolladores).
+- **Licencia del código**: decidir si se mantiene abierto (y se cobra por la versión firmada y actualizada), se cierra a partir de ahora o se abre solo una parte; y añadir un fichero de licencia al repositorio, que hoy no tiene.
+- **En cualquier caso**: firmar con Developer ID y notarizar, para que macOS no avise al abrirla (ahora va firmada ad hoc).
+
+## 2026-11-29 — Fotos por página y otra composición por página, con la fila del pliego más sencilla (análisis)
+
+### 1. La petición tal como se ha entendido
+Controles por página sobre el propio pliego, y la fila de abajo mucho más corta sin perder nada:
+- **Pastilla de cada página**: al pasar el ratón por una página sale abajo, en su centro, una pastilla con:
+  - «− 3 +», las fotos de esa página. El pliego gana o pierde una foto, que sale del siguiente pliego o pasa a él (en manual, casilla vacía). La otra página mantiene su número y el orden de la tira se respeta. Las composiciones de esa página se calculan con ese número;
+  - ‹ ›, que pasan por las mejores composiciones de esa página en orden («2/8» mientras se recorren), sin tocar la otra página;
+  - un botón «al azar», con otra buena composición para esa página;
+  - «Ajustar a las fotos» y «Plantilla…», para esa página.
+- **Pastilla del lomo**: al pasar por el lomo, una pastilla «Pliego entero» con ‹ ›, al azar, «Ajustar» y «Plantilla…» para las composiciones que cruzan el lomo. Si el pliego ya cruza, no salen las de página, y esta tiene también «− N +» y «Separar en páginas».
+- **Pliegos de una sola página** (primero y último): solo la pastilla de su página. En un pliego libre, las pastillas sirven para volver a una rejilla.
+- **Fila de abajo**:
+  - ‹ Pliego N de M ›;
+  - un botón «Pliego» con un panel: candado, «A sangre», separación, «Proporciones» y «Libre». Junto a él, unos iconos pequeños con el estado;
+  - las reglas y el estado.
+  - Desaparecen de la fila «N fotos», las ‹ › de composiciones, «Igualar», «Ajustar», «Casilla», «Plantilla…» y «Añadir / Quitar pliego».
+- **Casilla elegida**: una barra pequeña junto a ella con «Igualar», el menú «Casilla» (dividir, fusionar, mover, quitar) y «Encuadrar». Siguen también en su menú contextual.
+- **Fila de miniaturas**: un «+» al final para añadir un pliego, y «Añadir pliego detrás» y «Quitar pliego» en el menú de cada miniatura.
+- **La portada** sigue con sus controles de ahora.
+- **Atajos y ganchos de prueba** que usan las funciones de siempre se mantienen. No se pierde ninguna función: solo cambian de sitio.
+
+Confirmado: «sí», con un punto de seguridad para poder volver a la versión actual. Se trabaja en la rama `editor-pastillas`; `main` se queda en la 3.36.0 (etiqueta y release `v3.36.0`). Volver es `git switch main`.
+
+### 2. Preguntas y respuestas
+- **Petición**: ideas de mejora del editor, empezando por la 1 (indicar cuántas fotos van a la izquierda y cuántas a la derecha, y que las composiciones se calculen por página) y la 2 (otra composición al azar por página, por separado), como en el editor de Dreambooks. «Pero que no sea añadir funcionalidades sin sentido: si hay que reorganizar los botones y opciones, es el momento de dejarlo más sencillo para el usuario sin perder ninguna funcionalidad.»
+- **¿Dónde van los controles de cada página?** Sobre cada página: al pasar el ratón sale abajo, en su centro, una pastilla pequeña con «− 3 +» y «otra composición». Si el pliego cruza el lomo (una sola composición), sale una sola pastilla centrada. La fila de abajo pierde el «N fotos» y las ‹ › de composiciones. Descartado: dos números «3 · 2» y las ‹ › desdobladas en la fila de abajo.
+- **¿Cómo funciona «otra composición» en la pastilla?** Las dos cosas («1 y 2»): ‹ › para pasar por sus mejores composiciones en orden (con «2/8» mientras se recorren, y se puede volver) y un botón al azar entre las buenas.
+- **¿Cómo se llega a las composiciones que cruzan el lomo?** Con una pastilla en el lomo, «Pliego entero ‹ › y al azar», con las que cruzan. Si el pliego ya cruza, las de página no salen, y esta ofrece también «Separar en páginas». Descartadas: meterlas al final de la lista de cada página, o dejar unas ‹ › de pliego en la fila de abajo.
+- **Al pulsar «+» en una página, ¿de dónde sale la foto?** El pliego gana una, como con el «N fotos» de ahora: sale del siguiente pliego en automático, o queda una casilla vacía en manual. La otra página mantiene su número y las fotos siguen el orden de la tira. Con «−», la foto pasa al siguiente pliego. Descartado: tomarla de la otra página sin cambiar el total.
+- **¿Qué se agrupa para simplificar la fila de abajo?** Las cuatro propuestas:
+  - candado, «A sangre», separación, «Proporciones» y «Libre», en un botón «Pliego» con un panel (y unos iconos pequeños de estado en la fila);
+  - «Igualar», el menú «Casilla» y «Encuadrar», en una barra pequeña junto a la casilla elegida (siguen también en su menú contextual);
+  - «Ajustar a las fotos» y «Plantilla…», en la pastilla de cada página y en la del lomo;
+  - «Añadir / Quitar pliego», en la fila de miniaturas (un «+» al final y «Quitar» en el menú de cada miniatura).
+
+### 3. Fuentes analizadas
+- `AlbumView.swift`, fila del pliego (`AlbumSpreadEditor`):
+  - ‹ Pliego N de M ›, «N fotos» (un solo número para el pliego) y «Añadir / Quitar pliego»;
+  - candado, «A sangre», separación (mm), «Proporciones» y «Libre»;
+  - ‹ › de «Otras composiciones» (pliego entero);
+  - «Igualar», «Ajustar a las fotos», menú «Casilla», «Plantilla…», reglas y estado.
+- Cabecera del álbum: «Reparto automático», «Repartir» y «Otra distribución…».
+- `AlbumSpreadLayout`: `.pages(left:right:)` (cada página su bloque) o `.full` (cruza el lomo). `AlbumSpread.manualCount` es el número pedido para el pliego entero.
+
+### 4. Decisiones
+- **Fotos por página en el motor**: un campo nuevo, `AlbumSpread.leftCount` (cuántas a la izquierda; el total sigue en `manualCount`). El reparto, al encontrar un pliego pedido así (`solveRun`, `splits`), lo compone solo página a página con ese número a la izquierda (`Planner.ranked(… leftCount:)`); igual a mano (`composed`, `emptyLayouts`). Las fotos siguen en el orden de la tira.
+- **«− N +» de una página** (`AlbumWorkspace.setPageCount`) usa el mismo `setPhotoCount` de siempre con el nuevo total y `leftCount`, así que en automático las fotos corren a los siguientes y a mano quedan casillas, como hasta ahora. En un pliego de una sola página es su número.
+- **Otras composiciones de una página** (`AlbumAutoLayout.pageOptions`): las mejores de esa página con sus fotos (las casillas vacías siguen vacías), sin repetidas; se ponen con `replacingPage`, sin tocar la otra. Las del lomo son las «otras composiciones» que cruzan (`spineOptions`), y «Separar en páginas» la mejor página a página (`bestPages`). «Al azar» elige entre las 8 mejores, distinta de la que se ve.
+- **Pastillas** (`AlbumPagePills`): salen con el ratón (`onContinuousHover` del lienzo) en la página o el lomo bajo él, abajo en su centro. Se esconden mientras se arrastra una guía, un marco o se encuadra. En un pliego que cruza el lomo o libre solo hay la del lomo (en el libre, sus ‹ › vuelven a una rejilla). El selector de plantillas se abre ya en esa página (`initialPlace`).
+- **Barra de la casilla** (`AlbumCellToolbar`): encima de la casilla elegida (o debajo si no cabe), con «Igualar», el menú «Casilla» y «Encuadrar».
+- **Fila de abajo**: ‹ Pliego N de M ›, el botón «Pliego» con su panel (`AlbumSpreadOptions`: candado, sangre, separación, proporciones y libre, cada uno con su explicación) y sus iconos de estado (candado, sangre/margen, mm, proporciones, libre), reglas y estado. Con poco sitio, solo iconos.
+- **Fila de miniaturas**: «+» al final y «Añadir pliego detrás» / «Quitar pliego» en el menú de cada una.
+- **Comprobado con ganchos y capturas**:
+  - el pliego 2 pasa de 2·1 a 1·1 con «izquierda a 1», sin cambiar el orden de la tira;
+  - se ven la pastilla de una página con la barra de la casilla, y la del lomo en un pliego que lo cruza;
+  - el panel «Pliego» no sale en las capturas (las ventanas de prueba no están delante).
+- **Se trabaja en la rama `editor-pastillas`**: `main` se queda en la 3.36.0.
+
+### 5. Alternativas descartadas
+- **Dos números «3 · 2» y ‹ › desdobladas en la fila de abajo**: más botones en una fila ya llena; el usuario prefirió los controles sobre la página.
+- **Tomar la foto de la otra página al subir una**: el total no cambiaría, pero haría falta otro control para el total.
+- **Guardar la composición de cada página por separado en el motor**: con `leftCount` basta, porque cada página ya es su propio bloque.
+
+### 6. Pendiente de comprobar
+- **A mano**: que las pastillas se encuentran con facilidad (solo salen con el ratón), el panel «Pliego», la barra de la casilla, el «+» y el menú de las miniaturas.
+- **En las capturas** los iconos de las pastillas se ven grises porque la ventana de prueba no está activa. Con la ventana activa deberían verse normales; si no, se les da más contraste.
+
+## 2026-11-29 — Pastillas que se vean bien y con sus globos de ayuda
+
+### 1. La petición tal como se ha entendido
+«No se aprecian bien los botones, y hay que añadir tooltips como los que había»: los iconos de las pastillas y de la barra de la casilla salían grises y apagados sobre las fotos, y solo tenían el tooltip lento de macOS. *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumPagePills.swift` (pastillas y barra de la casilla), `CaobaTip.swift` (globo rojo rápido) y `SpreadEditorCanvas.swift`.
+
+### 4. Decisiones
+- **Aspecto propio de pastilla** (`albumPillStyle`, `AlbumPillButtonStyle`): fondo negro al 78 % con borde fino, iconos blancos en seminegrita, un poco más claros al pulsarlos y atenuados si no se pueden usar. Separadores blancos finos. Se ven igual sobre fotos claras u oscuras, con la ventana activa o no.
+- **Globos como los de la fila**: `.caobaTip` con «Nombre — lo que hace» (`pillTip`), reutilizando los textos y traducciones que ya tenían esos botones. El lienzo lleva su propio `.caobaTipHost()` por fuera del recorte del pliego. Comprobado con captura.
+
+### 5. Alternativas descartadas
+- Mantener el material translúcido del sistema y solo forzar el color de los iconos: sobre fotos claras seguía perdiéndose.
+
+### 6. Pendiente de comprobar
+- Que los globos salgan bien colocados sobre las pastillas al pasar el ratón (a mano).
+
+## 2026-11-29 — Que se vea a qué afecta cada pastilla
+
+### 1. La petición tal como se ha entendido
+«No me queda muy claro cuando sale la pastilla a qué está afectando realmente, si a una página, si al lomo…», y después «¿y para que afecte a todo el pliego?».
+
+### 2. Preguntas y respuestas
+- **¿Cómo se deja claro a qué parte afecta?** Marco y nombre: mientras se ve la pastilla, su página (o el pliego entero) lleva un marco rojo fino y un velo muy suave, y la pastilla empieza con su nombre («Página izquierda», «Página derecha» o «Pliego entero»). Descartadas: solo el marco, o solo el nombre.
+- **¿Cómo se llega a la del pliego entero?** Pasando el ratón por el lomo, en el centro. Como la franja del lomo es estrecha (unos 2 cm) y costaba acertar, la zona se ensancha. *(Arreglo claro, hecho directamente.)*
+
+### 3. Fuentes analizadas
+- `AlbumPagePills.swift` (`zone(at:)`, `pill(for:)`).
+
+### 4. Decisiones
+- La zona marcada es la página (`spec.pageRect`) o el corte del pliego entero (`geometry.trim`), sin recibir clics.
+- La zona del lomo es la franja del lomo más un margen a cada lado de 30 puntos o el 5 % del ancho del pliego (lo que sea mayor).
+- Comprobado con capturas de la pastilla de una página y de la del pliego entero.
+
+### 5. Alternativas descartadas
+- Un botón aparte para el pliego entero en la fila de abajo: volvía a cargar la fila que se acababa de simplificar.
+
+### 6. Pendiente de comprobar
+- A mano: que la zona del lomo, más ancha, se encuentra con facilidad y no molesta al trabajar con las fotos del centro.
+
+## 2026-11-29 — Plantillas propias: de una composición y del álbum entero (análisis)
+
+### 1. La petición tal como se ha entendido
+Plantillas propias, guardadas en la app (para cualquier sesión y álbum), que se gestionan en Ajustes › Álbumes (renombrar, borrar, exportar e importar en un fichero):
+- **Plantilla de composición**:
+  - **Qué guarda**: la forma de una página o del pliego entero (también las que cruzan el lomo) o de un pliego libre (dónde va cada marco), con su separación y si va a sangre. Sin fotos.
+  - **Cómo se guarda**: en el selector «Plantilla…» de una pastilla, «Guardar esta composición…» pide un nombre y guarda lo de esa pastilla.
+  - **Cómo se usa**: en ese mismo selector, arriba, «Mis plantillas» enseña las propias con el mismo número de fotos (o de marcos). Al aplicarla entran las fotos de esa parte en orden.
+- **Plantilla de álbum**:
+  - **Qué guarda**: las medidas (el tipo) y la secuencia de pliegos (número de fotos, por página, composición, pliegos libres, sangre y separación de cada uno) y la portada.
+  - **Cómo se guarda**: «Guardar como plantilla de álbum…» en el menú del álbum, con un nombre.
+  - **Cómo se aplica**:
+    - En «Nuevo álbum», «Partir de una plantilla» crea el álbum con sus medidas.
+    - En un álbum ya hecho, «Aplicar plantilla de álbum…» rehace los pliegos sin candado; si las medidas no coinciden, avisa y las composiciones se estiran.
+    - Cada pliego recibe su número de fotos y su composición, en el orden de la lista. Si una foto no encaja en su casilla (vertical en apaisada), ese pliego toma la mejor composición con el mismo número.
+    - Si sobran fotos, van a pliegos nuevos al final con el reparto de siempre; si faltan, los últimos pliegos quedan en blanco.
+
+Confirmado: «si».
+
+### 2. Preguntas y respuestas
+- **Petición**: «vale, seguimos con más fases». Siguen las ideas 4 (guardar la composición de una página o un pliego como plantilla, para usarla más adelante) y 5 (guardar toda la distribución del álbum como plantilla, para aplicarla a otro álbum), como en el editor de Dreambooks.
+- **¿Dónde se guardan?** En la app, para todo, como los tipos de álbum: valen para cualquier sesión y álbum, se gestionan en Ajustes › Álbumes (renombrar, borrar) y se pueden exportar e importar en un fichero para pasarlas a otro Mac. Descartadas: en la sesión, o elegir al guardar.
+- **¿Qué se puede guardar como plantilla de composición?** Rejillas y pliegos libres: la forma de una página o del pliego entero (también las que cruzan el lomo) y la de un pliego libre (dónde va cada marco). Sin fotos: al aplicarla entran las fotos de esa parte en orden. Guarda también la separación y si va a sangre. Descartadas: solo rejillas, o solo la forma sin separación ni sangre.
+- **¿Cómo se guardan y se usan?** Desde «Plantilla…»: arriba, «Mis plantillas» con las propias del mismo número de fotos (o de marcos), y un botón «Guardar esta composición…» que pide un nombre. Guarda lo de esa pastilla (la página o el pliego entero). Descartado: un botón aparte en la pastilla y las propias mezcladas con el resto.
+- **Plantilla de álbum: al aplicarla, ¿qué se respeta?** Números y composiciones: cada pliego con su número de fotos (y por página) y su composición, en orden. Si una foto no encaja en su casilla (vertical en apaisada), se cambia por la mejor composición con ese mismo número. Si sobran fotos, van a pliegos nuevos al final; si faltan, los últimos quedan en blanco. Descartadas: solo los números, o las composiciones tal cual aunque no encajen.
+- **¿Cuándo se aplica, y qué pasa con las medidas?** Al crear y en uno ya hecho. Guarda también las medidas (el tipo). En «Nuevo álbum» se puede «Partir de una plantilla», que crea el álbum con esas medidas. En uno ya hecho, «Aplicar plantilla de álbum…» en el menú del álbum rehace los pliegos sin candado; si las medidas no coinciden, avisa y las composiciones se estiran. Descartadas: solo al crear, o solo en uno ya hecho sin medidas.
+
+### 3. Fuentes analizadas
+- `AlbumTemplates` (plantillas de collage y rejillas, con `Entry.node`), `AlbumTemplatePicker` (selector de la pastilla) y `AlbumTypeStore` (tipos de álbum guardados en las preferencias).
+
+### 4. Decisiones
+- **Motor** (`AlbumUserTemplates.swift`):
+  - `AlbumCompositionTemplate`: una página (`.full(bloque)`) o el pliego entero, sin fotos (`withoutPhotos`), con la separación, la sangre y el tamaño del pliego donde se guardó. Un pliego libre se lleva a otro tamaño en proporción (`scaledFree`). Al aplicarla entran las fotos en orden (`filled(with:)`, casillas nuevas que conservan si iban a sangre).
+  - `AlbumTemplate`: medidas, portada y, por pliego, composición, fotos por página (`leftCount`) y opciones.
+  - `apply(to:)` reparte las fotos de la tira en orden. Un pliego con una foto de la orientación contraria a su casilla toma `composed` con el mismo número. Lo que sobra va con `distribute`; los que se quedan sin fotos conservan su composición vacía. Los pliegos de la plantilla llevan candado.
+  - Los pliegos con candado y con fotos del álbum se respetan en su sitio. Los vacíos con candado, que son los de un álbum recién creado desde una plantilla, se rellenan; salió en la prueba, porque si no, todas las fotos acababan en pliegos nuevos.
+- **Almacén** (`AlbumTemplateStore`): en las preferencias (`caoba.album.userTemplates`), con exportar e importar en JSON (sin duplicar por id).
+- **Álbum nuevo desde plantilla**: nace con sus pliegos vacíos y guarda la plantilla en `AlbumDocument.pendingTemplate`. Con las primeras fotos (`stripChanged`) se colocan con ella y se borra.
+- **Vista**:
+  - en «Plantilla…», «Mis plantillas» arriba (mismo número y misma parte) con su miniatura (`AlbumLayoutPreview`), el menú «Borrar plantilla» y el botón «Guardar esta composición…»;
+  - en el menú del álbum, «Guardar como plantilla de álbum…» y «Aplicar plantilla de álbum…» (`AlbumApplyTemplateSheet`, avisa si las medidas no coinciden);
+  - en «Nuevo álbum», «Partir de: un tipo / una plantilla»;
+  - en Ajustes › Álbumes, «Tipos de álbum / Mis plantillas» (`AlbumUserTemplatesSettingsView`: renombrar, borrar, importar y exportar).
+- **Comprobado con ganchos y el JSON guardado**:
+  - un álbum guardado como plantilla y otro creado desde ella con las mismas 24 fotos quedan con la misma forma pliego a pliego (1·3, 2·1, 2·4, 5, 2, 2·2), con candado y sin plantilla pendiente;
+  - la página izquierda de un pliego, guardada y aplicada a otro, queda con la misma forma.
+  - Tests en el motor para composiciones, pliegos libres en otro tamaño, álbum con más y menos fotos, foto que no encaja y álbum recién creado.
+- Las pruebas dejan la clave `caoba.album.userTemplates` en las preferencias aunque se restauren; se borra a mano después, porque no estaba en la copia de antes.
+
+### 5. Alternativas descartadas
+- **Guardar la plantilla en el álbum por su id** (y buscarla en el almacén al meter fotos): si se borraba la plantilla, el álbum se quedaba sin ella. Se guarda entera.
+- **Aplicar la plantilla de álbum sin candado**: «Repartir» la desharía al primer cambio.
+
+### 6. Pendiente de comprobar
+- A mano: el selector con «Mis plantillas», guardar con nombre, el menú del álbum, «Nuevo álbum» desde plantilla y Ajustes › Mis plantillas (exportar e importar). Los paneles y diálogos no salen en las capturas.
+
+## 2026-11-29 — La pastilla no salta mientras el ratón está encima
+
+### 1. La petición tal como se ha entendido
+Tras separar el pliego en páginas, al ir a los botones de los lados de la pastilla «Pliego entero» (que es ancha y pisa las dos páginas), el ratón pasaba sobre una página y la pastilla cambiaba a la de esa página. *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumPagePills.swift` (`zone(at:)` y el cuerpo de la vista).
+
+### 4. Decisiones
+- Se recuerda la pastilla que se ve (`shownZone`) y lo que mide (`pillSize`). Mientras el ratón esté encima de ella (con 10 puntos de margen), se queda esa, aunque debajo haya otra página. Al salir de la pastilla vuelve a mandar la parte que hay debajo.
+
+### 5. Alternativas descartadas
+- Hacer más estrecha la pastilla del pliego entero: tiene más botones y no cabría en el lomo.
+
+### 6. Pendiente de comprobar
+- A mano: ir de un extremo a otro de la pastilla del pliego entero sin que cambie.
+
+## 2026-11-29 — Más composiciones por página con «mantener las proporciones»
+
+### 1. La petición tal como se ha entendido
+«¿Realmente para esta página solo hay 3 combinaciones posibles?»: las ‹ › de la pastilla de una página de 3 fotos solo ofrecían 3 composiciones. *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumAutoLayout.Planner.pages` y `AlbumAutoLayout.pageOptions`. Sondeo con 3 fotos en una página de 20 × 20 a sangre: sin la opción salían 19-22 composiciones distintas; con «mantener las proporciones», 4-6.
+
+### 4. Decisiones
+- La causa: con «mantener las proporciones» muchas candidatas se ajustan a la misma forma. `pages` se quedaba con las 24 mejores y después `pageOptions` quitaba las repetidas, así que casi todas eran copias. Ahora `pages` quita las repetidas por forma antes de quedarse con las 24.
+- Resultado del sondeo: 8 composiciones distintas con la opción (es lo que da de sí dejar las fotos en proporciones de copia) y 24 sin ella.
+- La mejor de cada página no cambia, porque de cada forma se queda la de menor coste, y el reparto sigue igual: pasan los 315 tests.
+
+### 5. Alternativas descartadas
+- Subir solo el límite de 24: seguirían llegando muchas repetidas y costaría más calcularlo.
+
+### 6. Pendiente de comprobar
+- Nada.
+
+## 2026-11-29 — Ordenar y duplicar pliegos, y vista de todo el álbum (análisis)
+
+### 1. La petición tal como se ha entendido
+- **Mover pliegos**: arrastrando una miniatura en la fila de abajo, o un pliego en la cuadrícula, a otro sitio. El pliego viaja entero, con sus fotos y su composición; el orden de la lista cambia con él y los demás pliegos no se tocan. El que se mueve queda con candado.
+  - En los álbumes con primer y último pliego de una página, esos dos no se mueven y ningún otro puede ir a su sitio, porque perdería una página. La portada tampoco se mueve.
+- **Duplicar pliego** (en el menú de la miniatura y de la cuadrícula): crea detrás uno con la misma composición y opciones, con las casillas vacías y candado, para soltarle fotos.
+- **Vista de todo el álbum**:
+  - un botón en la fila del pliego cambia entre «Pliego» y «Todo el álbum»; la cuadrícula ocupa el sitio del pliego en grande y la fila de miniaturas se oculta;
+  - cada pliego enseña su número, sus fotos («3 · 5 fotos») y el candado, y los mismos avisos que en el editor (ampliación, cara en el corte o en el lomo) y las fotos sin colocar;
+  - un control abajo, como el de Finder, cambia el tamaño de los pliegos y se recuerda;
+  - se arrastran pliegos para reordenar y se sueltan fotos en ellos, como en la fila;
+  - con clic se elige un pliego; con doble clic se vuelve al editor con él.
+
+Confirmado: «si». Plan aprobado: «dale».
+
+### 2. Preguntas y respuestas
+- **Petición**: «sigue con las fases en esta rama». Siguen las ideas 6 (ordenar los pliegos arrastrándolos y «Duplicar pliego») y 9 (vista de todo el álbum en cuadrícula para revisar el ritmo y reordenar), en la rama `editor-pastillas`.
+- **Al mover un pliego, ¿qué pasa con sus fotos?** Viajan con él: el pliego se mueve entero, con sus fotos y su composición, y el orden de la lista cambia con él. Los demás pliegos no se tocan ni se reparten de nuevo, y el pliego movido queda con candado. Descartado: mover solo la composición y repartir las fotos por su sitio.
+- **¿Qué hace «Duplicar pliego»?** Crea detrás un pliego con la misma composición y opciones, con las casillas vacías y candado, para soltarle fotos. Descartadas: rellenarlo con las fotos siguientes (repartiendo los de detrás), o permitir fotos repetidas.
+- **¿Dónde va la vista de todo el álbum?** En el sitio del pliego: un botón de la fila del pliego cambia entre «Pliego» y «Todo el álbum», y la cuadrícula ocupa el sitio del pliego en grande. Doble clic en un pliego vuelve a él. En la cuadrícula se arrastran pliegos para reordenarlos y se sueltan fotos en ellos. Descartadas: una ventana aparte, o desplegar la fila de miniaturas.
+- **¿Qué se ve y qué hay en la cuadrícula?** Todo lo propuesto: el número y las fotos de cada pliego (y el candado), los avisos (ampliación, cara en el corte o en el lomo, fotos sin colocar), un control de tamaño como el de Finder (se recuerda), y la fila de miniaturas de abajo oculta mientras se ve la cuadrícula.
+
+### 3. Fuentes analizadas
+- `AlbumBottomBlock` (fila de miniaturas: elegir, soltar fotos, menú «Añadir pliego detrás / Quitar pliego», «+» al final).
+- `AlbumWorkspace`: `changeSpreadCount`, `redistribute` y la tira (`photos`), que tiene que ir en el mismo orden que los pliegos.
+
+### 4. Decisiones
+- **Motor** (`AlbumSpreadOrder.swift`):
+  - `movingSpread(from:to:)` saca el pliego y lo pone delante del de `to` (o al final), con candado, y rehace la tira en el orden de los pliegos, con las fotos sin colocar al final;
+  - `canMoveSpread` no deja mover el primero ni el último de una página, ni poner otro en su sitio;
+  - `duplicatingSpread(at:)` inserta detrás la misma composición sin fotos (`withoutPhotos`), con sus opciones y candado, y sube el número de pliegos del álbum si lo tenía fijo.
+- **Arrastrar pliegos**: lo que se arrastra es «spread:<número>». `SpreadDropTarget`, que ya recibía fotos en las miniaturas, ahora también recibe pliegos y los pone delante. El «+» del final recibe los que van al final. `SpreadEditorCanvas.photo(from:)` solo acepta fotos («album:» o «folder:»), para que un pliego soltado en una casilla no se tome por una foto.
+- **Vista de todo el álbum** (`AlbumSpreadGrid`, con `AlbumWorkspace.showAllSpreads`):
+  - ocupa el sitio del pliego y de la fila de miniaturas;
+  - cada pliego enseña su número, sus fotos, las casillas vacías (en naranja), el candado y los avisos (punto de ampliación y cara en el corte o en el lomo);
+  - arriba, cuántas fotos hay sin colocar;
+  - el tamaño de los pliegos se elige con un control y se recuerda (`album.gridSize`);
+  - clic elige, doble clic vuelve al editor con ese pliego, y su menú tiene editar, añadir detrás, duplicar y quitar;
+  - se entra con «Todo el álbum» en la fila del pliego y se sale con «Pliego».
+- **Comprobado con ganchos y el JSON guardado**: el pliego 2 (fotos 05-07) puesto delante del 6 viaja con sus fotos y su candado, la tira cambia con él y los demás no se tocan; el duplicado del 1 queda detrás vacío, con la misma forma y candado; la cuadrícula se ve con avisos y candados.
+
+### 5. Alternativas descartadas
+- Reordenar con flechas «mover a la izquierda / derecha» en el menú: arrastrar es más directo y la cuadrícula deja verlo todo.
+
+### 6. Pendiente de comprobar
+- A mano: arrastrar pliegos en la fila y en la cuadrícula (y soltar uno al final en el «+»), el doble clic y el control de tamaño.
+
+## 2026-11-29 — Revisión antes de exportar (análisis)
+
+### 1. La petición tal como se ha entendido
+Una hoja de revisión que reúne todo lo que conviene mirar antes de mandar el álbum al laboratorio:
+- **Qué revisa**, de más grave a menos:
+  - fotos que no se encuentran (saldrían en blanco), en rojo;
+  - fotos que se amplían demasiado;
+  - caras en el corte o en el lomo;
+  - casillas vacías y pliegos (o páginas) en blanco;
+  - fotos sin colocar en ningún pliego;
+  - número de pliegos distinto del fijado en el álbum.
+- **Cada aviso** dice su pliego y su foto. Al pulsarlo, la hoja se cierra y se abre ese pliego en grande, con la casilla de la foto elegida y su foto marcada en la lista.
+- **Cuándo sale**:
+  - al pulsar «Exportar álbum» o «Exportar este pliego», si hay algo que mirar (de lo que se exporta), con «Volver / Exportar igualmente»;
+  - con un botón «Revisar» junto a los de exportar, cuando se quiera. Si está todo bien, lo dice.
+- Ningún aviso impide exportar.
+
+Confirmado: «si». Plan aprobado: «dale».
+
+### 2. Preguntas y respuestas
+- **Petición**: «ok, sigue». Sigue la idea 11: una revisión antes de exportar con todo lo que conviene mirar antes de mandar el álbum al laboratorio, en una sola hoja.
+- **¿Qué más debe revisar?** Todo lo propuesto: fotos no encontradas, casillas vacías y pliegos en blanco, fotos sin colocar y número de pliegos distinto del fijado, además de la ampliación y las caras.
+- **¿Cuándo sale?** Al exportar, si hay algo que mirar (como ahora), y a mano con un botón «Revisar» junto a los de exportar, que la abre aunque esté todo bien (y entonces lo dice). Descartadas: salir siempre al exportar, o solo si hay avisos sin botón aparte.
+- **¿Qué pasa al pulsar un aviso?** Lleva a ese pliego: cierra la hoja y abre ese pliego en grande con la casilla de la foto elegida (y su foto marcada en la lista). La revisión se vuelve a abrir con «Revisar». Descartado: que la lista solo informe.
+
+### 3. Fuentes analizadas
+- `AlbumExportBar.start` y `AlbumResolutionSheet`: al exportar, si hay fotos que se amplían demasiado (`resolutionIssues`) o caras en el corte o el lomo (`faceIssues`), sale una hoja con las dos listas y «Volver / Exportar igualmente».
+- Otras cosas que hoy no se avisan al exportar: fotos sin colocar (`unplacedPhotos`), casillas vacías y pliegos en blanco, fotos no encontradas (`missingPhotos`) y número de pliegos distinto del fijado en el álbum.
+
+### 4. Decisiones
+- **Motor** (`AlbumReview.items(in:missing:pixels:spreads:)`): una lista de avisos (`Item`: tipo, pliego, foto y casilla), ordenada de más grave a menos y, dentro de cada tipo, por pliego.
+  - Tipos: fotos que no se encuentran, ampliación (muy baja y baja), caras, pliegos o páginas en blanco, casillas vacías, fotos sin colocar y número de pliegos.
+  - Reutiliza `AlbumExport.issues` y `faceIssues`.
+  - La página pegada a la tapa de un pliego de una página no cuenta como en blanco. La portada solo se revisa por fotos que no están, ampliación y caras.
+  - Lo que es del álbum entero (sin colocar, número de pliegos) solo sale al revisarlo entero, no al exportar un pliego.
+- **App**:
+  - `AlbumWorkspace.review(spreads:)` le pasa `missingPhotos` y los tamaños reales;
+  - `goTo(_:)` cierra «Todo el álbum», elige el pliego y pide su casilla (`cellToSelect`), que el editor elige después de cambiar de pliego, porque cambiar de pliego borra la selección.
+- **Hoja** (`AlbumReviewSheet`, en lugar de `AlbumResolutionSheet`):
+  - un apartado por tipo con su explicación y filas pulsables con flecha; si no hay nada, «Todo listo para exportar»;
+  - al exportar sale solo si hay algo, con «Volver / Exportar igualmente»;
+  - con «Revisar», sale siempre, con «Cerrar»;
+  - sin el marco del foco en las filas (salía en la primera).
+- **Comprobado con captura** (gancho `album.review=1`, con un pliego duplicado): salen el aviso de ampliación del pliego 1 (153 ppp) y las 6 casillas vacías del duplicado, cada uno con su flecha. La hoja abierta no deja cerrarse sola a la instancia de prueba, así que hay que cerrarla aparte.
+
+### 5. Alternativas descartadas
+- Mantener la hoja de antes y añadirle apartados sueltos: la nueva reúne todo con el mismo formato y lleva al sitio.
+
+### 6. Pendiente de comprobar
+- A mano: pulsar un aviso y que lleve al pliego con su casilla elegida; «Exportar igualmente».
+
+## 2026-11-29 — Volver a componer el pliego entero desde la pastilla
+
+### 1. La petición tal como se ha entendido
+«En la píldora de pliego, si tengo separadas por páginas… ¿no haría falta una opción para volver a trabajar por pliego?»: lo contrario de «Separar en páginas». *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumPagePills.swift` (pastilla del lomo) y `AlbumWorkspace.separateIntoPages` / `spineOptions`.
+
+### 4. Decisiones
+- En la pastilla del pliego entero, con el pliego página a página, sale «Componer como pliego entero» (`AlbumWorkspace.joinIntoSpread`): pone la mejor de las composiciones que cruzan el lomo. Con el pliego cruzando, sigue «Separar en páginas». Es un botón u otro, en el mismo sitio.
+
+### 5. Alternativas descartadas
+- Dejarlo solo en las ‹ › de la pastilla: ya llevaban a las que cruzan, pero no se veía que era la forma de volver a trabajar por pliego.
+
+### 6. Pendiente de comprobar
+- A mano: que el botón cambia entre los dos según el pliego.
+
+## 2026-11-29 — Las flechas del pliego entero no cambiaban nada
+
+### 1. La petición tal como se ha entendido
+Tras «Componer como pliego entero», al pulsar las flechas de la pastilla para elegir otra composición no pasaba nada. *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumWorkspace.spineOptions` / `alternatives(forSpread:)` y `AlbumPagePills.loadOptions`. Sondeo con 5 fotos en un 30 × 25: de las 24 «otras composiciones» solo 4 cruzaban el lomo (15 con proporciones), cuando hay 80 (35).
+
+### 4. Decisiones
+- Las que cruzan el lomo se buscan entre todas (`alternatives(forSpread:limit: 400)`, que pasa el límite al motor) y se quedan las 24 mejores.
+- Las ‹ › de las pastillas (página y pliego entero) quitan de su lista la composición que ya está puesta (misma forma redondeada a mm). Antes, la primera solía ser esa y el primer clic no cambiaba nada.
+
+### 5. Alternativas descartadas
+- Empezar la lista en la segunda: si la puesta no era la mejor, se saltaba una buena.
+
+### 6. Pendiente de comprobar
+- A mano: recorrer con las flechas las del pliego entero y las de una página.
+
+## 2026-11-29 — División del pliego: hoja entera, 1:1, ⅓-⅔ y ⅔-⅓ (análisis)
+
+### 1. La petición tal como se ha entendido
+Cada pliego guarda su **división**:
+- **Automática**: lo de ahora y lo que tienen los pliegos que ya existen. El reparto elige entre página a página y cruzar el lomo.
+- **Hoja entera**: solo composiciones de lado a lado, que cruzan el lomo.
+- **Dos páginas (1:1)**: solo página a página.
+- **⅓-⅔** y **⅔-⅓**: el pliego en dos partes, la pequeña de un tercio del ancho y la grande cruzando el lomo.
+
+**Cómo se usa:**
+- **Dónde se elige**: en un menú «División» de la pastilla del lomo, que sustituye a los botones «Componer como pliego entero» y «Separar en páginas».
+- **Quién la respeta**: el reparto, el número de fotos, las ‹ ›, «al azar», «Ajustar» y las plantillas.
+- **Las partes**: en ⅓-⅔ y ⅔-⅓, cada parte se trabaja como una página. Tiene su pastilla («− N +», ‹ ›, al azar, ajustar y plantilla) y su marco. La pastilla del lomo sigue siendo la del pliego entero, para el número total y la división.
+- **El lomo**: cae dentro de la parte grande. Al componerla se cuida, como ya se hace en las composiciones que cruzan, que no caigan en el pliegue ni caras ni cortes entre casillas.
+- **La línea entre las dos partes** queda fija en un tercio; las guías de dentro de cada parte se siguen arrastrando.
+- **Las plantillas de pliego entero** guardan y aplican también la división.
+
+Confirmado: «si». Plan aprobado: «dale».
+
+### 2. Preguntas y respuestas
+- **Petición**: «¿y dónde están estas opciones?» (Hoja entera, Dos páginas iguales 1:1, ⅓ a la izquierda y ⅔ a la derecha, ⅔ a la izquierda y ⅓ a la derecha, del editor de Dreambooks). Es la idea 3, que no estaba hecha. «Sí, empieza».
+- **¿Se guarda en el pliego o es una acción de un momento?** Se guarda en el pliego, como en Dreambooks: el pliego «es» ⅓-⅔, y el reparto, las ‹ ›, «al azar», las plantillas y el número de fotos la respetan, cada parte con sus fotos. Se cambia en el menú de la pastilla del lomo. Descartado: recomponer una vez y que luego cualquier cosa vuelva a otra composición.
+- **¿Cómo se trabaja cada parte en ⅓-⅔?** Como las páginas: cada parte tiene su pastilla («− N +», ‹ ›, al azar, ajustar y plantilla) y su marco, y la del lomo sigue para el pliego entero (número total y cambiar la división). Descartado: una sola pastilla y que el reparto decida cuántas van en cada parte.
+- **¿Se arrastra la línea entre la parte de ⅓ y la de ⅔?** No, queda fija en un tercio; las guías de dentro de cada parte sí se arrastran. Descartado: que se arrastre y deje de ser ⅓-⅔ exacto.
+
+### 3. Fuentes analizadas
+- `AlbumSpreadLayout`: `.pages(left:right:)` (dos páginas iguales) o `.full(bloque)` (cruza el lomo). Una división ⅓-⅔ cabe ya como `.full` con dos columnas en proporción 1:2 en la raíz, la grande cruzando el lomo.
+- Pastilla del lomo: «Componer como pliego entero» y «Separar en páginas». `AlbumSpread.leftCount` (fotos de la izquierda) y el reparto (`ranked`, `spineCost`, que vigila caras y cortes en el pliegue).
+
+### 4. Decisiones
+- **Motor**:
+  - `AlbumSpreadDivision` (`whole`, `pages`, `oneThird`, `twoThirds`) en `AlbumSpread.division`; `nil` es automática (los álbumes de antes).
+  - Un pliego ⅓-⅔ es `.full` con dos columnas en la raíz de un tercio y dos tercios del ancho útil sin la separación (`AlbumSpec.partRects`, `AlbumSpreadLayout.divided`). Así el dibujo, la exportación y los avisos de caras sirven sin cambios.
+  - `Planner.part` compone las fotos dentro del rectángulo de una parte (solo composiciones que la llenan), contando caras y cortes en el pliegue si la parte cruza el lomo.
+  - `Planner.divided` prueba los repartos entre las dos partes, o el pedido con `leftCount`.
+  - `ranked(… division:)`: hoja entera, solo las que cruzan (hasta 12 fotos); dos páginas, solo página a página; ⅓-⅔, `divided`.
+  - El reparto (`redistribute`/`solveRun`), `alternatives`, `composed`/`composedOptions` y `emptyLayouts` la respetan.
+  - `partOptions` da otras composiciones de una parte, y `replacingPart` la pone sin tocar la otra.
+  - La guía de la raíz de un ⅓-⅔ no sale (`guides(_:division:)`).
+  - Los pliegos en automática se reparten igual que antes: pasan los tests de siempre (323).
+- **Plantillas**: la de pliego entero guarda la división y la aplica; la de álbum la guarda por pliego.
+- **App**:
+  - `setDivision` guarda la división y pone la mejor composición que la cumple (entre todas, no solo las 24 primeras).
+  - `setLayout` devuelve la línea al tercio si un retoque la movió (igualar, ajustar), y vuelve a automática si se pone una composición que no la cumple.
+  - En ⅓-⅔, las funciones de página (número de fotos, otras composiciones, ajustar, plantilla, guardar y aplicar composiciones) trabajan con la parte (`sideBlock`, `replacingSide`). Ajustar una parte usa la proporción exacta de las fotos.
+- **Pastillas**:
+  - en ⅓-⅔, una por parte («Parte izquierda / derecha»), con su marco y en su centro;
+  - la del lomo (franja del lomo, dentro de la parte grande) sigue siendo la del pliego entero;
+  - el menú «División», con las cinco opciones con icono y marca en la elegida, sustituye a «Componer como pliego entero» y «Separar en páginas» (se quitan esas dos funciones).
+- **Comprobado con ganchos, capturas y el JSON guardado**: ⅓-⅔ queda como dos columnas 192:384 mm con 2 y 4 fotos, la izquierda de un tercio; ⅔-⅓, al revés, con el menú a la vista.
+
+### 5. Alternativas descartadas
+- **Un tipo de composición nuevo para ⅓-⅔**: habría que tocar el dibujo, la exportación, los avisos y las guías. Con dos columnas en la raíz todo sirve igual.
+- **Que la línea entre las partes se arrastre**: descartado por el usuario; queda fija.
+
+### 6. Pendiente de comprobar
+- A mano: el menú «División» y las pastillas de cada parte.
+- En ⅔-⅓ de la prueba el perro queda en el lomo: el motor protege las caras de personas pero no las de animales (ya está apuntado como pendiente: proteger lo importante que no sea una cara).
+
+## 2026-11-29 — La división se guarda sin recomponer el pliego
+
+### 1. La petición tal como se ha entendido
+«De tener páginas con unas distribuciones, al pasar a pliego o a hoja entera… ¿es necesario que redistribuya? ¿O puede mantener lo actual hasta que yo quiera que cambie?». *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumWorkspace.setDivision` y `setLayout`.
+
+### 4. Decisiones
+- `setDivision` solo guarda la división (y olvida el número de fotos de la izquierda si la composición de ahora no la cumple). El pliego se queda tal cual.
+- La división se aplica en la siguiente composición que se pida: ‹ › o al azar de la pastilla del lomo, el número de fotos o repartir. Todas esas ya la respetan.
+- `setLayout` ya no devuelve la división a automática cuando la composición no la cumple, porque así un retoque (mover una guía, encuadrar) no la borra. Solo devuelve la línea de un ⅓-⅔ a su tercio.
+- El globo de «División» lo explica.
+
+### 5. Alternativas descartadas
+- Recomponer al elegir la división (como estaba): cambiaba una composición que podía gustar.
+
+### 6. Pendiente de comprobar
+- A mano: elegir una división y que nada cambie hasta pulsar ‹ › o al azar.
+
+## 2026-11-29 — Publicar la versión 3.37.0 (rama `editor-pastillas`)
+
+### 1. La petición tal como se ha entendido
+«commit, push y release» de todo lo hecho en la rama `editor-pastillas`: pastillas por página y fila del pliego simplificada, plantillas propias, mover y duplicar pliegos, todo el álbum, revisión antes de exportar y división del pliego.
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `CHANGELOG.md`, `README.md`, `project.yml` y `CaobaCore.swift`.
+
+### 4. Decisiones
+- Versión 3.37.0, una menor (funciones nuevas), con seis puntos en el CHANGELOG y el apartado del Álbum del README al día.
+- Se hace commit en la rama, se pasa a `main` sin mezcla (avance directo, porque `main` no ha cambiado desde que se abrió la rama) y se publica desde `main`. La rama se deja.
+- La web no cambia: su captura del Álbum sigue valiendo para presentar el módulo.
+
+### 5. Alternativas descartadas
+- Publicar desde la rama: las releases salen siempre de `main`.
+
+### 6. Pendiente de comprobar
+- Nada.
+
+## 2026-11-29 — Al dividir en dos páginas no salían las pastillas de cada página
+
+### 1. La petición tal como se ha entendido
+Antes de publicar, el usuario vio un fallo: al dividir en dos páginas un pliego que cruzaba el lomo, no salían las pastillas de cada página, y las ‹ › de la pastilla del lomo seguían recorriendo composiciones que cruzan («4/24»). *(Arreglo claro, hecho directamente; corrige el bloque «La división se guarda sin recomponer el pliego».)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumWorkspace.setDivision` y `AlbumPagePills` (`key(for:)`, `loadOptions`).
+
+### 4. Decisiones
+- **Dos fallos**:
+  - la lista de las ‹ › se guardaba sin la división, así que al cambiarla seguía la de antes;
+  - «mantener lo actual» no puede valer cuando la composición no cabe en la división, como una que cruza el lomo pasada a dos páginas.
+- **`AlbumSpreadLayout.converted(to:spec:)` conserva lo que se puede**:
+  - dos páginas a hoja entera: unidas tal cual, en dos columnas;
+  - páginas o partes a ⅓-⅔ o ⅔-⅓: cada una con su composición y el ancho nuevo;
+  - a automática: igual.
+- **Si no se puede, `setDivision` recompone** con la mejor que cumple la división, como al principio.
+- **Las ‹ › y «al azar» del lomo**, con una división elegida, recorren las composiciones que la cumplen (entre todas); en automática, las que cruzan. La lista se rehace al cambiar la división.
+- **Comprobado con ganchos, capturas y el JSON guardado**: el pliego 4 (cruzaba) pasa a dos páginas y sale la pastilla «Página izquierda»; el pliego 1 (páginas) pasa a hoja entera con dos columnas de 280 mm, sus dos composiciones tal cual. Test de `converted`.
+- El CHANGELOG de la 3.37.0 se corrige para decir que se conserva si se puede.
+
+### 5. Alternativas descartadas
+- Dejar siempre el pliego como estaba hasta pulsar ‹ ›: es lo que dio el fallo, porque una composición que no cabe en la división dejaba las pastillas sin sentido.
+
+### 6. Pendiente de comprobar
+- A mano: cambiar entre divisiones y ver que se conserva o se recompone como se espera.

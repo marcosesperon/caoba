@@ -1410,4 +1410,288 @@ final class AlbumTests: XCTestCase {
         // Sin seguirla, la lista es la guardada (la carpeta no añade nada).
         XCTAssertEqual(AlbumOrder.list(order: ["b", "Sel/a"], photos: ["Sel/a"], folder: ["b", "Sel/a"]), ["b", "Sel/a"])
     }
+
+    // MARK: - Fotos por página y otras composiciones de una página
+
+    /// Un álbum con estas fotos analizadas (apaisadas, un minuto entre cada una), ya repartido.
+    private func spreadDocument(_ count: Int) -> AlbumDocument {
+        let names = (0..<count).map { "p\($0).jpg" }
+        var doc = AlbumDocument(typeName: "Prueba", spec: spec, photos: names)
+        for (i, name) in names.enumerated() { doc.info[name] = AlbumPhotoInfo(aspect: 1.5, captureDate: start.addingTimeInterval(Double(i) * 60), faces: []) }
+        doc.spreads = AlbumAutoLayout.redistribute(doc)
+        return doc
+    }
+
+    func testRedistributeRespectsPhotosPerPage() {
+        var doc = spreadDocument(12)
+        // El segundo pliego: 5 fotos, 1 a la izquierda y 4 a la derecha.
+        doc.spreads[1].manualCount = 5
+        doc.spreads[1].leftCount = 1
+        let after = AlbumAutoLayout.redistribute(doc, from: 1)
+        guard case .pages(let left, let right) = after[1].layout else { return XCTFail("debería ir página a página") }
+        XCTAssertEqual(left?.cells.count, 1)
+        XCTAssertEqual(right?.cells.count, 4)
+        XCTAssertEqual(after[1].leftCount, 1)
+        XCTAssertEqual(after.flatMap(\.photos), doc.photos, "el orden de la tira no cambia")
+        // Lo mismo a mano, con casillas: 2 a la izquierda y 3 a la derecha.
+        let composed = AlbumAutoLayout.composed(after[1].photos, cells: 5, document: doc, leftCount: 2)
+        guard case .pages(let l2, let r2) = composed else { return XCTFail("debería ir página a página") }
+        XCTAssertEqual(l2?.cells.count, 2)
+        XCTAssertEqual(r2?.cells.count, 3)
+    }
+
+    func testPageOptionsChangeOnlyThatPage() {
+        let doc = spreadDocument(12)
+        // Un pliego con 2 fotos a la izquierda y 3 a la derecha.
+        let layout = AlbumAutoLayout.composed(Array(doc.photos.prefix(5)), cells: 5, document: doc, leftCount: 2)
+        let spread = AlbumSpread(layout: layout)
+        let options = AlbumAutoLayout.pageOptions(spread, side: .right, document: doc)
+        XCTAssertGreaterThan(options.count, 1)
+        guard case .pages(let left, let right) = layout else { return XCTFail("debería ir página a página") }
+        for option in options {
+            // Mismas fotos y en el mismo orden de lectura; la otra página, igual.
+            XCTAssertEqual(option.cells.map(\.photo), right?.cells.map(\.photo))
+            let changed = AlbumAutoLayout.replacingPage(layout, side: .right, with: option)
+            guard case .pages(let newLeft, _) = changed else { return XCTFail("sigue página a página") }
+            XCTAssertEqual(newLeft, left)
+        }
+        // Las casillas vacías siguen vacías.
+        let empty = AlbumSpread(layout: AlbumAutoLayout.composed(Array(doc.photos.prefix(3)), cells: 5, document: doc, leftCount: 2))
+        for option in AlbumAutoLayout.pageOptions(empty, side: .right, document: doc) {
+            XCTAssertEqual(option.cells.filter { $0.photo == nil }.count, 2)
+        }
+        // Un pliego que cruza el lomo no tiene opciones de página.
+        let full = AlbumSpread(layout: .full(AlbumBlock(node: .cell(AlbumCell(photo: doc.photos[0])))))
+        XCTAssertTrue(AlbumAutoLayout.pageOptions(full, side: .left, document: doc).isEmpty)
+    }
+
+    func testSpineOptionsAndSplittingIntoPages() {
+        let doc = spreadDocument(12)
+        let options = AlbumAutoLayout.alternatives(for: doc.spreads[0], document: doc)
+        let spine = AlbumAutoLayout.spineOptions(options)
+        XCTAssertTrue(spine.allSatisfy { if case .full = $0 { return true }; return false })
+        if let pages = AlbumAutoLayout.bestPages(options), case .pages = pages {} else { XCTFail("debería haber una página a página") }
+    }
+
+    // MARK: - Plantillas propias
+
+    func testCompositionTemplateKeepsShapeAndTakesNewPhotos() throws {
+        let doc = spreadDocument(12)
+        let layout = AlbumAutoLayout.composed(Array(doc.photos.prefix(5)), cells: 5, document: doc, leftCount: 2)
+        guard case .pages(_, let right?) = layout else { return XCTFail("debería ir página a página") }
+        // Una página guardada: sin fotos, con su forma.
+        let page = AlbumCompositionTemplate(name: "Tres", page: right, spec: spec)
+        XCTAssertEqual(page.photoCount, 3)
+        XCTAssertTrue(page.layout.cells.allSatisfy { $0.photo == nil })
+        let applied = try XCTUnwrap(page.block(with: ["x", "y", nil]))
+        XCTAssertEqual(applied.cells.map(\.photo), ["x", "y", nil])
+        XCTAssertEqual(applied.cellRects(in: spec.pageContent(.left), gap: 4).map(\.rect),
+                       right.cellRects(in: spec.pageContent(.left), gap: 4).map(\.rect), "misma forma")
+        // Se guarda y se lee igual.
+        let data = try JSONEncoder().encode(page)
+        XCTAssertEqual(try JSONDecoder().decode(AlbumCompositionTemplate.self, from: data), page)
+    }
+
+    func testFreeTemplateAdaptsToAnotherSize() {
+        let free = AlbumSpreadLayout.free([AlbumFreeItem(cell: AlbumCell(photo: "a"), rect: CGRect(x: 60, y: 30, width: 120, height: 90))])
+        let template = AlbumCompositionTemplate(name: "Suelta", spread: free, spec: spec)
+        // De un pliego de 600 × 300 a uno de 400 × 200: el marco, en proporción.
+        let small = AlbumSpec(pageWidthMM: 200, pageHeightMM: 200)
+        let layout = template.spreadLayout(with: ["b"], spec: small)
+        XCTAssertEqual(layout.freeItems.first?.rect, CGRect(x: 40, y: 20, width: 80, height: 60))
+        XCTAssertEqual(layout.freeItems.first?.cell.photo, "b")
+    }
+
+    func testAlbumTemplateAppliesCountsLayoutsAndOverflow() {
+        let source = spreadDocument(12)
+        let template = AlbumTemplate(name: "Boda", document: source)
+        XCTAssertEqual(template.spreads.count, source.spreads.count)
+        XCTAssertTrue(template.spreads.allSatisfy { $0.layout.cells.allSatisfy { $0.photo == nil } })
+        // Otro álbum con más fotos: los pliegos de la plantilla, con sus números, y lo que sobra detrás.
+        let target = spreadDocument(16)
+        let result = template.apply(to: target)
+        for (plan, spread) in zip(template.spreads, result.spreads) {
+            XCTAssertEqual(spread.layout.cells.count, plan.layout.cells.count)
+            XCTAssertTrue(spread.locked)
+        }
+        XCTAssertGreaterThan(result.spreads.count, template.spreads.count, "las fotos que sobran, en pliegos nuevos")
+        XCTAssertEqual(Set(result.spreads.flatMap(\.photos)), Set(target.photos))
+        XCTAssertEqual(result.photos, result.spreads.flatMap(\.photos))
+        // Con menos fotos: los últimos pliegos, con su composición y vacíos.
+        let few = spreadDocument(4)
+        let short = template.apply(to: few)
+        XCTAssertEqual(short.spreads.count, template.spreads.count)
+        XCTAssertTrue(short.spreads.last?.photos.isEmpty ?? false)
+        XCTAssertEqual(short.spreads.last?.layout.cells.count, template.spreads.last?.layout.cells.count)
+        // Un álbum recién creado desde la plantilla (pliegos vacíos con candado): al aplicarla con
+        // fotos, esos pliegos se rellenan, no se saltan.
+        var created = spreadDocument(12)
+        created.spreads = template.apply(to: AlbumDocument(typeName: "Prueba", spec: spec)).spreads
+        XCTAssertTrue(created.spreads.allSatisfy { $0.locked && $0.photos.isEmpty })
+        let filled = template.apply(to: created)
+        XCTAssertEqual(filled.spreads.count, template.spreads.count)
+        XCTAssertEqual(filled.spreads.flatMap(\.photos).count, 12)
+    }
+
+    func testAlbumTemplateRecomposesWhenAPhotoDoesNotFit() {
+        // Plantilla: un pliego con una casilla apaisada que cruza el lomo.
+        var source = spreadDocument(1)
+        source.spreads = [AlbumSpread(layout: .full(AlbumBlock(node: .cell(AlbumCell(photo: source.photos[0])))))]
+        let template = AlbumTemplate(name: "Una", document: source)
+        // Se aplica a una vertical: no encaja, así que toma otra composición de una foto.
+        var target = AlbumDocument(typeName: "Prueba", spec: spec, photos: ["v.jpg"])
+        target.info["v.jpg"] = AlbumPhotoInfo(aspect: 2.0 / 3, captureDate: start, faces: [])
+        let result = template.apply(to: target)
+        let rect = result.spreads[0].layout.cellRects(spec)[0].rect
+        XCTAssertLessThan(rect.width / rect.height, 1.1, "la vertical no queda en una casilla apaisada")
+    }
+
+    // MARK: - Mover y duplicar pliegos
+
+    func testMovingASpreadTakesItsPhotosAlong() throws {
+        let doc = spreadDocument(24)
+        XCTAssertGreaterThanOrEqual(doc.spreads.count, 3)
+        let first = doc.spreads[0]
+        // El primero, al final.
+        let moved = try XCTUnwrap(doc.movingSpread(from: 0, to: doc.spreads.count))
+        XCTAssertEqual(moved.spreads.last?.photos, first.photos)
+        XCTAssertTrue(moved.spreads.last?.locked ?? false)
+        XCTAssertEqual(moved.photos, moved.spreads.flatMap(\.photos), "la tira sigue a los pliegos")
+        XCTAssertEqual(Set(moved.photos), Set(doc.photos))
+        // Los demás, iguales y en su orden.
+        XCTAssertEqual(moved.spreads.dropLast().map(\.id), doc.spreads.dropFirst().map(\.id))
+        // A su mismo sitio, no.
+        XCTAssertNil(doc.movingSpread(from: 1, to: 1))
+        XCTAssertNil(doc.movingSpread(from: 1, to: 2))
+    }
+
+    func testSinglePageSpreadsStayPut() {
+        var doc = spreadDocument(16)
+        doc.spec.singleFirstLast = true
+        let last = doc.spreads.count - 1
+        XCTAssertFalse(doc.canMoveSpread(from: 0, to: 2), "el primero, de una página, no se mueve")
+        XCTAssertFalse(doc.canMoveSpread(from: last, to: 1), "el último tampoco")
+        XCTAssertFalse(doc.canMoveSpread(from: 1, to: 0), "nadie va al sitio del primero")
+        XCTAssertFalse(doc.canMoveSpread(from: 1, to: doc.spreads.count), "ni al del último")
+        if last >= 3 { XCTAssertTrue(doc.canMoveSpread(from: 1, to: 3)) }
+    }
+
+    func testDuplicatingASpreadIsEmptyWithTheSameShape() throws {
+        let doc = spreadDocument(12)
+        let copy = try XCTUnwrap(doc.duplicatingSpread(at: 0))
+        XCTAssertEqual(copy.spreads.count, doc.spreads.count + 1)
+        let new = copy.spreads[1]
+        XCTAssertTrue(new.photos.isEmpty)
+        XCTAssertTrue(new.locked)
+        XCTAssertEqual(new.layout.cellRects(spec).map(\.rect), doc.spreads[0].layout.cellRects(spec).map(\.rect))
+        XCTAssertEqual(copy.photos, doc.photos)
+    }
+
+    // MARK: - Revisión antes de exportar
+
+    func testReviewFindsEverythingInOrder() {
+        var doc = spreadDocument(12)
+        doc.spec.spreads = doc.spreads.count + 1
+        // Una foto que no está, una casilla vacía, un pliego en blanco y una foto sin colocar.
+        let missing = doc.spreads[0].photos[0]
+        doc.spreads[1].layout = doc.spreads[1].layout.updatingCell(doc.spreads[1].layout.cells[0].id) { $0.photo = nil }
+        doc.spreads.append(AlbumSpread())
+        let pixels = Dictionary(uniqueKeysWithValues: doc.photos.map { ($0, PixelSize(width: 6000, height: 4000)) })
+        let items = AlbumReview.items(in: doc, missing: [missing], pixels: pixels)
+        let kinds = items.map(\.kind)
+        XCTAssertEqual(kinds.first, .missing, "lo más grave, primero")
+        XCTAssertEqual(items.first?.photo, missing)
+        XCTAssertEqual(items.first?.spread, 0)
+        XCTAssertNotNil(items.first?.cell)
+        XCTAssertTrue(kinds.contains(.emptyCells(1)))
+        XCTAssertTrue(kinds.contains(.blankSpread))
+        XCTAssertTrue(kinds.contains(.unplaced(1)), "la foto que se quitó del pliego 2 queda sin colocar")
+        // Con el pliego en blanco añadido, el número coincide con el fijado: sin aviso de número.
+        XCTAssertFalse(kinds.contains { if case .spreadCount = $0 { return true }; return false })
+        doc.spec.spreads = doc.spreads.count + 2
+        XCTAssertTrue(AlbumReview.items(in: doc, missing: [], pixels: pixels).map(\.kind)
+            .contains(.spreadCount(expected: doc.spreads.count + 2, actual: doc.spreads.count)))
+        // Solo un pliego: sin lo que es del álbum entero.
+        let one = AlbumReview.items(in: doc, missing: [missing], pixels: pixels, spreads: [1])
+        XCTAssertEqual(one.map(\.kind), [.emptyCells(1)])
+    }
+
+    func testReviewSkipsTheGluedPageAndIsEmptyWhenAllIsFine() {
+        var doc = spreadDocument(12)
+        let pixels = Dictionary(uniqueKeysWithValues: doc.photos.map { ($0, PixelSize(width: 6000, height: 4000)) })
+        XCTAssertTrue(AlbumReview.items(in: doc, missing: [], pixels: pixels).filter {
+            if case .face = $0.kind { return false }
+            return true
+        }.isEmpty, "todo bien (sin contar caras, que dependen de la composición)")
+        // Primer pliego de una página: su página izquierda en blanco no es un aviso.
+        doc.spec.singleFirstLast = true
+        doc.spreads[0].layout = .pages(left: nil, right: AlbumBlock(node: .cell(AlbumCell(photo: doc.photos[0]))))
+        let items = AlbumReview.items(in: doc, missing: [], pixels: pixels, spreads: [0])
+        XCTAssertFalse(items.contains { $0.kind == .blankPage(.left) })
+    }
+
+    // MARK: - División del pliego
+
+    func testOneThirdDivisionComposesEachPart() throws {
+        var doc = spreadDocument(12)
+        doc.spreads[1].division = .oneThird
+        let after = AlbumAutoLayout.redistribute(doc, from: 1)
+        let spread = after[1]
+        XCTAssertEqual(spread.division, .oneThird)
+        let parts = try XCTUnwrap(spread.layout.divisionParts, "dos partes en la raíz")
+        XCTAssertGreaterThan(parts.left.cells.count, 0)
+        XCTAssertGreaterThan(parts.right.cells.count, 0)
+        // La parte izquierda mide un tercio del ancho útil (sin la separación).
+        let rects = spec.partRects(.oneThird)
+        XCTAssertEqual(rects.left.width, (spec.spreadContent.width - spec.gapMM) / 3, accuracy: 0.01)
+        let leftCells = spread.layout.cellRects(spec).filter { entry in parts.left.cells.contains { $0.id == entry.cell.id } }
+        XCTAssertEqual(leftCells.map(\.rect.maxX).max() ?? 0, rects.left.maxX, accuracy: 0.5)
+        XCTAssertEqual(after.flatMap(\.photos), doc.photos, "el orden de la tira no cambia")
+        // La línea entre las partes no se arrastra.
+        XCTAssertFalse(spread.layout.guides(spec, division: .oneThird).contains { $0.kind == .split(place: .full, path: [], index: 0) })
+    }
+
+    func testWholeAndPagesDivisionsAreRespected() {
+        var doc = spreadDocument(24)
+        XCTAssertGreaterThanOrEqual(doc.spreads.count, 3)
+        doc.spreads[1].division = .whole
+        doc.spreads[2].division = .pages
+        let after = AlbumAutoLayout.redistribute(doc, from: 1)
+        if case .full = after[1].layout {} else { XCTFail("hoja entera: cruza el lomo") }
+        if case .pages = after[2].layout {} else { XCTFail("dos páginas: página a página") }
+    }
+
+    func testPartOptionsChangeOnlyThatPart() throws {
+        var doc = spreadDocument(12)
+        doc.spreads[1].division = .twoThirds
+        doc.spreads = AlbumAutoLayout.redistribute(doc, from: 1)
+        let spread = doc.spreads[1]
+        let parts = try XCTUnwrap(spread.layout.divisionParts)
+        let options = AlbumAutoLayout.partOptions(spread, side: .left, document: doc)
+        XCTAssertFalse(options.isEmpty)
+        for option in options {
+            XCTAssertEqual(option.cells.map(\.photo), parts.left.cells.map(\.photo))
+            let changed = spread.layout.replacingPart(.left, with: option, division: .twoThirds, spec: spec)
+            XCTAssertEqual(changed.divisionParts?.right, parts.right, "la otra parte, igual")
+        }
+    }
+
+    func testChangingDivisionKeepsWhatItCan() throws {
+        let left = AlbumBlock(node: .split(axis: .rows, fractions: [1, 1], children: [.cell(AlbumCell(photo: "a")), .cell(AlbumCell(photo: "b"))]))
+        let right = AlbumBlock(node: .cell(AlbumCell(photo: "c")))
+        let pages = AlbumSpreadLayout.pages(left: left, right: right)
+        // Dos páginas a hoja entera: las dos composiciones, unidas tal cual.
+        let whole = try XCTUnwrap(pages.converted(to: .whole, spec: spec))
+        XCTAssertEqual(whole.divisionParts?.left, left.node)
+        XCTAssertEqual(whole.divisionParts?.right, right.node)
+        // A ⅓-⅔: cada página en su parte, la izquierda de un tercio.
+        let third = try XCTUnwrap(pages.converted(to: .oneThird, spec: spec))
+        XCTAssertEqual(third.divisionParts?.left, left.node)
+        guard case .full(let block) = third, case .split(_, let fractions, _) = block.node else { return XCTFail("dos columnas") }
+        XCTAssertEqual(fractions[1] / fractions[0], 2, accuracy: 0.001)
+        // Una que cruza el lomo no se puede quedar como dos páginas: hay que recomponer.
+        XCTAssertNil(AlbumSpreadLayout.full(AlbumBlock(node: .cell(AlbumCell(photo: "a")))).converted(to: .pages, spec: spec))
+        // A automática, igual.
+        XCTAssertEqual(pages.converted(to: nil, spec: spec), pages)
+    }
 }

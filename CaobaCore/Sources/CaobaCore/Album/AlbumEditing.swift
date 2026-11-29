@@ -218,11 +218,14 @@ extension AlbumSpreadLayout {
     public static let snapMM = 3.0
 
     /// Todas las guías que se pueden arrastrar en este pliego.
-    public func guides(_ spec: AlbumSpec) -> [AlbumGuide] {
+    /// Con una división ⅓-⅔ o ⅔-⅓, la línea entre las dos partes no se arrastra (queda en su tercio).
+    public func guides(_ spec: AlbumSpec, division: AlbumSpreadDivision? = nil) -> [AlbumGuide] {
         let minCell = Self.minCellMM
         switch self {
         case .full(let block):
-            return block.guides(in: spec.spreadContent, gap: spec.gapMM, minCell: minCell, place: .full)
+            let all = block.guides(in: spec.spreadContent, gap: spec.gapMM, minCell: minCell, place: .full)
+            guard division?.isAsymmetric == true else { return all }
+            return all.filter { $0.kind != .split(place: .full, path: [], index: 0) }
         case .pages(let left, let right):
             var result = (left?.guides(in: spec.pageContent(.left), gap: spec.gapMM, minCell: minCell, place: .left) ?? [])
                 + (right?.guides(in: spec.pageContent(.right), gap: spec.gapMM, minCell: minCell, place: .right) ?? [])

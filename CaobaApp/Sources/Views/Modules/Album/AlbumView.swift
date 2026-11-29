@@ -17,6 +17,9 @@ struct AlbumView: View {
     @State private var showSettings = false
     @State private var renameText: String?
     @State private var confirmDelete = false
+    /// Guardar el álbum como plantilla (su nombre) y elegir una para aplicarla.
+    @State private var albumTemplateName: String?
+    @State private var showApplyTemplate = false
 
     private var album: AlbumWorkspace { appState.album }
     /// Lo que ocupa la fila de pliegos (se mide; el pliego se lleva el resto).
@@ -44,15 +47,23 @@ struct AlbumView: View {
                                 .padding(.trailing, 6)
                                 .frame(minWidth: 230, idealWidth: 270, maxWidth: 380)
                             VStack(spacing: 12) {
-                                AlbumSpreadEditor(document: document)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .caobaPanel()
-                                    .frame(height: max(300, geo.size.height - bottomBlockHeight - 12))
-                                AlbumBottomBlock(document: document)
-                                    .frame(maxWidth: .infinity, alignment: .top)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .caobaPanel()
-                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomBlockHeight = $0 }
+                                if album.showAllSpreads {
+                                    // Todo el álbum en cuadrícula: ocupa también el sitio de la fila de pliegos.
+                                    AlbumSpreadGrid(document: document)
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                        .caobaPanel()
+                                        .frame(height: max(300, geo.size.height))
+                                } else {
+                                    AlbumSpreadEditor(document: document)
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                        .caobaPanel()
+                                        .frame(height: max(300, geo.size.height - bottomBlockHeight - 12))
+                                    AlbumBottomBlock(document: document)
+                                        .frame(maxWidth: .infinity, alignment: .top)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .caobaPanel()
+                                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomBlockHeight = $0 }
+                                }
                             }
                             .padding(.leading, 6)
                             .frame(minWidth: 440)
@@ -67,6 +78,14 @@ struct AlbumView: View {
             }
         }
         .sheet(isPresented: $showNewAlbum) { NewAlbumSheet() }
+        .sheet(isPresented: $showApplyTemplate) { AlbumApplyTemplateSheet() }
+        .alert("Guardar como plantilla de álbum", isPresented: Binding(get: { albumTemplateName != nil }, set: { if !$0 { albumTemplateName = nil } })) {
+            TextField("Nombre", text: Binding(get: { albumTemplateName ?? "" }, set: { albumTemplateName = $0 }))
+            Button("Guardar") { album.saveAlbumTemplate(named: albumTemplateName ?? ""); albumTemplateName = nil }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Se guardan las medidas, la portada y, de cada pliego, su composición, cuántas fotos lleva y sus opciones. Sin las fotos.")
+        }
         .sheet(isPresented: $showShuffle) { AlbumShuffleSheet(isPresented: $showShuffle) }
         .alert("Renombrar álbum", isPresented: Binding(get: { renameText != nil }, set: { if !$0 { renameText = nil } })) {
             TextField("Nombre", text: Binding(get: { renameText ?? "" }, set: { renameText = $0 }))
@@ -160,6 +179,10 @@ struct AlbumView: View {
                 Button("Duplicar") { album.duplicate() }
                 Button("Renombrar…") { renameText = album.name }
                 Divider()
+                Button("Guardar como plantilla de álbum…") { albumTemplateName = album.name ?? "" }
+                Button("Aplicar plantilla de álbum…") { showApplyTemplate = true }
+                    .disabled(AlbumTemplateStore.shared.albums.isEmpty)
+                Divider()
                 Button("Borrar…", role: .destructive) { confirmDelete = true }
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -246,8 +269,12 @@ private struct NewAlbumSheet: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     @State private var types = AlbumTypeStore.shared
+    @State private var templates = AlbumTemplateStore.shared
     @State private var name = ""
     @State private var typeID: UUID?
+    /// Partir de una plantilla de álbum en vez de un tipo.
+    @State private var fromTemplate = false
+    @State private var templateID: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -256,33 +283,108 @@ private struct NewAlbumSheet: View {
                 TextField("", text: $name, prompt: Text("Por ejemplo, Novios"))
                     .labelsHidden().frame(width: 240)
             }
-            LabeledRow("Tipo") {
-                Picker("", selection: $typeID) {
-                    ForEach(types.types) { Text($0.name).tag(Optional($0.id)) }
+            if !templates.albums.isEmpty {
+                LabeledRow("Partir de") {
+                    Picker("", selection: $fromTemplate) {
+                        Text("Un tipo").tag(false)
+                        Text("Una plantilla").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden().frame(width: 240)
                 }
-                .labelsHidden().frame(width: 240)
             }
-            Text("El álbum se queda con una copia de las medidas del tipo: si luego cambias el tipo, este álbum no cambia.")
-                .font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if fromTemplate {
+                LabeledRow("Plantilla") {
+                    Picker("", selection: $templateID) {
+                        ForEach(templates.albums) { Text($0.name).tag(Optional($0.id)) }
+                    }
+                    .labelsHidden().frame(width: 240)
+                }
+                Text("El álbum nace con las medidas y los pliegos de la plantilla. Las fotos que metas se colocan con ella; si sobran, van a pliegos nuevos al final.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                LabeledRow("Tipo") {
+                    Picker("", selection: $typeID) {
+                        ForEach(types.types) { Text($0.name).tag(Optional($0.id)) }
+                    }
+                    .labelsHidden().frame(width: 240)
+                }
+                Text("El álbum se queda con una copia de las medidas del tipo: si luego cambias el tipo, este álbum no cambia.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 Spacer()
                 Button("Cancelar", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button("Crear") {
-                    if let type = types.type(id: typeID) {
-                        appState.album.create(named: name.trimmingCharacters(in: .whitespaces), type: type)
+                    let trimmed = name.trimmingCharacters(in: .whitespaces)
+                    if fromTemplate, let template = templates.album(id: templateID) {
+                        appState.album.create(named: trimmed, template: template)
+                    } else if let type = types.type(id: typeID) {
+                        appState.album.create(named: trimmed, type: type)
                     }
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(typeID == nil)
+                .disabled(fromTemplate ? templateID == nil : typeID == nil)
             }
         }
         .padding(20)
         .frame(width: 440)
-        .onAppear { typeID = typeID ?? types.types.first?.id }
+        .onAppear {
+            typeID = typeID ?? types.types.first?.id
+            templateID = templateID ?? templates.albums.first?.id
+        }
     }
+}
+
+/// «Aplicar plantilla de álbum…»: elegir una y aplicarla al álbum abierto (avisa si sus medidas
+/// no coinciden: las composiciones se estirarán).
+private struct AlbumApplyTemplateSheet: View {
+    @Environment(AppState.self) private var appState
+    @Environment(\.dismiss) private var dismiss
+    @State private var templates = AlbumTemplateStore.shared
+    @State private var templateID: UUID?
+
+    var body: some View {
+        let spec = appState.album.document?.spec ?? AlbumSpec()
+        let chosen = templates.album(id: templateID)
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Aplicar plantilla de álbum").font(.headline)
+            Picker("Plantilla", selection: $templateID) {
+                ForEach(templates.albums) { template in
+                    Text(verbatim: "\(template.name) · \(template.spreads.count) " + L("pliegos")).tag(Optional(template.id))
+                }
+            }
+            Text("Rehace los pliegos sin candado: cada uno con su composición y su número de fotos, con las fotos del álbum en orden. Si una foto no encaja en su casilla, ese pliego toma la mejor composición con ese número. Si sobran fotos, van a pliegos nuevos al final.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let chosen, !chosen.matches(spec) {
+                Label(L("Las medidas de la plantilla (\(Self.size(chosen.spec))) no son las de este álbum (\(Self.size(spec))): las composiciones se estirarán."),
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Spacer()
+                Button("Cancelar", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Aplicar") {
+                    if let chosen { appState.album.applyAlbumTemplate(chosen) }
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(chosen == nil)
+            }
+        }
+        .padding(20)
+        .frame(width: 460)
+        .onAppear { templateID = templateID ?? templates.albums.first?.id }
+    }
+
+    static func size(_ spec: AlbumSpec) -> String { AlbumApplyTemplateSize.size(spec) }
 }
 
 // MARK: - Ajustes del álbum
@@ -673,11 +775,8 @@ private struct AlbumSpreadEditor: View {
 
     @State private var selectedCell: UUID?
     @State private var croppingCell: UUID?
-    /// «Otras composiciones» del pliego que se ve (se calculan al pedirlas).
-    @State private var alternatives: [AlbumSpreadLayout] = []
-    @State private var alternativesKey = ""
-    @State private var alternativeIndex = -1
-    @State private var showTemplates = false
+    /// El panel del botón «Pliego» (candado, sangre, separación, proporciones, libre).
+    @State private var showSpreadOptions = false
     /// Reglas del pliego (las dibuja `SpreadEditorCanvas`, que lee la misma preferencia).
     @AppStorage(SpreadRulers.preferenceKey) private var showRulers = true
 
@@ -702,24 +801,11 @@ private struct AlbumSpreadEditor: View {
                     .padding(.horizontal, 8)
                     .disabled(album.isRelayouting)
                 // Los controles del pliego, en su propio bloque (con otro fondo y borde) para que no
-                // se mezclen con el pliego. Todo en una fila y casi todo solo con icono, para dejarle
-                // el máximo alto al pliego; lo que hace cada botón va en su ayuda al pasar el ratón.
-                // Se queda con el primero de estos que quepa a lo ancho: una fila con icono y texto;
-                // la misma con textos cortos; una fila solo con iconos; o, si la ventana es muy
-                // estrecha, dos filas de iconos.
+                // se mezclen con el pliego, en una fila corta: lo de cada página va en sus pastillas
+                // y lo de la casilla, en su barra. Si no cabe con textos, solo con iconos.
                 ViewThatFits(in: .horizontal) {
                     spreadRow(spread: spread, index: index, spec: spec, isCover: isCover, mode: .full)
-                    spreadRow(spread: spread, index: index, spec: spec, isCover: isCover, mode: .short)
                     spreadRow(spread: spread, index: index, spec: spec, isCover: isCover, mode: .icons)
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 10) {
-                            navigation(spread: spread, index: index, mode: .icons)
-                            Spacer(minLength: 0)
-                            rulersToggle
-                            statusIcon(spread: spread, isCover: isCover)
-                        }
-                        spreadTools(spread: spread, index: index, spec: spec, isCover: isCover, mode: .icons)
-                    }
                 }
                 .controlSize(.small)
                 .disabled(album.isRelayouting)
@@ -732,6 +818,15 @@ private struct AlbumSpreadEditor: View {
         .onChange(of: album.selectedSpread) { selectedCell = nil; croppingCell = nil }
         // La lista de fotos marca con un borde la foto de la casilla seleccionada.
         .onChange(of: selectedCell, initial: true) { album.selectedCell = selectedCell }
+        // Al ir a un aviso de la revisión: su casilla, elegida (después de cambiar de pliego, que
+        // borra la selección).
+        .onChange(of: album.cellToSelect) {
+            guard let id = album.cellToSelect else { return }
+            Task { @MainActor in
+                selectedCell = id
+                album.cellToSelect = nil
+            }
+        }
         .task { await applyLaunchState() }
     }
 
@@ -749,7 +844,11 @@ private struct AlbumSpreadEditor: View {
                 || state["album.fit"] != nil || state["album.template"] != nil || state["album.exclude"] != nil
                 || state["album.exchange"] != nil || state["album.listgap"] != nil
                 || state["album.loadfolder"] != nil || state["album.loadtag"] != nil
-                || state["album.importfile"] != nil || state["album.removelist"] != nil else { return }
+                || state["album.importfile"] != nil || state["album.removelist"] != nil
+                || state["album.select"] != nil || state["album.pagecount"] != nil || state["album.options"] != nil
+                || state["album.pageshuffle"] != nil || state["album.templateflow"] != nil || state["album.compflow"] != nil
+                || state["album.grid"] != nil || state["album.movespread"] != nil || state["album.duplicate"] != nil
+                || state["album.division"] != nil else { return }
         // Se espera a que acaben el análisis y el reparto (y a que `album.spread` elija el pliego).
         try? await Task.sleep(for: .seconds(2))
         for _ in 0..<60 where appState.album.pendingAnalysis > 0 || appState.album.isRelayouting { try? await Task.sleep(for: .milliseconds(250)) }
@@ -916,6 +1015,52 @@ private struct AlbumSpreadEditor: View {
             album.removeFromList([album.photoList[n - 1]])
             await waitRelayout()
         }
+        // `album.pagecount=left|right,N`: esa página pasa a tener N fotos (como con su pastilla).
+        if let parts = state["album.pagecount"]?.split(separator: ","), parts.count == 2, let n = Int(parts[1]) {
+            album.setPageCount(n, side: parts[0] == "left" ? .left : .right, forSpread: index)
+            await waitRelayout()
+        }
+        // `album.pageshuffle=left|right`: otra composición de esa página (la segunda de su lista).
+        if let side = state["album.pageshuffle"].map({ $0 == "left" ? AlbumPageSide.left : .right }) {
+            let options = album.pageOptions(forSpread: index, side: side)
+            if options.count > 1 { album.setPage(options[1], side: side, forSpread: index) }
+        }
+        // `album.templateflow=1`: guarda el álbum como plantilla, crea otro desde ella y le mete
+        // todas las fotos (como «Todas»).
+        if state["album.templateflow"] != nil {
+            album.saveAlbumTemplate(named: "Plantilla de prueba")
+            if let template = AlbumTemplateStore.shared.albums.last {
+                album.create(named: "Desde plantilla", template: template)
+                album.toggleAll()
+                await waitRelayout()
+            }
+        }
+        // `album.compflow=1`: guarda la página izquierda del pliego que se ve y la aplica a la
+        // izquierda del siguiente pliego que tenga ese mismo número de fotos en su izquierda.
+        if state["album.compflow"] != nil, let counts = album.pageCounts(ofSpread: index) {
+            album.saveComposition(named: "Página de prueba", place: .left, inSpread: index)
+            if let template = AlbumTemplateStore.shared.compositions.last,
+               let target = (index + 1..<(album.document?.spreads.count ?? 0)).first(where: { album.pageCounts(ofSpread: $0)?.left == counts.left }) {
+                album.applyComposition(template, place: .left, inSpread: target)
+                album.selectedSpread = target
+            }
+        }
+        // `album.division=whole|pages|oneThird|twoThirds|auto`: la división del pliego que se ve.
+        if let value = state["album.division"] {
+            album.setDivision(AlbumSpreadDivision(rawValue: value), forSpread: index)
+        }
+        // `album.movespread=A,B`: lleva el pliego A delante del B (empezando en 1; B = nº de pliegos + 1,
+        // al final). `album.duplicate=N` duplica el pliego N. `album.grid=1` abre «Todo el álbum».
+        if let pair = state["album.movespread"]?.split(separator: ",").compactMap({ Int($0) }), pair.count == 2 {
+            album.moveSpread(from: pair[0] - 1, to: pair[1] - 1)
+        }
+        if let n = state["album.duplicate"].flatMap(Int.init) { album.duplicateSpread(n - 1) }
+        if state["album.grid"] != nil { album.showAllSpreads = true }
+        // `album.select=N`: elige la casilla N (para ver su barra); `album.options=1` abre el panel «Pliego».
+        if let n = state["album.select"].flatMap(Int.init), let cells = album.piece(index)?.layout.cells, cells.indices.contains(n - 1) {
+            selectedCell = cells[n - 1].id
+        }
+        if state["album.options"] != nil { showSpreadOptions = true }
         // `album.exchange=A,B`: suelta la foto A de la lista encima de la B (como arrastrándola).
         if let pair = state["album.exchange"]?.split(separator: ",").compactMap({ Int($0) }), pair.count == 2 {
             let list = album.photoList
@@ -961,13 +1106,8 @@ private struct AlbumSpreadEditor: View {
         }
     }
 
-    private func navigation(spread: AlbumSpread, index: Int, mode: AlbumToolMode) -> some View {
+    private func navigation(index: Int) -> some View {
         let album = appState.album
-        // A mano, el número pedido se ve aunque aún no se haya repartido («5 fotos, pendiente»).
-        // En un pliego vacío maquetado a mano cuentan sus casillas.
-        let shown = spread.layout.cells.contains { $0.photo == nil } ? spread.layout.cells.count : spread.photos.count
-        let count = spread.manualCount ?? shown
-        let countPending = spread.manualCount.map { $0 != shown } ?? false
         let isCover = index == AlbumExport.coverIndex
         return HStack(spacing: 10) {
             Button { album.selectedSpread = max(album.firstPiece, index - 1) } label: { Image(systemName: "chevron.left") }
@@ -982,35 +1122,6 @@ private struct AlbumSpreadEditor: View {
                 .disabled(index >= document.spreads.count - 1)
                 .keyboardShortcut(.rightArrow, modifiers: [])
                 .caobaTip("Pliego siguiente (→)")
-            if !isCover {
-                Divider().frame(height: 16)
-                Stepper(value: Binding(get: { max(count, 1) }, set: { album.setPhotoCount($0, forSpread: index) }),
-                        in: 1...(document.singleSide(ofSpread: index) == nil ? 12 : 6)) {
-                    HStack(spacing: 4) {
-                        Text(count == 1 ? LocalizedStringKey("1 foto") : LocalizedStringKey("\(count) fotos"))
-                            .monospacedDigit()
-                            // Siempre el ancho del más largo: las flechas no se mueven al ir pulsando.
-                            .fixedWidth(like: Text("\(12) fotos"))
-                        if countPending {
-                            Text("(pendiente)").foregroundStyle(.orange)
-                        }
-                    }
-                }
-                .fixedSize()
-                .caobaTip(document.autoLayout
-                      ? LocalizedStringKey("Cambia cuántas fotos lleva este pliego: lo recoloca y las demás corren a los siguientes")
-                      : LocalizedStringKey("Pide cuántas fotos lleva este pliego; se aplica al pulsar «Repartir»"))
-                Divider().frame(height: 16)
-                Button { album.changeSpreadCount(by: 1) } label: { toolLabel("Añadir pliego", short: "Añadir", systemImage: "plus.rectangle.on.rectangle", mode: mode) }
-                    .caobaTip(tip("Añadir pliego", document.autoLayout
-                          ? "Añade un pliego al álbum y reparte de nuevo las fotos entre todos (los que tienen candado no se tocan)"
-                          : "Añade un pliego en blanco detrás de este; las fotos se reparten al pulsar «Repartir»"))
-                Button { album.changeSpreadCount(by: -1) } label: { toolLabel("Quitar pliego", short: "Quitar", systemImage: "minus.rectangle", mode: mode) }
-                    .caobaTip(tip("Quitar pliego", document.autoLayout
-                          ? "Quita este pliego y reparte sus fotos entre los demás (los que tienen candado no se tocan)"
-                          : "Quita este pliego; sus fotos quedan sin colocar hasta pulsar «Repartir»"))
-                    .disabled(document.spreads.count <= 1)
-            }
         }
     }
 
@@ -1049,133 +1160,58 @@ private struct AlbumSpreadEditor: View {
         .caobaTip(tip("Reglas", "Enseña u oculta las reglas en cm alrededor del pliego (el 0 es la línea de corte)."))
     }
 
-    /// La fila entera del pliego, con más o menos texto en los botones según `mode`.
+    /// La fila del pliego: ir de uno a otro, sus opciones (en el botón «Pliego», con su estado a la
+    /// vista) y, al final, las reglas y el estado. Lo de cada página va en sus pastillas, sobre el
+    /// pliego, y lo de la casilla, en su barra.
     private func spreadRow(spread: AlbumSpread, index: Int, spec: AlbumSpec, isCover: Bool, mode: AlbumToolMode) -> some View {
         HStack(spacing: 10) {
-            navigation(spread: spread, index: index, mode: mode)
-            // En la portada con una sola foto no hay herramientas: sin separador suelto.
-            if !isCover || !appState.album.coverIsSinglePhoto {
+            navigation(index: index)
+            if isCover {
+                if !appState.album.coverIsSinglePhoto {
+                    Divider().frame(height: 16)
+                    coverTools(mode: mode)
+                }
+            } else {
                 Divider().frame(height: 16)
+                spreadOptions(spread: spread, index: index, spec: spec, mode: mode)
             }
-            spreadTools(spread: spread, index: index, spec: spec, isCover: isCover, mode: mode)
             Spacer(minLength: 0)
+            Button { appState.album.showAllSpreads = true } label: {
+                toolLabel("Todo el álbum", short: "Todo", systemImage: "square.grid.2x2", mode: mode)
+            }
+            .disabled(document.spreads.isEmpty)
+            .caobaTip(tip("Todo el álbum", "Todos los pliegos en cuadrícula, para revisar el ritmo y reordenarlos"))
             rulersToggle
             statusIcon(spread: spread, isCover: isCover)
         }
     }
 
-    /// Las herramientas del pliego, o las de la portada si es ella.
-    @ViewBuilder
-    private func spreadTools(spread: AlbumSpread, index: Int, spec: AlbumSpec, isCover: Bool, mode: AlbumToolMode) -> some View {
-        if isCover {
-            coverTools(mode: mode)
-        } else {
-            tools(spread: spread, index: index, spec: spec, mode: mode)
-        }
-    }
-
-    private func tools(spread: AlbumSpread, index: Int, spec: AlbumSpec, mode: AlbumToolMode) -> some View {
-        let album = appState.album
-        // La lista de otras composiciones vale mientras no cambien las fotos ni el número de casillas.
-        let key = spread.id.uuidString + spread.photos.joined(separator: "|") + "#\(spread.layout.cells.count)"
-        let browsing = alternativesKey == key && alternativeIndex >= 0
-        return HStack(spacing: 10) {
-            Button { album.toggleSpreadLock(index) } label: {
-                toolLabel(spread.locked ? "Con candado" : "Sin candado", short: nil, systemImage: spread.locked ? "lock.fill" : "lock.open", mode: mode)
+    /// El botón «Pliego» con sus opciones y, al lado, unos iconos pequeños con lo que tiene puesto.
+    private func spreadOptions(spread: AlbumSpread, index: Int, spec: AlbumSpec, mode: AlbumToolMode) -> some View {
+        HStack(spacing: 8) {
+            Button { showSpreadOptions = true } label: {
+                toolLabel("Pliego", short: "Pliego", systemImage: "slider.horizontal.3", mode: mode)
             }
-            .caobaTip(tip(spread.locked ? "Con candado" : "Sin candado",
-                      "Con candado, la cascada y «Repartir automáticamente» no tocan este pliego. Se pone solo al retocarlo."))
-            // Fotos a sangre o con margen blanco en este pliego (empieza con lo del álbum).
-            Button { album.toggleSpreadBleed(index) } label: {
-                toolLabel(spec.fullBleed ? "A sangre" : "Con margen", short: spec.fullBleed ? "A sangre" : "Con margen",
-                          systemImage: spec.fullBleed ? "rectangle.fill" : "rectangle.inset.filled", mode: mode)
+            .caobaTip(tip("Pliego", "Candado, fotos a sangre, separación entre fotos, proporciones y pliego libre"))
+            .popover(isPresented: $showSpreadOptions, arrowEdge: .top) {
+                AlbumSpreadOptions(index: index)
             }
-            .caobaTip(tip(spec.fullBleed ? "A sangre" : "Con margen",
-                          spec.fullBleed ? "Las fotos de este pliego llegan hasta el filo. Pulsa para dejarlas con margen blanco."
-                                         : "Las fotos de este pliego quedan dentro del margen de seguridad. Pulsa para llevarlas hasta el filo."))
-            // Separación entre fotos de este pliego (empieza con la del álbum).
-            Stepper(value: Binding(get: { spec.gapMM }, set: { album.setSpreadGap($0, forSpread: index) }),
-                    in: AlbumSpec.gapRange, step: 0.5) {
-                Label {
-                    Text(verbatim: spec.gapMM.formatted(.number.precision(.fractionLength(0...1))) + " mm").monospacedDigit()
-                        // Siempre el ancho del más largo: las flechas no se mueven al ir pulsando.
-                        .fixedWidth(like: Text(verbatim: (9.5).formatted(.number.precision(.fractionLength(0...1))) + " mm").monospacedDigit())
-                } icon: {
-                    Image(systemName: "square.split.2x1")
+            // Lo que tiene puesto, de un vistazo (y pulsando, el mismo panel).
+            HStack(spacing: 6) {
+                if spread.locked { Image(systemName: "lock.fill").help("Con candado") }
+                Image(systemName: spec.fullBleed ? "rectangle.fill" : "rectangle.inset.filled")
+                    .help(spec.fullBleed ? "Fotos a sangre" : "Fotos con margen")
+                if !spread.layout.isFree {
+                    Text(verbatim: spec.gapMM.formatted(.number.precision(.fractionLength(0...1))) + " mm")
+                        .font(.caption).monospacedDigit()
+                        .help("Separación entre fotos")
                 }
-                .labelStyle(.titleAndIcon)
+                if spec.keepPrintRatios { Image(systemName: "aspectratio.fill").help("Mantiene las proporciones de las fotos") }
+                if spread.layout.isFree { Image(systemName: "rectangle.on.rectangle.angled").help("Pliego libre") }
             }
-            .fixedSize()
-            .disabled(spread.layout.isFree || spread.layout.cells.count < 2)
-            .caobaTip(tip("Separación", "Lo que se separan las fotos de este pliego (de 0 a 10 mm). Empieza con la del álbum."))
-            // Mantener las proporciones de las fotos en este pliego (empieza con lo del álbum).
-            Button { album.toggleSpreadPrintRatios(index) } label: {
-                toolLabel(spec.keepPrintRatios ? "Proporciones" : "Libres", short: spec.keepPrintRatios ? "Prop." : "Libres",
-                          systemImage: spec.keepPrintRatios ? "aspectratio.fill" : "aspectratio", mode: mode)
-            }
-            .disabled(spread.layout.isFree || spread.layout.cells.isEmpty)
-            .caobaTip(tip(spec.keepPrintRatios ? "Proporciones" : "Libres", spec.keepPrintRatios
-                          ? "Este pliego mantiene las proporciones de copia de las fotos (2:3, 3:4, 4:5, 5:7 o 1:1). Pulsa para recomponerlo sin mantenerlas."
-                          : "Las casillas de este pliego toman la forma que mejor llena el pliego. Pulsa para recomponerlo manteniendo las proporciones de copia de las fotos."))
-            // Pliego libre: sin rejilla, cada foto en un marco que se mueve y se estira a mano.
-            Button { album.makeFree(index) } label: {
-                toolLabel("Libre", short: "Libre", systemImage: "rectangle.on.rectangle.angled", mode: mode)
-            }
-            // También en un pliego vacío: así las fotos entran sueltas desde la primera.
-            .disabled(spread.layout.isFree)
-            .caobaTip(tip("Libre", spread.layout.isFree
-                          ? "Este pliego ya es libre. Para volver a una rejilla, elige otra composición o una plantilla."
-                          : "Quita la rejilla: cada foto pasa a un marco suelto que se mueve, se estira desde las esquinas y puede salirse del pliego."))
-            Divider().frame(height: 16)
-            // ‹ › para ir pasando por otras composiciones; mientras se recorren, «2/5» entre medias.
-            HStack(spacing: 4) {
-                Button { showAlternative(-1, spread: spread, index: index, key: key) } label: { Image(systemName: "chevron.backward.circle") }
-                    .caobaTip(tip("Composición anterior", "Otras formas de componer este pliego con las mismas fotos, de mejor a peor"))
-                if browsing {
-                    Text(verbatim: "\(alternativeIndex + 1)/\(alternatives.count)")
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
-                } else {
-                    Image(systemName: "square.on.square").foregroundStyle(.secondary)
-                }
-                Button { showAlternative(1, spread: spread, index: index, key: key) } label: { Image(systemName: "chevron.forward.circle") }
-                    .caobaTip(tip("Composición siguiente", "Otras formas de componer este pliego con las mismas fotos, de mejor a peor"))
-            }
-            .disabled(spread.layout.cells.isEmpty)
-            Button { if let cell = selectedCell { album.setLayout(spread.layout.equalizing(around: cell, spec: spec), forSpread: index, action: L("Igualar")) } } label: {
-                toolLabel("Igualar", short: "Igualar", systemImage: "equal.square", mode: mode)
-            }
-            .disabled(selectedCell == nil || spread.layout.isFree)
-            .caobaTip(tip("Igualar", "Reparte a partes iguales la fila o columna de la casilla elegida"),
-                      showNow: appState.launchState["album.tip"] != nil) // para capturas: el globo a la vista
-            Button {
-                album.fitToPhotos(forSpread: index)
-            } label: {
-                toolLabel("Ajustar a las fotos", short: "Ajustar", systemImage: "rectangle.arrowtriangle.2.inward", mode: mode)
-            }
-            .disabled(spread.layout.cells.isEmpty || spread.layout.isFree)
-            .caobaTip(tip("Ajustar a las fotos", spec.keepPrintRatios
-                ? "Coloca las guías para que cada casilla tenga una proporción de copia (2:3, 3:4, 4:5, 5:7 o 1:1) y una foto se adapte para llenar, sin cambiar la rejilla"
-                : "Coloca las guías para que cada casilla tenga la proporción de su foto, sin cambiar la rejilla"))
-            Menu {
-                if let cell = selectedCell {
-                    AlbumCellMenuItems(cell: cell, spreadIndex: index)
-                }
-            } label: {
-                toolLabel("Casilla", short: "Casilla", systemImage: "rectangle.split.2x1", mode: mode)
-            }
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .disabled(selectedCell == nil || spread.layout.isFree)
-            .caobaTip(tip("Casilla", "Dividir, fusionar o quitar la casilla elegida (como las celdas de una tabla)"))
-            Button { showTemplates = true } label: { toolLabel("Plantilla…", short: "Plantilla", systemImage: "square.grid.3x2", mode: mode) }
-                .disabled(spread.layout.cells.isEmpty)
-                .caobaTip(tip("Plantilla…", "Elige una plantilla de collage con este número de fotos"))
-                .popover(isPresented: $showTemplates, arrowEdge: .bottom) {
-                    AlbumTemplatePicker(spread: spread, index: index, spec: spec, single: document.singleSide(ofSpread: index)) { showTemplates = false }
-                }
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
+            .onTapGesture { showSpreadOptions = true }
         }
     }
 
@@ -1218,23 +1254,6 @@ private struct AlbumSpreadEditor: View {
                     .caobaTip(tip("Una sola foto en la tapa", "Deja la portada con una sola foto a sangre en la tapa"))
             }
         }
-    }
-
-    /// Pasa a la composición siguiente (o anterior) de la lista; la lista se calcula la primera vez.
-    private func showAlternative(_ step: Int, spread: AlbumSpread, index: Int, key: String) {
-        let album = appState.album
-        if alternativesKey != key {
-            alternatives = album.alternatives(forSpread: index)
-            alternativesKey = key
-            alternativeIndex = -1
-        }
-        guard !alternatives.isEmpty else { return }
-        alternativeIndex = alternativeIndex < 0
-            ? (step > 0 ? 0 : alternatives.count - 1)
-            : (alternativeIndex + step + alternatives.count) % alternatives.count
-        album.setLayout(alternatives[alternativeIndex], forSpread: index, action: L("Otra composición"))
-        // Al aplicarla cambian los ids de las casillas, pero no las fotos: la lista sigue valiendo.
-        alternativesKey = key
     }
 
     private func reasonText(_ reason: AlbumSpreadReason) -> String {
@@ -1297,16 +1316,21 @@ struct AlbumCellMenuItems: View {
 
 /// Plantillas de collage para la rejilla de una página o del pliego entero, con el mismo
 /// número de fotos que tiene esa parte.
-private struct AlbumTemplatePicker: View {
+struct AlbumTemplatePicker: View {
     @Environment(AppState.self) private var appState
     let spread: AlbumSpread
     let index: Int
     let spec: AlbumSpec
     /// En un pliego de una página, la única página que se puede tocar.
     var single: AlbumPageSide? = nil
+    /// Dónde empieza (la página de la pastilla desde la que se abre, o el pliego entero).
+    var initialPlace: AlbumBlockPlace = .full
     let onApply: () -> Void
 
     @State private var place: AlbumBlockPlace = .full
+    /// Las plantillas propias, y el nombre de la que se va a guardar (abre la pregunta).
+    @State private var mine = AlbumTemplateStore.shared
+    @State private var saveName: String?
 
     var body: some View {
         let album = appState.album
@@ -1331,6 +1355,12 @@ private struct AlbumTemplatePicker: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
             }
+            // Las propias de esta parte con este número de fotos, primero.
+            let own = mine.compositions(scope: place == .full ? .spread : .page, photos: count)
+            if !own.isEmpty {
+                Text("Mis plantillas").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                ownGrid(own, zone: zone)
+            }
             Text(count == 1 ? LocalizedStringKey("Plantillas de 1 foto") : LocalizedStringKey("Plantillas de \(count) fotos"))
                 .font(.caption).foregroundStyle(.secondary)
             if templates.isEmpty {
@@ -1342,12 +1372,54 @@ private struct AlbumTemplatePicker: View {
                     templateGrid(templates, zone: zone)
                         .padding(2)
                 }
-                .frame(height: 340)
+                .frame(height: own.isEmpty ? 340 : 240)
+            }
+            HStack {
+                Spacer()
+                Button("Guardar esta composición…") { saveName = "" }
+                    .disabled(count == 0)
+                    .help("Guarda la forma de esta parte (sin fotos) en «Mis plantillas», para usarla en cualquier álbum")
             }
         }
         .padding(16)
         .frame(width: 460)
-        .onAppear { if let single { place = single == .left ? .left : .right } }
+        .alert("Guardar esta composición", isPresented: Binding(get: { saveName != nil }, set: { if !$0 { saveName = nil } })) {
+            TextField("Nombre", text: Binding(get: { saveName ?? "" }, set: { saveName = $0 }))
+            Button("Guardar") {
+                appState.album.saveComposition(named: saveName ?? "", place: place, inSpread: index)
+                saveName = nil
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Se guarda la forma, la separación y si va a sangre, sin las fotos.")
+        }
+        .onAppear {
+            place = initialPlace
+            if let single { place = single == .left ? .left : .right }
+        }
+    }
+
+    /// Las plantillas propias: se aplican al pulsarlas y se borran con su menú.
+    private func ownGrid(_ entries: [AlbumCompositionTemplate], zone: CGRect) -> some View {
+        let album = appState.album
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: place == .full ? 120 : 70), spacing: 10)], spacing: 10) {
+            ForEach(entries) { template in
+                VStack(spacing: 3) {
+                    AlbumLayoutPreview(layout: template.layout, spec: spec, page: template.scope == .page)
+                        .aspectRatio(zone.width / zone.height, contentMode: .fit)
+                    Text(template.name).font(.caption2).lineLimit(1)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    album.applyComposition(template, place: place, inSpread: index)
+                    onApply()
+                }
+                .contextMenu {
+                    Button("Borrar plantilla", role: .destructive) { mine.deleteComposition(template.id) }
+                }
+                .help(template.name)
+            }
+        }
     }
 
     /// Miniaturas que se aplican al pulsarlas.
@@ -1389,6 +1461,42 @@ struct AlbumNodePreview: View {
     }
 }
 
+/// Dibujo sencillo de una composición guardada: una página (su rejilla) o el pliego entero
+/// (con lo que cruza el lomo, o los marcos de un pliego libre), con las casillas en gris.
+struct AlbumLayoutPreview: View {
+    let layout: AlbumSpreadLayout
+    let spec: AlbumSpec
+    /// Es una página: se dibuja su rejilla ocupando todo.
+    var page = false
+
+    var body: some View {
+        if page, case .full(let block) = layout {
+            AlbumNodePreview(node: block.node)
+        } else {
+            GeometryReader { geo in
+                let size = spec.spreadSize
+                let scale = min(geo.size.width / max(size.width, 1), geo.size.height / max(size.height, 1))
+                let rects = layout.isFree ? layout.freeItems.map(\.rect) : layout.cellRects(spec).map(\.rect)
+                ZStack(alignment: .topLeading) {
+                    Rectangle().fill(Color.white)
+                    ForEach(Array(rects.enumerated()), id: \.offset) { _, rect in
+                        Rectangle().fill(Color(white: 0.62))
+                            .overlay(Rectangle().stroke(Color.white, lineWidth: layout.isFree ? 1 : 0))
+                            .frame(width: rect.width * scale, height: rect.height * scale)
+                            .offset(x: rect.minX * scale, y: rect.minY * scale)
+                    }
+                    // El lomo.
+                    Rectangle().fill(Color(white: 0.4))
+                        .frame(width: 1, height: size.height * scale)
+                        .offset(x: size.width / 2 * scale)
+                }
+                .clipped()
+            }
+            .overlay(Rectangle().stroke(Color(white: 0.5), lineWidth: 1))
+        }
+    }
+}
+
 // MARK: - Fila de pliegos y tira
 
 /// Abajo: la fila de pliegos (para moverse) y la tira de fotos en el orden del álbum.
@@ -1400,7 +1508,9 @@ private struct AlbumBottomBlock: View {
 
     /// Las miniaturas aceptan fotos: van a ese pliego (a una casilla vacía o una más).
     private func dropTarget(_ index: Int) -> some ViewModifier {
-        SpreadDropTarget(index: index, targeted: $targeted) { photo in appState.album.dropOnSpread(photo, index: index) }
+        SpreadDropTarget(index: index, targeted: $targeted,
+                         onDrop: { photo in appState.album.dropOnSpread(photo, index: index) },
+                         onSpread: index == AlbumExport.coverIndex ? nil : { moved in appState.album.moveSpread(from: moved, to: index) })
     }
 
     var body: some View {
@@ -1456,6 +1566,38 @@ private struct AlbumBottomBlock: View {
                             .contentShape(Rectangle())
                             .onTapGesture { album.selectedSpread = index }
                             .modifier(dropTarget(index))
+                            // Arrastrándolo sobre otro, se pone delante de él (con sus fotos).
+                            .draggable(SpreadDropTarget.payload(index))
+                            .contextMenu {
+                                Button("Añadir pliego detrás") { album.selectedSpread = index; album.changeSpreadCount(by: 1) }
+                                Button("Duplicar pliego") { album.duplicateSpread(index) }
+                                Button("Quitar pliego") { album.selectedSpread = index; album.changeSpreadCount(by: -1) }
+                                    .disabled(document.spreads.count <= 1)
+                            }
+                        }
+                        // Al final, un pliego más.
+                        if !document.spreads.isEmpty {
+                            Button {
+                                album.selectedSpread = document.spreads.count - 1
+                                album.changeSpreadCount(by: 1)
+                            } label: {
+                                RoundedRectangle(cornerRadius: 6)
+                                    .strokeBorder(Color.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                                    .frame(width: 60, height: 80)
+                                    .overlay(Image(systemName: "plus").font(.title3).foregroundStyle(.secondary))
+                                    .padding(.bottom, 16)
+                            }
+                            .buttonStyle(.plain)
+                            // Un pliego soltado aquí va al final.
+                            .dropDestination(for: String.self) { items, _ in
+                                guard let moved = SpreadDropTarget.spread(from: items) else { return false }
+                                album.moveSpread(from: moved, to: document.spreads.count)
+                                return true
+                            }
+                            .help(document.autoLayout
+                                  ? "Añadir un pliego al final: las fotos se reparten de nuevo (los que tienen candado no se tocan)"
+                                  : "Añadir un pliego en blanco al final; las fotos se reparten al pulsar «Repartir»")
+                            .disabled(album.isRelayouting)
                         }
                     }
                     .padding(.vertical, 2)
@@ -1478,10 +1620,12 @@ private struct AlbumBottomBlock: View {
 }
 
 /// Una miniatura de la fila de pliegos donde se pueden soltar fotos (se resalta al pasar por encima).
-private struct SpreadDropTarget: ViewModifier {
+struct SpreadDropTarget: ViewModifier {
     let index: Int
     @Binding var targeted: Int?
     let onDrop: (String) -> Void
+    /// Un pliego soltado encima (arrastrado de la fila o de la cuadrícula): va delante de este.
+    var onSpread: ((Int) -> Void)? = nil
 
     func body(content: Content) -> some View {
         content
@@ -1491,12 +1635,24 @@ private struct SpreadDropTarget: ViewModifier {
                 }
             }
             .dropDestination(for: String.self) { items, _ in
+                if let moved = Self.spread(from: items) {
+                    guard let onSpread, moved != index else { return false }
+                    onSpread(moved)
+                    return true
+                }
                 guard let photo = SpreadEditorCanvas.photo(from: items) else { return false }
                 onDrop(photo)
                 return true
             } isTargeted: { inside in
                 if inside { targeted = index } else if targeted == index { targeted = nil }
             }
+    }
+
+    /// Lo que se arrastra al coger un pliego: «spread:<número>».
+    static func payload(_ index: Int) -> String { "spread:\(index)" }
+
+    static func spread(from items: [String]) -> Int? {
+        items.first.flatMap { $0.hasPrefix("spread:") ? Int($0.dropFirst(7)) : nil }
     }
 }
 
@@ -1513,8 +1669,9 @@ private struct AlbumExportBar: View {
 
     struct PendingExport: Identifiable {
         let only: Int?
-        let issues: [AlbumExport.Issue]
-        let faces: [AlbumExport.FaceIssue]
+        let items: [AlbumReview.Item]
+        /// Abierta al exportar (o a mano, con «Revisar»).
+        let exporting: Bool
         let id = UUID()
     }
 
@@ -1533,6 +1690,11 @@ private struct AlbumExportBar: View {
                 .font(.caption).foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer()
+            Button { pending = PendingExport(only: nil, items: album.review(), exporting: false) } label: {
+                Label("Revisar", systemImage: "checklist")
+            }
+            .disabled(document.spreads.isEmpty)
+            .help("Todo lo que conviene mirar antes de mandar el álbum al laboratorio")
             Button(isCover ? LocalizedStringKey("Exportar la portada") : LocalizedStringKey("Exportar este pliego")) { start(only: album.selectedSpread) }
                 .disabled(!canExport)
             Button("Exportar álbum") { start(only: nil) }
@@ -1540,11 +1702,18 @@ private struct AlbumExportBar: View {
                 .disabled(!canExport)
         }
         .caobaPanel(padding: 8)
+        // Para capturas: `--state album.review=1` abre la revisión cuando el álbum ya está repartido.
+        .task {
+            guard appState.launchState["album.review"] != nil else { return }
+            try? await Task.sleep(for: .seconds(6))
+            for _ in 0..<60 where appState.album.isRelayouting || appState.album.pendingAnalysis > 0 { try? await Task.sleep(for: .milliseconds(250)) }
+            pending = PendingExport(only: nil, items: appState.album.review(), exporting: false)
+        }
         .sheet(item: $pending) { export in
-            AlbumResolutionSheet(issues: export.issues, faces: export.faces, onExport: {
+            AlbumReviewSheet(items: export.items, exporting: export.exporting, onExport: {
                 pending = nil
                 album.export(only: export.only)
-            }, onCancel: { pending = nil })
+            }, onClose: { pending = nil })
         }
     }
 
@@ -1559,87 +1728,167 @@ private struct AlbumExportBar: View {
         return "\(parent)/\(folder.lastPathComponent)"
     }
 
+    /// Exporta; si hay algo que mirar en lo que se exporta, antes sale la revisión.
     private func start(only: Int?) {
         let album = appState.album
-        let issues = album.resolutionIssues(spreads: only.map { [$0] })
-        let faces = album.faceIssues(spreads: only.map { [$0] })
-        if issues.isEmpty && faces.isEmpty {
+        let items = album.review(spreads: only.map { [$0] })
+        if items.isEmpty {
             album.export(only: only)
         } else {
-            pending = PendingExport(only: only, issues: issues, faces: faces)
+            pending = PendingExport(only: only, items: items, exporting: true)
         }
     }
 }
 
-/// Avisos antes de exportar: fotos que se amplían demasiado y caras cerca del corte o en el lomo.
-private struct AlbumResolutionSheet: View {
-    let issues: [AlbumExport.Issue]
-    let faces: [AlbumExport.FaceIssue]
+/// La revisión antes de exportar: todo lo que conviene mirar, por apartados y de más grave a
+/// menos. Pulsar un aviso lleva a su pliego. Al exportar, «Exportar igualmente»; abierta a mano
+/// con «Revisar», solo «Cerrar» (y si no hay nada, lo dice).
+private struct AlbumReviewSheet: View {
+    @Environment(AppState.self) private var appState
+    let items: [AlbumReview.Item]
+    /// Abierta al exportar (con «Exportar igualmente») o a mano.
+    let exporting: Bool
     let onExport: () -> Void
-    let onCancel: () -> Void
+    let onClose: () -> Void
+
+    /// Los apartados, en orden: cada uno con su título, su explicación y sus avisos.
+    private struct Section: Identifiable {
+        let id: Int
+        let title: LocalizedStringKey
+        let detail: LocalizedStringKey
+        let icon: String
+        let color: Color
+        let items: [AlbumReview.Item]
+    }
+
+    private var sections: [Section] {
+        func of(_ test: (AlbumReview.Kind) -> Bool) -> [AlbumReview.Item] { items.filter { test($0.kind) } }
+        let missing = of { $0 == .missing }
+        let resolution = of { if case .resolution = $0 { return true }; return false }
+        let faces = of { if case .face = $0 { return true }; return false }
+        let empty = of {
+            switch $0 { case .blankSpread, .blankPage, .emptyCells: return true; default: return false }
+        }
+        let album = of {
+            switch $0 { case .unplaced, .spreadCount: return true; default: return false }
+        }
+        let veryLow = resolution.contains { if case .resolution(_, .veryLow) = $0.kind { return true }; return false }
+        return [
+            Section(id: 0, title: "Fotos que no se encuentran", detail: "Su fichero no está (disco desconectado o fichero movido): saldrían en blanco.",
+                    icon: "questionmark.folder.fill", color: .red, items: missing),
+            Section(id: 1, title: "Hay fotos que se amplían demasiado",
+                    detail: "Sus píxeles no llegan para imprimirlas a ese tamaño y pueden verse blandas. Por debajo de 200 ppp efectivos, en naranja; por debajo de 150, en rojo.",
+                    icon: "exclamationmark.triangle.fill", color: veryLow ? .red : .orange, items: resolution),
+            Section(id: 2, title: "Hay caras que pueden quedar cortadas",
+                    detail: "Están a menos del margen de seguridad del borde (la guillotina puede llevárselas) o en la franja del lomo (se pierden en el pliegue).",
+                    icon: "person.crop.circle.badge.exclamationmark", color: .orange, items: faces),
+            Section(id: 3, title: "Casillas vacías y pliegos en blanco", detail: "Saldrán en blanco en el álbum impreso.",
+                    icon: "rectangle.dashed", color: .orange, items: empty),
+            Section(id: 4, title: "El álbum", detail: "Fotos marcadas que no están en ningún pliego, o un número de pliegos distinto del fijado.",
+                    icon: "book", color: .orange, items: album),
+        ].filter { !$0.items.isEmpty }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if !issues.isEmpty { resolution }
-            if !faces.isEmpty { faceList }
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Revisión antes de exportar").font(.title3.weight(.semibold))
+            if items.isEmpty {
+                Label("Todo listo para exportar", systemImage: "checkmark.seal.fill")
+                    .font(.headline).foregroundStyle(.green)
+                Text("No hay fotos que falten ni que se amplíen demasiado, caras en peligro, casillas vacías ni fotos sin colocar.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Pulsa un aviso para ir a su pliego y arreglarlo.").font(.callout).foregroundStyle(.secondary)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        ForEach(sections) { section in sectionView(section) }
+                    }
+                }
+                .frame(maxHeight: 420)
+            }
             HStack {
                 Spacer()
-                Button("Volver", role: .cancel) { onCancel() }
-                    .keyboardShortcut(.cancelAction)
-                Button("Exportar igualmente") { onExport() }
-                    .keyboardShortcut(.defaultAction)
+                if exporting {
+                    Button("Volver", role: .cancel) { onClose() }
+                        .keyboardShortcut(.cancelAction)
+                    Button("Exportar igualmente") { onExport() }
+                        .keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Cerrar") { onClose() }
+                        .keyboardShortcut(.defaultAction)
+                }
             }
         }
         .padding(20)
-        .frame(width: 520)
+        .frame(width: 560)
     }
 
-    /// «Pliego 3» o «Portada».
-    private func pieceName(_ index: Int) -> Text {
-        index == AlbumExport.coverIndex ? Text("Portada") : Text("Pliego \(index + 1)")
-    }
-
-    private var faceList: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Hay caras que pueden quedar cortadas", systemImage: "person.crop.circle.badge.exclamationmark")
-                .font(.headline)
-                .foregroundStyle(Color.orange)
-            Text("Están a menos del margen de seguridad del borde (la guillotina puede llevárselas) o en la franja del lomo (se pierden en el pliegue). Puedes encuadrarlas hacia dentro, mover la foto o exportar igualmente.")
-                .font(.callout).foregroundStyle(.secondary)
+    private func sectionView(_ section: Section) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(section.title, systemImage: section.icon)
+                .font(.headline).foregroundStyle(section.color)
+            Text(section.detail).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            List(Array(faces.enumerated()), id: \.offset) { _, issue in
-                HStack {
-                    Circle().fill(Color.orange).frame(width: 9, height: 9)
-                    pieceName(issue.spread).monospacedDigit().frame(width: 80, alignment: .leading)
-                    Text(issue.photo).lineLimit(1).truncationMode(.middle)
-                    Spacer()
-                    Text(issue.risk == .cut ? LocalizedStringKey("Cara en el corte") : LocalizedStringKey("Cara en el lomo"))
-                        .foregroundStyle(Color.orange)
+            VStack(spacing: 0) {
+                ForEach(Array(section.items.enumerated()), id: \.offset) { _, item in
+                    row(item, color: section.color)
+                    Divider()
                 }
             }
-            .frame(height: min(200, CGFloat(faces.count) * 28 + 20))
         }
     }
 
-    private var resolution: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Hay fotos que se amplían demasiado", systemImage: "exclamationmark.triangle.fill")
-                .font(.headline)
-                .foregroundStyle(issues.contains { $0.level == .veryLow } ? Color.red : Color.orange)
-            Text("Sus píxeles no llegan para imprimirlas a ese tamaño y pueden verse blandas. Por debajo de 200 ppp efectivos, en naranja; por debajo de 150, en rojo. Puedes hacer su casilla más pequeña, quitar la ampliación del encuadre o exportar igualmente.")
-                .font(.callout).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            List(issues, id: \.photo) { issue in
-                HStack {
-                    Circle().fill(issue.level == .veryLow ? Color.red : Color.orange).frame(width: 9, height: 9)
-                    pieceName(issue.spread).monospacedDigit().frame(width: 80, alignment: .leading)
-                    Text(issue.photo).lineLimit(1).truncationMode(.middle)
-                    Spacer()
-                    Text("\(Int(issue.ppi.rounded())) ppp").monospacedDigit()
-                        .foregroundStyle(issue.level == .veryLow ? Color.red : Color.orange)
+    /// Un aviso: dónde, qué foto y lo que pasa. Pulsándolo, a su pliego.
+    private func row(_ item: AlbumReview.Item, color: Color) -> some View {
+        Button {
+            appState.album.goTo(item)
+            onClose()
+        } label: {
+            HStack {
+                Circle().fill(dotColor(item.kind, fallback: color)).frame(width: 9, height: 9)
+                pieceName(item.spread).monospacedDigit().frame(width: 80, alignment: .leading)
+                if let photo = item.photo {
+                    Text(AlbumPhotoRef.displayName(photo)).lineLimit(1).truncationMode(.middle)
                 }
+                Spacer()
+                what(item.kind).foregroundStyle(dotColor(item.kind, fallback: color))
+                if item.spread != nil { Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary) }
             }
-            .frame(height: min(faces.isEmpty ? 260 : 180, CGFloat(issues.count) * 28 + 20))
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // Sin el marco del foco del teclado (salía en la primera fila al abrirse).
+        .focusEffectDisabled()
+        .disabled(item.spread == nil)
+    }
+
+    private func dotColor(_ kind: AlbumReview.Kind, fallback: Color) -> Color {
+        if case .resolution(_, let level) = kind { return level == .veryLow ? .red : .orange }
+        return fallback
+    }
+
+    /// «Pliego 3», «Portada» o, para lo del álbum entero, nada.
+    @ViewBuilder
+    private func pieceName(_ index: Int?) -> some View {
+        if let index {
+            index == AlbumExport.coverIndex ? Text("Portada") : Text("Pliego \(index + 1)")
+        } else {
+            Text(verbatim: "")
+        }
+    }
+
+    private func what(_ kind: AlbumReview.Kind) -> Text {
+        switch kind {
+        case .missing: return Text("No se encuentra")
+        case .resolution(let ppi, _): return Text("\(Int(ppi.rounded())) ppp")
+        case .face(let risk): return risk == .cut ? Text("Cara en el corte") : Text("Cara en el lomo")
+        case .blankSpread: return Text("Pliego en blanco")
+        case .blankPage(let side): return side == .left ? Text("Página izquierda en blanco") : Text("Página derecha en blanco")
+        case .emptyCells(let n): return n == 1 ? Text("1 casilla vacía") : Text("\(n) casillas vacías")
+        case .unplaced(let n): return n == 1 ? Text("1 foto sin colocar") : Text("\(n) fotos sin colocar")
+        case .spreadCount(let expected, let actual): return Text("\(actual) pliegos de \(expected)")
         }
     }
 }

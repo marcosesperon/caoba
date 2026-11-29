@@ -84,12 +84,15 @@ Convierte una colección de fotos en un vídeo con música, montado en un **time
 - **Todas las fotos en una lista**: el panel de la izquierda enseña todas las fotos de la carpeta en el orden del álbum, y las que no están en él, atenuadas en su sitio. El círculo mete o saca la foto y pulsar en ella lleva a su pliego. Arrastrando entre dos fotos, entra en ese pliego; encima de otra, se cambian el sitio. Se ordena por nombre o por fecha, se marcan las fotos del pliego que ves y la de la casilla seleccionada, y un control como el de Finder cambia el tamaño de las miniaturas.
 - **Cada álbum con su lista de fotos**: nace con los JPG de la sesión y se puede cargar con las fotos de una etiqueta de Finder (también las de color) o de una carpeta, como la subcarpeta de la selección, o arrastrando fotos desde Finder (las de fuera de la sesión se copian o se enlazan). Las que no se encuentran se marcan.
 - **Retoque a mano**: guías que se arrastran con imán, encuadre con zoom, fotos que cruzan las dos hojas, otras composiciones, plantillas y todas las rejillas de columnas o filas, dividir, fusionar o quitar casillas como en una tabla, mover columnas y filas enteras, intercambiar fotos y candados de pliego y de foto. Todo se deshace con ⌘Z.
+- **Pastillas sobre el pliego**: cada página (o parte) tiene la suya al pasar el ratón: cuántas fotos lleva, otras composiciones solo de esa página (‹ › y al azar), ajustar y plantilla; en el centro, la del pliego entero con su **división** (automática, hoja entera, dos páginas, ⅓-⅔ o ⅔-⅓). Las opciones del pliego van en su botón «Pliego» y las de la casilla, junto a ella.
+- **Plantillas propias**: la composición de una página o de un pliego, o el álbum entero, para usarla en otros álbumes (también al crear uno nuevo). Se gestionan, exportan e importan en Ajustes › Álbumes.
+- **Todo el álbum** en cuadrícula para revisar el ritmo, con los pliegos que se mueven arrastrándolos y se duplican.
 - **Fotos a sangre** hasta el filo (opción del tipo, y cada pliego se puede cambiar): el margen de seguridad pasa a ser la zona sin caras, y CAOBA avisa si una cara queda en el corte o en el lomo.
 - **Pliego libre**: sin rejilla, cada foto en un marco que se mueve, se estira desde las esquinas (con imán) y puede salirse del pliego.
 - **Mantener las proporciones de las fotos** (opción): cada casilla con la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1) y solo una recortada para llenar el pliego. Vale para el reparto, «Ajustar a las fotos» y las plantillas.
 - **Otra distribución**: reparte de nuevo con algo de azar (cortes, composiciones o también el orden), siempre entre opciones que encajan.
 - **Editor como el de los laboratorios**: sangrado rayado, reglas en cm y líneas de seguridad.
-- **Exportación** a JPEG sRGB a calidad máxima, a la medida real con sangrado y a la resolución del álbum (300 a 600 ppp): `00.jpg` (portada), `01.jpg`, `02.jpg`… Avisa de las fotos que se amplían demasiado y de las caras en peligro.
+- **Exportación** a JPEG sRGB a calidad máxima, a la medida real con sangrado y a la resolución del álbum (300 a 600 ppp): `00.jpg` (portada), `01.jpg`, `02.jpg`… Antes, una **revisión** con las fotos que faltan o se amplían demasiado, las caras en peligro, las casillas vacías y las fotos sin colocar, que lleva a cada pliego.
 
 ### 📇 Contact Sheet
 

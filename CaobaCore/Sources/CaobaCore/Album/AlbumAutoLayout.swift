@@ -53,7 +53,7 @@ public enum AlbumAutoLayout {
         }
     }
     /// Más fotos que esto en una página ya no se prueba.
-    static let maxPerPage = 6
+    public static let maxPerPage = 6
     /// Más fotos que esto en una composición de pliego entero ya no se prueba.
     static let maxFullSpread = 6
     /// Blanco alrededor de una composición que no llena la página (por cada página entera vacía).
@@ -155,9 +155,15 @@ public enum AlbumAutoLayout {
             // Fotos pedidas a mano en cada pliego del tramo (por su sitio dentro del tramo).
             let required = Dictionary(run.spreads.enumerated().compactMap { i, spread in spread.manualCount.map { (i, $0) } },
                                       uniquingKeysWith: { a, _ in a })
+            // Y cuántas a la izquierda, si se han pedido por página.
+            let splits = Dictionary(run.spreads.enumerated().compactMap { i, spread in spread.leftCount.map { (i, $0) } },
+                                    uniquingKeysWith: { a, _ in a })
+            // Y la división de cada pliego (⅓-⅔, hoja entera…), si se ha elegido.
+            let divisions = Dictionary(run.spreads.enumerated().compactMap { i, spread in spread.division.map { (i, $0) } },
+                                       uniquingKeysWith: { a, _ in a })
             // Primer y último pliego de una página: el primero del álbum y el último del último tramo.
             let single = document.spec.singleFirstLast
-            var spreads = solveRun(pools[r], old: run.spreads, count: count, required: required, spec: document.spec,
+            var spreads = solveRun(pools[r], old: run.spreads, count: count, required: required, splits: splits, divisions: divisions, spec: document.spec,
                                    firstSingle: single && result.isEmpty, lastSingle: single && r == runs.count - 1,
                                    variation: variation)
             // Con número fijo y menos fotos que pliegos, los que faltan salen en blanco.
@@ -191,17 +197,20 @@ public enum AlbumAutoLayout {
         guard !photos.isEmpty else { return [] }
         let planner = Planner(photos: photos, spec: spec)
         let anchor = Anchor(spread: spread, spec: spec)
-        return planner.ranked(start: 0, count: photos.count, limit: limit, anchor: anchor.isEmpty ? nil : anchor, side: side).map(\.spread.layout)
+        return planner.ranked(start: 0, count: photos.count, limit: limit, anchor: anchor.isEmpty ? nil : anchor, side: side,
+                              division: side == nil ? spread.division : nil).map(\.spread.layout)
     }
 
     /// Composiciones con `count` casillas vacías, de mejor a peor: la rejilla de partida de un
     /// pliego vacío y sus «otras composiciones». Se calculan con fotos de relleno en 3:2 y luego
     /// se vacían. Con `side`, solo esa página (pliegos de una página).
-    public static func emptyLayouts(count: Int, spec: AlbumSpec, side: AlbumPageSide? = nil, limit: Int = 24) -> [AlbumSpreadLayout] {
+    public static func emptyLayouts(count: Int, spec: AlbumSpec, side: AlbumPageSide? = nil, limit: Int = 24,
+                                    leftCount: Int? = nil, division: AlbumSpreadDivision? = nil) -> [AlbumSpreadLayout] {
         guard count > 0 else { return [] }
         let fillers = (0..<count).map { Photo(name: "·\($0)", info: AlbumPhotoInfo(aspect: 1.5, captureDate: .distantPast, faces: [])) }
         // Se calcula la lista entera y luego se ordena: con `limit` 1 solo saldría la mejor, aunque cruzara.
-        let ranked = Planner(photos: fillers, spec: spec).ranked(start: 0, count: count, limit: max(limit, 24), anchor: nil, side: side)
+        let ranked = Planner(photos: fillers, spec: spec).ranked(start: 0, count: count, limit: max(limit, 24), anchor: nil, side: side,
+                                                                 leftCount: side == nil ? leftCount : nil, division: side == nil ? division : nil)
         // Sin fotos no se sabe dónde caerán las caras: primero las de página a página, para que la
         // de partida no tenga una casilla cruzando el lomo (siguen en «otras composiciones»).
         let crosses = { (layout: AlbumSpreadLayout) -> Bool in if case .full = layout { return true }; return false }
@@ -263,15 +272,18 @@ public enum AlbumAutoLayout {
     /// más quedan vacías; si hay más, se usan las primeras. Las fijadas de `keeping` se quedan donde
     /// estaban. Para el número de fotos en manual.
     public static func composed(_ photos: [String], cells: Int, document: AlbumDocument, keeping spread: AlbumSpread? = nil,
-                                spec: AlbumSpec? = nil, side: AlbumPageSide? = nil) -> AlbumSpreadLayout {
-        composedOptions(photos, cells: cells, document: document, keeping: spread, spec: spec, side: side).first ?? .empty
+                                spec: AlbumSpec? = nil, side: AlbumPageSide? = nil, leftCount: Int? = nil,
+                                division: AlbumSpreadDivision? = nil) -> AlbumSpreadLayout {
+        composedOptions(photos, cells: cells, document: document, keeping: spread, spec: spec, side: side, leftCount: leftCount,
+                        division: division).first ?? .empty
     }
 
     /// Las composiciones con `cells` casillas para estas fotos, de mejor a peor y con las casillas
     /// de más vacías. Primero las que no tienen ninguna casilla vacía tocando el lomo (no se sabe
     /// qué foto irá ahí). Para «otras composiciones» de un pliego con casillas vacías.
     public static func composedOptions(_ photos: [String], cells: Int, document: AlbumDocument, keeping spread: AlbumSpread? = nil,
-                                       spec: AlbumSpec? = nil, side: AlbumPageSide? = nil, limit: Int = 24) -> [AlbumSpreadLayout] {
+                                       spec: AlbumSpec? = nil, side: AlbumPageSide? = nil, limit: Int = 24,
+                                       leftCount: Int? = nil, division: AlbumSpreadDivision? = nil) -> [AlbumSpreadLayout] {
         let spec = spec ?? document.spec.forSpread(spread)
         guard cells > 0 else { return [] }
         let real = photos.prefix(cells).map { Photo(name: $0, info: document.info[$0] ?? AlbumPhotoInfo(aspect: 1.5, captureDate: .distantPast)) }
@@ -282,7 +294,8 @@ public enum AlbumAutoLayout {
         let anchor = spread.map { Anchor(spread: $0, spec: spec) }
         let planner = Planner(photos: all, spec: spec)
         let fillerNames = Set(fillers.map(\.name))
-        let options = planner.ranked(start: 0, count: all.count, limit: max(limit, 24), anchor: anchor?.isEmpty == false ? anchor : nil, side: side)
+        let options = planner.ranked(start: 0, count: all.count, limit: max(limit, 24), anchor: anchor?.isEmpty == false ? anchor : nil, side: side,
+                                     leftCount: side == nil ? leftCount : nil, division: side == nil ? (division ?? spread?.division) : nil)
             .map(\.spread.layout)
         let strip = spec.spineStrip
         let touches = { (layout: AlbumSpreadLayout) -> Bool in
@@ -339,8 +352,8 @@ public enum AlbumAutoLayout {
 
     /// Reparte un tramo: `old` son sus pliegos de antes (para conservar ids y fotos con candado) y
     /// `required`, las fotos pedidas a mano en algunos de ellos (por su sitio en el tramo).
-    static func solveRun(_ photos: [Photo], old: [AlbumSpread], count: Int?, required: [Int: Int], spec: AlbumSpec,
-                         firstSingle: Bool = false, lastSingle: Bool = false, variation: UInt64? = nil) -> [AlbumSpread] {
+    static func solveRun(_ photos: [Photo], old: [AlbumSpread], count: Int?, required: [Int: Int], splits: [Int: Int] = [:],
+                         divisions: [Int: AlbumSpreadDivision] = [:], spec: AlbumSpec, firstSingle: Bool = false, lastSingle: Bool = false, variation: UInt64? = nil) -> [AlbumSpread] {
         guard !photos.isEmpty else { return [] }
         // Fotos con candado de los pliegos de este tramo.
         var anchors: [UUID: Anchor] = [:]
@@ -368,8 +381,19 @@ public enum AlbumAutoLayout {
         var start = 0
         for (i, end) in finalCuts.enumerated() {
             let segment = Array(photos[start..<end])
-            var best = planner.spreadForSegment(start: start, count: end - start, side: planner.side(start: start, end: end))
-            if let manual = required[i], wanted[i] == end - start {
+            let side = planner.side(start: start, end: end)
+            var best = planner.spreadForSegment(start: start, count: end - start, side: side)
+            let manualMatch = required[i] != nil && wanted[i] == end - start
+            let left = manualMatch ? splits[i].flatMap { $0 <= end - start ? $0 : nil } : nil
+            let division = divisions[i]
+            // Con división guardada, o pedido por página: solo composiciones que lo cumplan.
+            if side == nil, division != nil || left != nil,
+               let chosen = planner.ranked(start: start, count: end - start, limit: 1, anchor: nil, leftCount: left, division: division).first {
+                best = chosen
+                best.spread.leftCount = left
+            }
+            best.spread.division = division
+            if let manual = required[i], manualMatch {
                 best.spread.manualCount = manual
                 best.spread.reason = .manualCount
             } else {
@@ -699,8 +723,16 @@ public enum AlbumAutoLayout {
 
         /// Las mejores composiciones de un pliego, de mejor a peor y sin repetidas. Con `anchor`,
         /// cuesta mover de casilla las fotos fijadas (y se les devuelve su encuadre y su candado).
-        func ranked(start: Int, count: Int, limit: Int, anchor: Anchor?, side: AlbumPageSide? = nil) -> [(spread: AlbumSpread, cost: Double)] {
+        /// Con `leftCount`, solo página a página y con ese número de fotos a la izquierda.
+        /// Con `division`, solo composiciones que la cumplen (hoja entera, dos páginas, ⅓-⅔…).
+        func ranked(start: Int, count: Int, limit: Int, anchor: Anchor?, side: AlbumPageSide? = nil,
+                    leftCount: Int? = nil, division: AlbumSpreadDivision? = nil) -> [(spread: AlbumSpread, cost: Double)] {
             guard count > 0 else { return [] }
+            // ⅓-⅔ o ⅔-⅓: cada parte con sus fotos.
+            if side == nil, let division, division.isAsymmetric {
+                let options = divided(start: start, count: count, division: division, leftCount: leftCount)
+                if !options.isEmpty { return finish(options, limit: limit, anchor: anchor) }
+            }
             var options: [(layout: AlbumSpreadLayout, cost: Double)] = []
             let perPage = limit == 1 && anchor == nil ? 1 : 4
             // Pliego de una página: solo esa página, sin cruzar el lomo (la otra va pegada a la tapa).
@@ -711,7 +743,7 @@ public enum AlbumAutoLayout {
                 return finish(options, limit: limit, anchor: anchor)
             }
             // Cada página por su lado: se prueban todos los puntos de corte entre las dos.
-            for left in 0...count where left <= maxPerPage && count - left <= maxPerPage {
+            for left in 0...count where division != .whole && left <= maxPerPage && count - left <= maxPerPage && (leftCount == nil || left == leftCount) {
                 let lOptions: [(block: AlbumBlock?, cost: Double)] = left == 0 ? [(nil, blankPageCost)]
                     : pages(start: start, count: left).prefix(perPage).map { ($0.block, $0.cost) }
                 let rOptions: [(block: AlbumBlock?, cost: Double)] = count - left == 0 ? [(nil, blankPageCost)]
@@ -720,8 +752,8 @@ public enum AlbumAutoLayout {
                     for ro in rOptions { options.append((.pages(left: lo.block, right: ro.block), lo.cost + ro.cost)) }
                 }
             }
-            // El pliego entero, cruzando el lomo con una o varias fotos.
-            if count <= maxFullSpread {
+            // El pliego entero, cruzando el lomo con una o varias fotos (no si se han pedido por página).
+            if count <= (division == .whole ? maxPerPage * 2 : maxFullSpread) && leftCount == nil && division != .pages {
                 let items = Array(photos[start..<start + count])
                 let content = spec.spreadContent
                 for candidate in AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true) {
@@ -886,7 +918,17 @@ public enum AlbumAutoLayout {
                 }
             }
             all.sort { $0.cost < $1.cost }
-            let top = Array(all.prefix(24))
+            // Sin repetidas antes de quedarse con las mejores: con «mantener las proporciones»
+            // muchas candidatas acaban ajustadas a la misma forma y llenaban la lista.
+            var seen = Set<[Int]>()
+            var top: [(block: AlbumBlock, cost: Double)] = []
+            for option in all {
+                let shape = option.block.cellRects(in: content, gap: spec.gapMM)
+                    .flatMap { [$0.rect.minX, $0.rect.minY, $0.rect.width, $0.rect.height].map { Int($0.rounded()) } }
+                guard seen.insert(shape).inserted else { continue }
+                top.append(option)
+                if top.count >= 24 { break }
+            }
             pageCache[key] = top
             return top
         }

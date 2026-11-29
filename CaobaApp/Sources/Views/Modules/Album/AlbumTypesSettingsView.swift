@@ -7,8 +7,28 @@ struct AlbumTypesSettingsView: View {
     @State private var store = AlbumTypeStore.shared
     @State private var selection: UUID?
     @State private var confirmDelete: AlbumType?
+    /// Arriba: los tipos de álbum o las plantillas propias.
+    @State private var showTemplates = false
 
     var body: some View {
+        VStack(spacing: 0) {
+            Picker("", selection: $showTemplates) {
+                Text("Tipos de álbum").tag(false)
+                Text("Mis plantillas").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(.top, 16)
+            if showTemplates {
+                AlbumUserTemplatesSettingsView()
+            } else {
+                types
+            }
+        }
+    }
+
+    private var types: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(spacing: 0) {
                 List(selection: $selection) {

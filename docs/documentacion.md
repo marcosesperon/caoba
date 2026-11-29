@@ -335,6 +335,44 @@ Maqueta de álbumes de fotos por **pliegos** (la doble página abierta: un álbu
   - La foto de la casilla seleccionada en el pliego en grande lleva un borde del color de la app (`AlbumWorkspace.selectedCell`, que copia el editor). Abajo, un control como el de Finder cambia el tamaño de las miniaturas, de 50 a 160 pt, y se recuerda en `album.thumbSize`.
   - El panel va de arriba abajo a la izquierda; la fila de pliegos, solo debajo del pliego en grande.
   - Para capturas: `--state album.exclude=N,M` saca esas fotos de la lista, `album.exchange=A,B` suelta la A encima de la B y `album.listgap=N,G` suelta la N en el hueco G (en el pliego de la foto de antes). `album.stripdrop` sigue funcionando.
+- **División del pliego** (2026-11-29): `AlbumSpread.division` (`AlbumSpreadDivision`), en el menú «División» de la pastilla del lomo:
+  - **Automática** (`nil`): el reparto elige página a página o cruzando el lomo.
+  - **Hoja entera**: solo composiciones que cruzan el lomo.
+  - **Dos páginas (1:1)**: solo página a página.
+  - **⅓-⅔ y ⅔-⅓**: `.full` con dos columnas en la raíz (`AlbumSpec.partRects`, `AlbumSpreadLayout.divided`). Cada parte se compone con sus fotos (`Planner.part`, que cuida el lomo en la grande); la línea entre las dos no se arrastra. Cada parte tiene su pastilla, con número de fotos, otras composiciones (`partOptions`), ajustar y plantilla.
+  - El reparto, las otras composiciones, el número de fotos y las plantillas respetan la división. Una composición que no la cumple la devuelve a automática.
+  - Para capturas: `--state album.division=whole|pages|oneThird|twoThirds|auto`.
+- **Revisión antes de exportar** (2026-11-29): `AlbumReview.items(in:missing:pixels:spreads:)` reúne, de más grave a menos:
+  - fotos que no se encuentran;
+  - ampliación (por debajo de 200 o de 150 ppp);
+  - caras en el corte o en el lomo;
+  - pliegos o páginas en blanco y casillas vacías;
+  - fotos sin colocar y número de pliegos distinto del fijado (estos dos, solo con el álbum entero).
+  - La hoja (`AlbumReviewSheet`) sale al exportar si hay algo, con «Exportar igualmente», y con el botón «Revisar» cuando se quiera. Pulsar un aviso lleva a su pliego con su casilla elegida (`AlbumWorkspace.goTo`).
+  - Para capturas: `--state album.review=1`.
+- **Mover y duplicar pliegos, y todo el álbum** (2026-11-29):
+  - **Mover**: arrastra la miniatura de un pliego (o un pliego en la cuadrícula) sobre otro y se pone delante, con sus fotos; en el «+» del final va al final. `AlbumDocument.movingSpread(from:to:)`: candado en el movido y la tira en el nuevo orden. `canMoveSpread` impide mover el primero y el último de una página. Se arrastra «spread:<número>» (`SpreadDropTarget.payload`).
+  - **Duplicar**: «Duplicar pliego» en el menú de la miniatura o de la cuadrícula (`duplicatingSpread(at:)`): la misma composición detrás, vacía y con candado.
+  - **Todo el álbum** (`AlbumSpreadGrid`): «Todo el álbum» en la fila del pliego (`AlbumWorkspace.showAllSpreads`). Cuadrícula con número, fotos, casillas vacías, candado y avisos de cada pliego; tamaño con el control de abajo (`album.gridSize`); doble clic vuelve al editor.
+  - Para capturas: `--state album.movespread=A,B`, `album.duplicate=N` y `album.grid=1`.
+- **Plantillas propias** (2026-11-29): se guardan en la app (`AlbumTemplateStore`, preferencia `caoba.album.userTemplates`) y valen para cualquier álbum. Se gestionan en Ajustes › Álbumes › Mis plantillas (renombrar, borrar, exportar e importar en JSON).
+  - **De composición** (`AlbumCompositionTemplate`): la forma de una página o del pliego entero (también una libre), sin fotos, con separación y sangre.
+    - Se guarda en «Plantilla…» › «Guardar esta composición…» (`AlbumWorkspace.saveComposition`).
+    - Sale arriba en «Mis plantillas» si tiene el mismo número de fotos y es de la misma parte (`applyComposition`).
+    - Un pliego libre se adapta al tamaño del álbum (`scaledFree`).
+  - **De álbum** (`AlbumTemplate`): medidas, portada y, por pliego, composición, fotos por página y opciones.
+    - Se guarda en el menú del álbum › «Guardar como plantilla de álbum…».
+    - Se aplica en un álbum ya hecho con «Aplicar plantilla de álbum…» (`applyAlbumTemplate`), o al crearlo con «Nuevo álbum» › «Partir de una plantilla» (`create(named:template:)`, que guarda `AlbumDocument.pendingTemplate` hasta que entran fotos).
+    - `AlbumTemplate.apply(to:)`: las fotos en orden; una foto que no encaja cambia la composición de su pliego por la mejor con el mismo número; las que sobran van a pliegos nuevos; los pliegos de la plantilla llevan candado; se respetan los pliegos con candado y fotos del álbum.
+  - Para capturas: `--state album.templateflow=1` (guarda el álbum como plantilla, crea otro desde ella y le mete todas las fotos) y `album.compflow=1` (guarda la página izquierda y la aplica a otro pliego).
+- **Pastillas sobre el pliego y fila del pliego más sencilla** (2026-11-29):
+  - **Pastilla de página** (`AlbumPagePills`): al pasar el ratón por una página sale abajo, en su centro, «− N +» (`AlbumWorkspace.setPageCount`), ‹ › por sus mejores composiciones con «2/8», «al azar», «Ajustar a las fotos» de esa página (`fitToPhotos(forSpread:place:)`) y «Plantilla…» ya en esa página.
+  - **Pastilla del lomo**: «Pliego entero» con las composiciones que cruzan el lomo (`spineOptions`). Si el pliego ya cruza, tiene además «− N +» (total) y «Separar en páginas» (`separateIntoPages`). En un pliego libre, sus ‹ › vuelven a una rejilla.
+  - **Motor**: `AlbumSpread.leftCount` (fotos de la página izquierda) hace que el reparto, `composed` y `emptyLayouts` solo prueben composiciones página a página con ese número. `AlbumAutoLayout.pageOptions(_:side:document:)` da las otras composiciones de una página (sus mismas fotos y casillas vacías), y `replacingPage` las pone sin tocar la otra.
+  - **Barra de la casilla elegida** (`AlbumCellToolbar`): «Igualar», menú «Casilla» y «Encuadrar».
+  - **Fila de abajo**: ‹ Pliego N de M ›, botón «Pliego» (`AlbumSpreadOptions`: candado, sangre, separación, proporciones y libre) con sus iconos de estado, reglas y estado.
+  - **Miniaturas**: «+» al final, y «Añadir pliego detrás» / «Quitar pliego» en su menú.
+  - Para capturas: `--state album.pills=left|right|spine` deja una pastilla a la vista, `album.select=N` elige la casilla N, `album.pagecount=left|right,N` cambia las fotos de una página, `album.pageshuffle=left|right` pone otra composición en una página y `album.options=1` abre el panel «Pliego».
 - **De dónde salen las fotos de cada álbum** (2026-11-29): cada álbum tiene su propia lista. Nace con los JPG de la sesión y se puede cambiar con el menú de la carpeta de la lista.
   - **Rutas** (`AlbumPhotoRef`): cada foto se guarda respecto a la carpeta de JPG. Una foto de esa carpeta es solo su nombre; una de dentro de la sesión, `Selección/x.jpg` o `../Álbum/Ana/Fotos añadidas/x.jpg`; una enlazada fuera, su ruta completa. `AlbumPhotoRef.url(foto, base:)` da el fichero y `ref(for:base:root:)` lo que se guarda. `AlbumWorkspace.url(of:)` lo hace con la carpeta de la ventana.
   - **Seguir a los JPG** (`AlbumDocument.listFollowsFolder`): mientras sea verdadero, las fotos nuevas de la carpeta entran solas en la lista. «Quitar de la lista» (`removeFromList`, menú o tecla Borrar con la foto elegida), «Vaciar la lista» (`clearList`) y cargar lo ponen a falso. «Volver a los JPG de la sesión» (`followSessionJPG`) lo pone a verdadero.

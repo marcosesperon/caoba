@@ -40,6 +40,8 @@ struct SpreadEditorCanvas: View {
     /// Pliego libre: marco que se mueve o se estira, cómo era al empezar y dónde se ha imantado.
     @State var freeDrag: FreeDrag?
     @State var freeSnap = AlbumFreeSnap()
+    /// Dónde está el ratón sobre el lienzo, para enseñar la pastilla de esa página o del lomo.
+    @State private var hoverPoint: CGPoint?
     /// Reglas en cm arriba y a la izquierda (se enseñan u ocultan desde la fila del pliego).
     @AppStorage(SpreadRulers.preferenceKey) private var showRulers = true
 
@@ -66,6 +68,9 @@ struct SpreadEditorCanvas: View {
                 SpreadRulers(spec: spec)
             }
         }
+        // Los globos de ayuda de las pastillas y de la barra de la casilla (rojos y rápidos, como
+        // los de la fila de abajo), por fuera del recorte del pliego.
+        .caobaTipHost()
     }
 
     private var canvas: some View {
@@ -129,6 +134,22 @@ struct SpreadEditorCanvas: View {
                         if layout.isFree { freeEmptyHint } else { emptyHint }
                     }
                     .frame(width: geo.size.width, height: geo.size.height)
+                }
+                // Mientras no se arrastra ni se encuadra nada: la barra de la casilla elegida y la
+                // pastilla de la página (o del lomo) que hay bajo el ratón.
+                if !isCover && croppingCell == nil && activeGuide == nil && freeDrag == nil {
+                    if !layout.isFree, let id = selectedCell, let frame = frames.first(where: { $0.id == id }) {
+                        AlbumCellToolbar(cell: id, rect: frame.rect, spreadIndex: spreadIndex, layout: layout, spec: spec) {
+                            croppingCell = id
+                        }
+                    }
+                    AlbumPagePills(geometry: g, spreadIndex: spreadIndex, spread: spread, spec: spec, glued: glued, hover: hoverPoint)
+                }
+            }
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let point): hoverPoint = point
+                case .ended: hoverPoint = nil
                 }
             }
             // La foto entera del encuadre no se sale del sitio del pliego.
@@ -299,7 +320,8 @@ struct SpreadEditorCanvas: View {
 
     /// Nombre de la foto de lo que se suelta («album:<foto>» o «folder:<foto>»).
     static func photo(from items: [String]) -> String? {
-        guard let item = items.first else { return nil }
+        // Solo fotos («album:» o «folder:»): un pliego arrastrado («spread:») no es una foto.
+        guard let item = items.first, item.hasPrefix("album:") || item.hasPrefix("folder:") else { return nil }
         let photo = String(item.drop(while: { $0 != ":" }).dropFirst())
         return photo.isEmpty ? nil : photo
     }
@@ -371,7 +393,7 @@ struct SpreadEditorCanvas: View {
         // Mientras se arrastra, las zonas sensibles son las del pliego de antes: así la guía no
         // desaparece debajo del ratón (el lomo, por ejemplo, deja de ser guía al juntar páginas).
         let base = dragBase ?? spread.layout
-        ForEach(base.guides(spec)) { guide in
+        ForEach(base.guides(spec, division: spread.division)) { guide in
             guideHandle(guide, base: base, geometry: g)
         }
     }

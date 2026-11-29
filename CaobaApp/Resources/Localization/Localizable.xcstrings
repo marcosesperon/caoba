@@ -1,6 +1,1136 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Cómo se divide el pliego: automática, hoja entera, dos páginas, o un tercio y dos tercios. Se conserva la composición de ahora si se puede" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How the spread is divided: automatic, whole sheet, two pages, or one third and two thirds. The current layout is kept when possible"
+          }
+        }
+      }
+    },
+    "Cómo se divide el pliego: automática, hoja entera, dos páginas, o un tercio y dos tercios. El pliego se queda como está hasta que pidas otra composición con ‹ › o al azar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How the spread is divided: automatic, whole sheet, two pages, or one third and two thirds. The spread stays as it is until you ask for another layout with ‹ › or at random"
+          }
+        }
+      }
+    },
+    "Parte izquierda" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left part"
+          }
+        }
+      }
+    },
+    "Parte derecha" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right part"
+          }
+        }
+      }
+    },
+    "Automática" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic"
+          }
+        }
+      }
+    },
+    "Hoja entera" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whole sheet"
+          }
+        }
+      }
+    },
+    "Dos páginas iguales (1:1)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two equal pages (1:1)"
+          }
+        }
+      }
+    },
+    "⅓ a la izquierda, ⅔ a la derecha" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⅓ on the left, ⅔ on the right"
+          }
+        }
+      }
+    },
+    "⅔ a la izquierda, ⅓ a la derecha" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⅔ on the left, ⅓ on the right"
+          }
+        }
+      }
+    },
+    "División" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Division"
+          }
+        }
+      }
+    },
+    "Cómo se divide el pliego: automática, hoja entera, dos páginas, o un tercio y dos tercios" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How the spread is divided: automatic, whole sheet, two pages, or one third and two thirds"
+          }
+        }
+      }
+    },
+    "División del pliego" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spread division"
+          }
+        }
+      }
+    },
+    "Componer como pliego entero" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lay out as a whole spread"
+          }
+        }
+      }
+    },
+    "Compone el pliego de lado a lado, con la mejor composición que cruza el lomo (lo contrario de «Separar en páginas»)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lays the spread out edge to edge, with the best layout that crosses the spine (the opposite of “Split into pages”)"
+          }
+        }
+      }
+    },
+    "Revisar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review"
+          }
+        }
+      }
+    },
+    "Todo lo que conviene mirar antes de mandar el álbum al laboratorio" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything worth checking before sending the album to the lab"
+          }
+        }
+      }
+    },
+    "Revisión antes de exportar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review before exporting"
+          }
+        }
+      }
+    },
+    "Todo listo para exportar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All set to export"
+          }
+        }
+      }
+    },
+    "No hay fotos que falten ni que se amplíen demasiado, caras en peligro, casillas vacías ni fotos sin colocar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No missing or over-enlarged photos, faces at risk, empty cells or unplaced photos."
+          }
+        }
+      }
+    },
+    "Pulsa un aviso para ir a su pliego y arreglarlo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click a warning to go to its spread and fix it."
+          }
+        }
+      }
+    },
+    "Fotos que no se encuentran" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos not found"
+          }
+        }
+      }
+    },
+    "Su fichero no está (disco desconectado o fichero movido): saldrían en blanco." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Their file isn't there (drive disconnected or file moved): they would come out blank."
+          }
+        }
+      }
+    },
+    "Sus píxeles no llegan para imprimirlas a ese tamaño y pueden verse blandas. Por debajo de 200 ppp efectivos, en naranja; por debajo de 150, en rojo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They don't have enough pixels to print at that size and may look soft. Below 200 effective ppi, in orange; below 150, in red."
+          }
+        }
+      }
+    },
+    "Están a menos del margen de seguridad del borde (la guillotina puede llevárselas) o en la franja del lomo (se pierden en el pliegue)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They're within the safety margin of the edge (the trim may cut them) or on the spine strip (lost in the fold)."
+          }
+        }
+      }
+    },
+    "Casillas vacías y pliegos en blanco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empty cells and blank spreads"
+          }
+        }
+      }
+    },
+    "Saldrán en blanco en el álbum impreso." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They'll be blank in the printed album."
+          }
+        }
+      }
+    },
+    "El álbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The album"
+          }
+        }
+      }
+    },
+    "Fotos marcadas que no están en ningún pliego, o un número de pliegos distinto del fijado." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked photos that aren't in any spread, or a number of spreads different from the one set."
+          }
+        }
+      }
+    },
+    "Pliego en blanco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blank spread"
+          }
+        }
+      }
+    },
+    "Página izquierda en blanco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blank left page"
+          }
+        }
+      }
+    },
+    "Página derecha en blanco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blank right page"
+          }
+        }
+      }
+    },
+    "1 casilla vacía" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 empty cell"
+          }
+        }
+      }
+    },
+    "%lld casillas vacías" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld empty cells"
+          }
+        }
+      }
+    },
+    "%lld pliegos de %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld spreads of %2$lld"
+          }
+        }
+      }
+    },
+    "1 vacía" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 empty"
+          }
+        }
+      }
+    },
+    "%lld vacías" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld empty"
+          }
+        }
+      }
+    },
+    "Todo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All"
+          }
+        }
+      }
+    },
+    "Todos los pliegos en cuadrícula, para revisar el ritmo y reordenarlos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All spreads in a grid, to review the flow and reorder them"
+          }
+        }
+      }
+    },
+    "fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "photos"
+          }
+        }
+      }
+    },
+    "1 foto sin colocar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 unplaced photo"
+          }
+        }
+      }
+    },
+    "%lld fotos sin colocar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld unplaced photos"
+          }
+        }
+      }
+    },
+    "Arrastra un pliego sobre otro para ponerlo delante · doble clic para editarlo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag a spread onto another to put it in front · double-click to edit it"
+          }
+        }
+      }
+    },
+    "Volver al pliego en grande" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to the large spread"
+          }
+        }
+      }
+    },
+    "Tamaño de los pliegos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spread size"
+          }
+        }
+      }
+    },
+    "Hay una cara en el corte o en el lomo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There's a face at the trim or on the spine"
+          }
+        }
+      }
+    },
+    "Editar este pliego" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit this spread"
+          }
+        }
+      }
+    },
+    "Duplicar pliego" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate spread"
+          }
+        }
+      }
+    },
+    "Mover pliego" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move spread"
+          }
+        }
+      }
+    },
+    "Mis plantillas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My templates"
+          }
+        }
+      }
+    },
+    "Guardar esta composición…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save this layout…"
+          }
+        }
+      }
+    },
+    "Guarda la forma de esta parte (sin fotos) en «Mis plantillas», para usarla en cualquier álbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves the shape of this part (without photos) in “My templates”, to use in any album"
+          }
+        }
+      }
+    },
+    "Guardar esta composición" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save this layout"
+          }
+        }
+      }
+    },
+    "Se guarda la forma, la separación y si va a sangre, sin las fotos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shape, the gap and whether it's full-bleed are saved, without the photos."
+          }
+        }
+      }
+    },
+    "Borrar plantilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete template"
+          }
+        }
+      }
+    },
+    "Partir de" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start from"
+          }
+        }
+      }
+    },
+    "Un tipo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A type"
+          }
+        }
+      }
+    },
+    "Una plantilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A template"
+          }
+        }
+      }
+    },
+    "El álbum nace con las medidas y los pliegos de la plantilla. Las fotos que metas se colocan con ella; si sobran, van a pliegos nuevos al final." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The album starts with the template's measurements and spreads. The photos you add are placed with it; any extra go to new spreads at the end."
+          }
+        }
+      }
+    },
+    "Guardar como plantilla de álbum…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save as album template…"
+          }
+        }
+      }
+    },
+    "Aplicar plantilla de álbum…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply album template…"
+          }
+        }
+      }
+    },
+    "Guardar como plantilla de álbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save as album template"
+          }
+        }
+      }
+    },
+    "Se guardan las medidas, la portada y, de cada pliego, su composición, cuántas fotos lleva y sus opciones. Sin las fotos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The measurements, the cover and, for each spread, its layout, how many photos it has and its options are saved. Without the photos."
+          }
+        }
+      }
+    },
+    "Aplicar plantilla de álbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply album template"
+          }
+        }
+      }
+    },
+    "pliegos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "spreads"
+          }
+        }
+      }
+    },
+    "Rehace los pliegos sin candado: cada uno con su composición y su número de fotos, con las fotos del álbum en orden. Si una foto no encaja en su casilla, ese pliego toma la mejor composición con ese número. Si sobran fotos, van a pliegos nuevos al final." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redoes the unlocked spreads: each with its layout and number of photos, with the album's photos in order. If a photo doesn't fit its cell, that spread takes the best layout with that number. Extra photos go to new spreads at the end."
+          }
+        }
+      }
+    },
+    "Las medidas de la plantilla (%@) no son las de este álbum (%@): las composiciones se estirarán." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The template's measurements (%1$@) aren't this album's (%2$@): the layouts will be stretched."
+          }
+        }
+      }
+    },
+    "Sin plantillas propias" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No templates of your own"
+          }
+        }
+      }
+    },
+    "Guarda una composición desde «Plantilla…» en la pastilla de una página o del pliego, o el álbum entero desde el menú del álbum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save a layout from “Template…” in a page's or the spread's pill, or the whole album from the album menu."
+          }
+        }
+      }
+    },
+    "%lld pliegos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld spreads"
+          }
+        }
+      }
+    },
+    "Página" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page"
+          }
+        }
+      }
+    },
+    "Composiciones" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layouts"
+          }
+        }
+      }
+    },
+    "Renombrar plantilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename template"
+          }
+        }
+      }
+    },
+    "Plantillas de álbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Album templates"
+          }
+        }
+      }
+    },
+    "Plantillas exportadas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Templates exported"
+          }
+        }
+      }
+    },
+    "%lld plantillas importadas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld templates imported"
+          }
+        }
+      }
+    },
+    "No se pueden leer las plantillas de ese fichero" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't read the templates in that file"
+          }
+        }
+      }
+    },
+    "Tipos de álbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Album types"
+          }
+        }
+      }
+    },
+    "Mi composición" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My layout"
+          }
+        }
+      }
+    },
+    "Mi álbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My album"
+          }
+        }
+      }
+    },
+    "Vuelve a componer el pliego en dos páginas, con la mejor composición página a página" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lays the spread out again as two pages, with the best page-by-page layout"
+          }
+        }
+      }
+    },
+    "Fotos del pliego" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spread photos"
+          }
+        }
+      }
+    },
+    "Fotos de la página" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page photos"
+          }
+        }
+      }
+    },
+    "Otras formas de componer esta página con las mismas fotos, de mejor a peor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other ways to lay out this page with the same photos, best first"
+          }
+        }
+      }
+    },
+    "Al azar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At random"
+          }
+        }
+      }
+    },
+    "Mueve y amplía la foto dentro de su casilla (también con doble clic)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move and zoom the photo inside its cell (also with a double click)"
+          }
+        }
+      }
+    },
+    "Ajustar a las fotos: cada casilla con una proporción de copia y una foto adaptándose para llenar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fit to photos: each cell with a print ratio and one photo adapting to fill"
+          }
+        }
+      }
+    },
+    "Ajustar a las fotos: cada casilla con la proporción de su foto, sin cambiar la rejilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fit to photos: each cell with its photo's proportions, without changing the grid"
+          }
+        }
+      }
+    },
+    "Separar en páginas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split into pages"
+          }
+        }
+      }
+    },
+    "Cuántas fotos lleva: el pliego gana o pierde una (de los siguientes o hacia ellos)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How many photos it has: the spread gains or loses one (from or to the following ones)"
+          }
+        }
+      }
+    },
+    "Cuántas fotos lleva: el pliego gana o pierde una casilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How many photos it has: the spread gains or loses a cell"
+          }
+        }
+      }
+    },
+    "Otra composición del pliego entero, al azar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another layout for the whole spread, at random"
+          }
+        }
+      }
+    },
+    "Otra composición de esta página, al azar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another layout for this page, at random"
+          }
+        }
+      }
+    },
+    "Igualar: reparte a partes iguales la fila o columna de esta casilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equalize: splits this cell's row or column evenly"
+          }
+        }
+      }
+    },
+    "Casilla: dividir, fusionar, mover columna o fila, o quitarla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cell: split, merge, move column or row, or remove it"
+          }
+        }
+      }
+    },
+    "Encuadrar (también con doble clic)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frame (also with a double click)"
+          }
+        }
+      }
+    },
+    "Pliego" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spread"
+          }
+        }
+      }
+    },
+    "Candado, fotos a sangre, separación entre fotos, proporciones y pliego libre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock, full-bleed photos, gap between photos, proportions and free spread"
+          }
+        }
+      }
+    },
+    "Fotos a sangre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full-bleed photos"
+          }
+        }
+      }
+    },
+    "Fotos con margen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos with margin"
+          }
+        }
+      }
+    },
+    "Mantiene las proporciones de las fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keeps the photos' proportions"
+          }
+        }
+      }
+    },
+    "Este pliego" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This spread"
+          }
+        }
+      }
+    },
+    "«Repartir» y la cascada no lo tocan. Se pone solo al retocarlo a mano." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Lay out” and the cascade leave it alone. It's set automatically when you edit it by hand."
+          }
+        }
+      }
+    },
+    "Las fotos llegan hasta el filo. Desmarcada, quedan dentro del margen de seguridad." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos reach the edge. Unchecked, they stay inside the safety margin."
+          }
+        }
+      }
+    },
+    "Lo que se separan las fotos (de 0 a 10 mm). Empieza con la del álbum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How far apart the photos are (0 to 10 mm). Starts with the album's."
+          }
+        }
+      }
+    },
+    "Cada casilla con la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1) y solo una recortada para llenar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each cell with its photo's print ratio (2:3, 3:4, 4:5, 5:7 or 1:1) and only one cropped to fill."
+          }
+        }
+      }
+    },
+    "Ya es un pliego libre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already a free spread"
+          }
+        }
+      }
+    },
+    "Pasar a pliego libre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make it a free spread"
+          }
+        }
+      }
+    },
+    "Para volver a una rejilla, elige otra composición o una plantilla en la pastilla del pliego." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To go back to a grid, pick another layout or a template in the spread's pill."
+          }
+        }
+      }
+    },
+    "Sin rejilla: cada foto en un marco suelto que se mueve, se estira y puede salirse del pliego." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No grid: each photo in a loose frame that moves, stretches and can go past the spread."
+          }
+        }
+      }
+    },
+    "Añadir pliego detrás" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add spread after"
+          }
+        }
+      }
+    },
+    "Añadir un pliego al final: las fotos se reparten de nuevo (los que tienen candado no se tocan)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a spread at the end: photos are laid out again (locked ones aren't touched)"
+          }
+        }
+      }
+    },
+    "Añadir un pliego en blanco al final; las fotos se reparten al pulsar «Repartir»" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a blank spread at the end; photos are laid out when you press “Lay out”"
+          }
+        }
+      }
+    },
+    "Otra composición de la página" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another page layout"
+          }
+        }
+      }
+    },
     "Fotos del álbum" : {
       "localizations" : {
         "en" : {

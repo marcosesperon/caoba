@@ -67,6 +67,9 @@ public struct AlbumDocument: Codable, Sendable, Equatable {
     public var listFollowsFolder: Bool
     /// De dónde se cargó la lista cuando no sigue a la carpeta (para enseñarlo).
     public var listOrigin: AlbumListOrigin?
+    /// Álbum nuevo creado desde una plantilla, aún sin fotos: cuando entren, se colocan con ella
+    /// (y entonces se borra).
+    public var pendingTemplate: AlbumTemplate?
     public var spreads: [AlbumSpread]
     /// Análisis de cada foto de la tira (y de la portada), por nombre.
     public var info: [String: AlbumPhotoInfo]
@@ -104,6 +107,7 @@ public struct AlbumDocument: Codable, Sendable, Equatable {
         order = try c.decodeIfPresent([String].self, forKey: .order) ?? []
         listFollowsFolder = try c.decodeIfPresent(Bool.self, forKey: .listFollowsFolder) ?? true
         listOrigin = try c.decodeIfPresent(AlbumListOrigin.self, forKey: .listOrigin)
+        pendingTemplate = try c.decodeIfPresent(AlbumTemplate.self, forKey: .pendingTemplate)
         spreads = try c.decodeIfPresent([AlbumSpread].self, forKey: .spreads) ?? []
         info = try c.decodeIfPresent([String: AlbumPhotoInfo].self, forKey: .info) ?? [:]
         cover = try c.decodeIfPresent(AlbumSpread.self, forKey: .cover)

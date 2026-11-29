@@ -2,6 +2,15 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.37.0 — 2026-11-29
+
+- **Pastillas sobre el pliego**: al pasar el ratón por una página sale su pastilla: cuántas fotos lleva («− 3 +»), otras composiciones solo de esa página (‹ › y al azar), «Ajustar a las fotos» y «Plantilla…». En el centro, la del pliego entero. La parte a la que afecta queda marcada.
+- **División del pliego**: en la pastilla del pliego entero eliges automática, hoja entera, dos páginas, ⅓-⅔ o ⅔-⅓. Se guarda en el pliego y conserva la composición de ahora si se puede (dos páginas unidas en hoja entera, por ejemplo); si no, la recompone. En ⅓-⅔ cada parte tiene su pastilla.
+- **Fila del pliego más sencilla**: candado, sangre, separación, proporciones y pliego libre pasan al botón «Pliego». Igualar, la casilla y encuadrar salen junto a la casilla elegida.
+- **Plantillas propias**: guarda la composición de una página o del pliego desde «Plantilla…», o el álbum entero desde su menú, y úsalas en cualquier álbum, también al crear uno nuevo. Se gestionan, exportan e importan en Ajustes › Álbumes › Mis plantillas.
+- **Todo el álbum**: todos los pliegos en cuadrícula, con sus avisos, para revisar el ritmo. Los pliegos se mueven arrastrándolos (en la cuadrícula o en la fila) y se pueden duplicar.
+- **Revisión antes de exportar**: fotos que faltan o se amplían demasiado, caras en peligro, casillas vacías, fotos sin colocar y número de pliegos, en una hoja. Pulsando un aviso vas a su pliego. Sale al exportar si hay algo, y con el botón «Revisar».
+
 ## 3.36.0 — 2026-11-29
 
 - **Cada álbum con su propia lista de fotos**: nace con los JPG de la sesión, pero con el botón de la carpeta de la lista puedes cargar las fotos que lleven una etiqueta de Finder (con su color) o las de una carpeta, como la subcarpeta de la selección. También puedes volver a los JPG o vaciar la lista. Así, cada álbum de una misma sesión puede tener sus fotos.
