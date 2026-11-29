@@ -148,7 +148,7 @@ public enum AlbumExport {
             try Task.checkCancellation()
             guard let photo = entry.cell.photo else { continue }
             let target = pixelRect(entry.rect)
-            let url = folder.appendingPathComponent(photo)
+            let url = AlbumPhotoRef.url(photo, base: folder)
             let display = ImageIOHelpers.displaySize(of: url)
             let aspect = display?.aspectRatio ?? document.info[photo]?.aspect ?? 1.5
             let focus = entry.cell.focus ?? document.info[photo]?.focus ?? CGPoint(x: 0.5, y: 0.5)

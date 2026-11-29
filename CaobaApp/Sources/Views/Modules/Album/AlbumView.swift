@@ -331,6 +331,13 @@ private struct AlbumPhotoPicker: View {
     /// Tamaño de las miniaturas (pt), con el control de abajo, como en Finder. Se recuerda.
     @AppStorage("album.thumbSize") private var thumbSize = 70.0
     static let thumbSizes = 50.0...160.0
+    /// Foto elegida en la lista (pulsando en ella): con la tecla Borrar sale de la lista.
+    @State private var listSelected: String?
+    @FocusState private var listFocused: Bool
+    /// Lo que se va a cargar en la lista (abre el diálogo).
+    @State private var pendingLoad: AlbumPendingLoad?
+    /// Se están arrastrando ficheros desde Finder sobre la lista.
+    @State private var finderTargeted = false
 
     struct BoundaryDrop: Identifiable {
         let photo: String
@@ -363,8 +370,23 @@ private struct AlbumPhotoPicker: View {
         let selectedPhoto = album.selectedCell.flatMap { id in album.piece(album.selectedSpread)?.layout.cells.first { $0.id == id }?.photo }
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Fotos de la carpeta").font(.headline)
+                Text("Fotos del álbum").font(.headline)
                 Spacer()
+                // De dónde salen las fotos de la lista: cargar, volver a los JPG o vaciar.
+                Menu {
+                    Button("Cargar las fotos con la etiqueta…") { pendingLoad = AlbumPendingLoad(mode: .tag) }
+                    Button("Cargar una carpeta…") { pendingLoad = AlbumPendingLoad(mode: .folder) }
+                    Divider()
+                    Button("Volver a los JPG de la sesión") { album.followSessionJPG() }
+                        .disabled(document?.listFollowsFolder ?? true)
+                    Button("Vaciar la lista") { album.clearList() }
+                        .disabled(list.isEmpty)
+                } label: {
+                    Image(systemName: "folder.badge.plus")
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("Cargar fotos en la lista (una etiqueta de Finder o una carpeta), volver a los JPG de la sesión o vaciarla. También puedes arrastrar fotos desde Finder.")
                 Menu {
                     Button("Ordenar por nombre") { album.sortList(byDate: false) }
                     Button("Ordenar por fecha de disparo") { album.sortList(byDate: true) }
@@ -375,10 +397,17 @@ private struct AlbumPhotoPicker: View {
                 .fixedSize()
                 .disabled(list.isEmpty)
                 .help("Ordenar toda la lista (las fotos de pliegos con candado no se mueven)")
-                Button(inAlbum.count == appState.files.count && !inAlbum.isEmpty ? "Ninguna" : "Todas") { album.toggleAll() }
+                Button(inAlbum.count == list.count && !inAlbum.isEmpty ? "Ninguna" : "Todas") { album.toggleAll() }
                     .controlSize(.small)
+                    .disabled(list.isEmpty)
             }
-            Text("\(inAlbum.count) de \(appState.files.count) en el álbum · el círculo mete o saca la foto; arrástrala entre dos para llevarla a ese pliego, encima de otra para cambiarles el sitio, o a una casilla")
+            HStack(spacing: 4) {
+                Text("\(inAlbum.count) de \(list.count) en el álbum · \(originText(album.listOrigin))")
+                // Cargada por una etiqueta de color: su punto, como en Finder.
+                if case .tag(_, let color)? = album.listOrigin, color != 0 { FinderTagDot(color: color) }
+            }
+            .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            Text("El círculo mete o saca la foto; arrástrala entre dos para llevarla a ese pliego, encima de otra para cambiarles el sitio, o a una casilla")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ScrollViewReader { proxy in
@@ -389,7 +418,7 @@ private struct AlbumPhotoPicker: View {
                                 gap(index)
                                 thumbnail(name, url: files[name]?.url, chosen: inAlbum.contains(name),
                                           inSelected: spreadOf[name] == album.selectedSpread, fixed: fixed.contains(name),
-                                          unplaced: unplaced.contains(name), selected: selectedPhoto == name,
+                                          unplaced: unplaced.contains(name), selected: selectedPhoto == name || listSelected == name,
                                           spread: spreadOf[name], viewerIndex: files[name]?.index)
                             }
                             .id(name)
@@ -400,6 +429,34 @@ private struct AlbumPhotoPicker: View {
                         }
                     }
                     .padding(.vertical, 2)
+                }
+                .overlay {
+                    if list.isEmpty {
+                        Text("La lista está vacía. Carga una etiqueta o una carpeta con el botón de la carpeta, o arrastra fotos desde Finder.")
+                            .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            .padding()
+                    }
+                }
+                // Ficheros desde Finder: se añaden a la lista (con el diálogo).
+                .dropDestination(for: URL.self) { urls, _ in
+                    let files = urls.filter(\.isFileURL)
+                    guard !files.isEmpty else { return false }
+                    pendingLoad = AlbumPendingLoad(mode: .files(files))
+                    return true
+                } isTargeted: { finderTargeted = $0 }
+                .overlay {
+                    if finderTargeted {
+                        RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accentColor, lineWidth: 3)
+                    }
+                }
+                // Con una foto elegida en la lista, la tecla Borrar la quita de la lista.
+                .focusable()
+                .focused($listFocused)
+                .focusEffectDisabled()
+                .onDeleteCommand {
+                    guard let photo = listSelected else { return }
+                    listSelected = nil
+                    album.removeFromList([photo])
                 }
                 // Al cambiar de pliego, la lista va hasta sus fotos.
                 .onChange(of: album.selectedSpread) {
@@ -419,6 +476,9 @@ private struct AlbumPhotoPicker: View {
                     .help("Tamaño de las miniaturas")
                 Image(systemName: "photo").font(.system(size: 14)).foregroundStyle(.secondary)
             }
+        }
+        .sheet(item: $pendingLoad) { load in
+            AlbumLoadSheet(load: load) { pendingLoad = nil }
         }
         .sheet(item: $viewerTarget) { target in
             // En el visor, la casilla mete o saca la foto del álbum.
@@ -443,8 +503,18 @@ private struct AlbumPhotoPicker: View {
     private func thumbnail(_ name: String, url: URL?, chosen: Bool, inSelected: Bool, fixed: Bool,
                            unplaced: Bool, selected: Bool, spread: Int?, viewerIndex: Int?) -> some View {
         let album = appState.album
+        let missing = album.missingPhotos.contains(name)
         return ThumbnailView(url: url ?? folderURL(name), maxPixelSize: thumbSize > 100 ? 400 : 200, displaySize: thumbSize)
             .opacity(chosen ? 1 : 0.55)
+            .overlay {
+                // El fichero no está (disco desconectado, fichero movido…).
+                if missing {
+                    Image(systemName: "questionmark.folder.fill")
+                        .font(.system(size: 18))
+                        .foregroundStyle(.white, .red)
+                        .help(L("No se encuentra el fichero: \(name)"))
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 Button { album.toggle(name) } label: {
                     Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
@@ -499,9 +569,14 @@ private struct AlbumPhotoPicker: View {
             }
             .contentShape(Rectangle())
             // Pulsar en la foto lleva a su pliego; meterla o sacarla es solo con el círculo.
-            .onTapGesture { if let spread { album.selectedSpread = spread } }
+            .onTapGesture {
+                listSelected = name
+                listFocused = true
+                if let spread { album.selectedSpread = spread }
+            }
             .contextMenu {
                 Button(chosen ? "Quitar del álbum" : "Meter en el álbum") { album.toggle(name) }
+                Button("Quitar de la lista") { album.removeFromList([name]) }
             }
             .draggable((chosen ? "album:" : "folder:") + name)
             // Encima de otra foto: se cambian el sitio (ver `exchangeInList`).
@@ -512,7 +587,8 @@ private struct AlbumPhotoPicker: View {
             } isTargeted: { inside in
                 if inside { targetPhoto = name } else if targetPhoto == name { targetPhoto = nil }
             }
-            .help(unplaced ? L("\(name) · sin colocar: suéltala en una casilla o pulsa «Repartir»") : name)
+            .help(unplaced ? L("\(AlbumPhotoRef.displayName(name)) · sin colocar: suéltala en una casilla o pulsa «Repartir»")
+                           : (AlbumPhotoRef.displayName(name) == name ? name : "\(AlbumPhotoRef.displayName(name)) · \(name)"))
     }
 
     /// Franja fina delante de la foto `index` de la lista: soltar aquí la mete en el pliego de las
@@ -561,8 +637,20 @@ private struct AlbumPhotoPicker: View {
         }
     }
 
+    /// De dónde sale la lista, para la cabecera.
+    private func originText(_ origin: AlbumListOrigin?) -> String {
+        switch origin {
+        case .sessionJPG?: return L("JPG de la sesión")
+        case .folder(let name)?: return L("carpeta «\(name)»")
+        case .tag(let tag, _)?: return L("etiqueta «\(tag)»")
+        case .manual?: return L("fotos añadidas a mano")
+        case .mixed?: return L("varias procedencias")
+        case nil: return L("lista vacía")
+        }
+    }
+
     private func folderURL(_ name: String) -> URL {
-        (appState.sourceFolder ?? URL(fileURLWithPath: "/")).appendingPathComponent(name)
+        appState.album.url(of: name) ?? URL(fileURLWithPath: "/").appendingPathComponent(name)
     }
 
     /// En qué pliego está cada foto, para resaltar las del pliego que se ve.
@@ -659,7 +747,9 @@ private struct AlbumSpreadEditor: View {
                 || state["album.movecol"] != nil || state["album.gap"] != nil
                 || state["album.ratios"] != nil || state["album.stripdrop"] != nil
                 || state["album.fit"] != nil || state["album.template"] != nil || state["album.exclude"] != nil
-                || state["album.exchange"] != nil || state["album.listgap"] != nil else { return }
+                || state["album.exchange"] != nil || state["album.listgap"] != nil
+                || state["album.loadfolder"] != nil || state["album.loadtag"] != nil
+                || state["album.importfile"] != nil || state["album.removelist"] != nil else { return }
         // Se espera a que acaben el análisis y el reparto (y a que `album.spread` elija el pliego).
         try? await Task.sleep(for: .seconds(2))
         for _ in 0..<60 where appState.album.pendingAnalysis > 0 || appState.album.isRelayouting { try? await Task.sleep(for: .milliseconds(250)) }
@@ -797,6 +887,34 @@ private struct AlbumSpreadEditor: View {
             for n in numbers.split(separator: ",").compactMap({ Int($0) }) where list.indices.contains(n - 1) { album.toggle(list[n - 1]) }
             // Sacar una foto reparte de nuevo: se espera a que acabe (mientras, no se retoca).
             for _ in 0..<60 where album.isRelayouting { try? await Task.sleep(for: .milliseconds(250)) }
+        }
+        // Cargar en la lista, como con el diálogo (metiéndolas también en el álbum):
+        // `album.loadfolder=Carpeta,replace|add` (una subcarpeta de la de origen),
+        // `album.loadtag=Etiqueta[,replace]` (de la carpeta de origen) e `album.importfile=/ruta,copy|link`.
+        // `album.removelist=N` quita de la lista la foto N.
+        let waitRelayout = { for _ in 0..<60 where album.isRelayouting { try? await Task.sleep(for: .milliseconds(250)) } }
+        if let value = state["album.loadfolder"], let base = appState.sourceFolder {
+            let parts = value.split(separator: ",").map(String.init)
+            album.addToList(album.photos(inFolder: base.appendingPathComponent(parts[0])), replace: parts.last == "replace",
+                            include: true, origin: .folder(parts[0]))
+            await waitRelayout()
+        }
+        if let value = state["album.loadtag"], let base = appState.sourceFolder {
+            let parts = value.split(separator: ",").map(String.init)
+            let tag = parts[0]
+            let color = album.tags(inFolder: base).first { $0.name == tag }?.color ?? 0
+            album.addToList(album.photos(inFolder: base, tag: tag), replace: parts.last == "replace", include: true, origin: .tag(tag, color: color))
+            await waitRelayout()
+        }
+        if let value = state["album.importfile"] {
+            let parts = value.split(separator: ",").map(String.init)
+            album.addToList(album.importFiles([URL(fileURLWithPath: parts[0])], copy: parts.last == "copy"),
+                            replace: false, include: true, origin: .manual)
+            await waitRelayout()
+        }
+        if let n = state["album.removelist"].flatMap(Int.init), album.photoList.indices.contains(n - 1) {
+            album.removeFromList([album.photoList[n - 1]])
+            await waitRelayout()
         }
         // `album.exchange=A,B`: suelta la foto A de la lista encima de la B (como arrastrándola).
         if let pair = state["album.exchange"]?.split(separator: ",").compactMap({ Int($0) }), pair.count == 2 {

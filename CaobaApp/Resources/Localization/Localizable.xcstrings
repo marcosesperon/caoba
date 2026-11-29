@@ -1,6 +1,366 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Fotos del álbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Album photos"
+          }
+        }
+      }
+    },
+    "Cargar las fotos con la etiqueta…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load photos with tag…"
+          }
+        }
+      }
+    },
+    "Cargar una carpeta…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load a folder…"
+          }
+        }
+      }
+    },
+    "Volver a los JPG de la sesión" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to the session's JPGs"
+          }
+        }
+      }
+    },
+    "Vaciar la lista" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear the list"
+          }
+        }
+      }
+    },
+    "Cargar fotos en la lista (una etiqueta de Finder o una carpeta), volver a los JPG de la sesión o vaciarla. También puedes arrastrar fotos desde Finder." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load photos into the list (a Finder tag or a folder), go back to the session's JPGs or clear it. You can also drag photos from Finder."
+          }
+        }
+      }
+    },
+    "%lld de %lld en el álbum · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld in the album · %3$@"
+          }
+        }
+      }
+    },
+    "El círculo mete o saca la foto; arrástrala entre dos para llevarla a ese pliego, encima de otra para cambiarles el sitio, o a una casilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The circle adds or removes the photo; drag it between two to move it into that spread, onto another to swap places, or onto a cell"
+          }
+        }
+      }
+    },
+    "La lista está vacía. Carga una etiqueta o una carpeta con el botón de la carpeta, o arrastra fotos desde Finder." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list is empty. Load a tag or a folder with the folder button, or drag photos from Finder."
+          }
+        }
+      }
+    },
+    "No se encuentra" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not found"
+          }
+        }
+      }
+    },
+    "Quitar de la lista" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from list"
+          }
+        }
+      }
+    },
+    "JPG de la sesión" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "session JPGs"
+          }
+        }
+      }
+    },
+    "carpeta «%@»" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "folder “%@”"
+          }
+        }
+      }
+    },
+    "etiqueta «%@»" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tag “%@”"
+          }
+        }
+      }
+    },
+    "fotos añadidas a mano" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "photos added by hand"
+          }
+        }
+      }
+    },
+    "varias procedencias" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "several sources"
+          }
+        }
+      }
+    },
+    "lista vacía" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "empty list"
+          }
+        }
+      }
+    },
+    "Cargar las fotos con una etiqueta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load photos with a tag"
+          }
+        }
+      }
+    },
+    "Cargar una carpeta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load a folder"
+          }
+        }
+      }
+    },
+    "Añadir fotos a la lista" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add photos to the list"
+          }
+        }
+      }
+    },
+    "%lld fotos arrastradas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld photos dropped"
+          }
+        }
+      }
+    },
+    "Ninguna foto de esta carpeta tiene etiquetas de Finder." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No photo in this folder has Finder tags."
+          }
+        }
+      }
+    },
+    "Etiqueta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag"
+          }
+        }
+      }
+    },
+    "%lld fotos en la carpeta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld photos in the folder"
+          }
+        }
+      }
+    },
+    "La lista" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list"
+          }
+        }
+      }
+    },
+    "Añadir a la lista" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to the list"
+          }
+        }
+      }
+    },
+    "Sustituir la lista" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace the list"
+          }
+        }
+      }
+    },
+    "Las de fuera de la sesión" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Those outside the session"
+          }
+        }
+      }
+    },
+    "Copiar a la sesión" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy into the session"
+          }
+        }
+      }
+    },
+    "Enlazar donde están" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link where they are"
+          }
+        }
+      }
+    },
+    "Se copian a la carpeta del álbum: siguen ahí aunque desconectes el disco de origen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They're copied into the album folder: they stay there even if you disconnect the source drive."
+          }
+        }
+      }
+    },
+    "No ocupan más espacio, pero si mueves el fichero o el disco no está, la foto saldrá como no encontrada." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They take no extra space, but if you move the file or the drive isn't there, the photo will show as not found."
+          }
+        }
+      }
+    },
+    "Meterlas también en el álbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also add them to the album"
+          }
+        }
+      }
+    },
+    "Cargar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load"
+          }
+        }
+      }
+    },
+    "Fotos añadidas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added photos"
+          }
+        }
+      }
+    },
+    "No se puede copiar «%@»: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't copy “%1$@”: %2$@"
+          }
+        }
+      }
+    },
     "Tamaño de las miniaturas" : {
       "localizations" : {
         "en" : {

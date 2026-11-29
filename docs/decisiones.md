@@ -6680,3 +6680,83 @@ Un control deslizante en la parte de abajo de la lista de fotos para agrandar o 
 
 ### 6. Pendiente de comprobar
 - Borrar la sesión de muestra `~/Pictures/Estudio` (no existía antes de la captura).
+
+## 2026-11-29 — De dónde salen las fotos de cada álbum (análisis)
+
+### 1. La petición tal como se ha entendido
+Cada álbum tiene **su propia lista de fotos**, que guarda en el álbum de dónde sale cada una:
+- **Al crear el álbum**, la lista son los JPG de la sesión, sin marcar, como ahora. Mientras siga siendo esa lista tal cual, las fotos nuevas que aparezcan en la carpeta de JPG entran solas. En cuanto se vacía, se carga de otra parte o se quitan fotos, deja de seguir a los JPG.
+- **Dos niveles**, como ahora: la lista son las candidatas y el círculo las mete o saca del álbum. «Quitar de la lista» (menú o tecla Borrar) quita una foto del todo, y «Vaciar» deja la lista en blanco.
+- **Atajos para cargar**:
+  - «Cargar las fotos con la etiqueta…»: se elige la carpeta (por defecto la de JPG) y una de las etiquetas de Finder que tienen sus fotos.
+  - «Cargar una carpeta…»: por ejemplo, la subcarpeta de selección.
+  - Si la lista ya tiene fotos, pregunta «Añadir a la lista» o «Sustituir la lista». Las que salen dejan su casilla vacía o se reparte, como al sacar fotos.
+- **Arrastrar ficheros desde Finder** a la lista los añade. Si están fuera de la sesión, pregunta si se copian a la sesión (en la carpeta del álbum) o se enlazan donde están.
+- **Al cargar o arrastrar**, el mismo diálogo pregunta también si las fotos entran ya marcadas en el álbum.
+- **Varios álbumes de la misma sesión**: cada uno con su lista (una etiqueta, una subcarpeta o una mezcla).
+- **Dónde se guarda cada foto**: con su ruta. Relativa a la sesión si está dentro de ella (JPG, una subcarpeta…) y absoluta si está enlazada fuera. Una foto que no se encuentra (disco desconectado, fichero movido) se marca como no encontrada.
+- **Álbumes que ya existen**: su lista son los JPG de la sesión, como ahora.
+
+Confirmado: «si».
+
+### 2. Preguntas y respuestas
+- **Petición**: «por defecto, y es correcto, para generar un álbum usamos como base la carpeta origen de JPGs definida en la sesión. Pueden pasar varias cosas: las fotos no son todas, se marcan con una etiqueta en Finder; se crea una subcarpeta con la selección; podemos tener varias etiquetas o subcarpetas de selección para diferentes álbumes de la misma sesión. ¿Cómo podríamos plantearlo? Pensaba en que el listado de fotos del álbum se carga de los JPGs inicialmente, pero se puede vaciar o quitar fotos individuales y arrastrar archivos desde otras ubicaciones; eso almacenará en la info del álbum el origen de las fotos. ¿O qué se te ocurre?»
+- **¿Cómo se plantea?** Lista propia de cada álbum con atajos: nace con los JPG de la sesión; se puede vaciar, quitar fotos y arrastrar ficheros desde Finder; y «Cargar las fotos con la etiqueta…» y «Cargar una carpeta…» añaden o sustituyen. Descartadas: la lista propia solo a mano, y un origen fijo (carpeta + etiqueta) que no deja mezclar carpetas.
+- **¿Qué se hace con las fotos de fuera de la sesión que se arrastran?** Preguntar cada vez: copiarlas a la sesión (carpeta del álbum) o enlazarlas donde están. Descartadas: copiar siempre, o enlazar siempre.
+- **¿Dos niveles (en la lista / en el álbum) o uno?** Dos: la lista son las candidatas (de los JPG, una etiqueta, una carpeta o arrastradas) y el círculo las mete o saca del álbum; «Quitar de la lista» (menú o tecla Borrar) la quita del todo y «Vaciar» deja la lista en blanco. Descartado: un solo nivel, con la lista igual a las fotos del álbum.
+- **Al cargar por etiqueta o carpeta con la lista llena, ¿qué pasa?** Si la lista está vacía, se carga sin más. Si tiene fotos, pregunta «Añadir a la lista» o «Sustituir la lista» (las que salen dejan su casilla vacía o se reparte, como al sacar fotos). Descartadas: añadir siempre, o sustituir siempre.
+- **¿Las fotos que entran en la lista (etiqueta, carpeta o arrastradas) entran ya marcadas en el álbum?** «Preguntar». Se pregunta en el mismo diálogo de la carga (añadir/sustituir o copiar/enlazar), con la opción de meterlas también en el álbum. Descartadas: entrar siempre marcadas, o siempre sin marcar.
+- **¿Las fotos nuevas que aparecen en la carpeta de JPG entran solas en la lista?** Solo mientras la lista siga a los JPG (nunca vaciada, ni cargada de otra parte, ni con fotos quitadas); en cuanto cambia, deja de seguirlos. Descartadas: nunca solas, o siempre.
+- **¿Dónde busca «Cargar las fotos con la etiqueta…»?** En una carpeta que se elige, que por defecto es la de JPG («3) por defecto la carpeta de JPG»). Descartadas: buscar en toda la sesión, o solo en la carpeta de JPG sin poder cambiarla.
+
+### 3. Fuentes analizadas
+- `AlbumWorkspace.swift`: las fotos salen de `window.files`, que es la carpeta de origen de la ventana (`sourceFolder`). Las miniaturas, el análisis, el pliego y la exportación hacen `sourceFolder.appendingPathComponent(nombre)`.
+- `AlbumDocument`: `photos` y `order` guardan solo nombres de fichero.
+- La app no lee hoy etiquetas de Finder (`tagNames`).
+
+- **Durante el desarrollo**: «ten en cuenta las etiquetas de color de Finder». Las etiquetas de color (Rojo, Verde…) ya salían, porque son etiquetas como las demás, pero sin su color. Se lee el color del atributo que guarda Finder y se enseña con su punto en el diálogo y en la cabecera.
+
+### 4. Decisiones
+- **Cada foto se guarda por su ruta respecto a la carpeta de JPG** (`AlbumPhotoRef`): el nombre solo si está en ella (los álbumes de antes valen tal cual), `Sub/x.jpg` o `../Otra/x.jpg` si está en la sesión, y la ruta completa si se enlaza fuera. La sesión es la carpeta de encima de la de álbumes. Así no cambia nada de lo que ya maneja nombres (tira, pliegos, análisis, info), y donde se abría el fichero ahora se usa `AlbumPhotoRef.url` (9 sitios: miniaturas, pliego, encuadre, análisis y exportación).
+- **`AlbumDocument.listFollowsFolder`** (por defecto sí): mientras siga a los JPG, la lista es la de siempre (`AlbumOrder.list` con la carpeta). Si no, es exactamente `order`. Quitar, vaciar o cargar lo pone a falso; «Volver a los JPG de la sesión» lo pone a verdadero y saca del álbum las fotos de otras carpetas.
+- **`AlbumDocument.listOrigin`** (`AlbumListOrigin`: JPG, carpeta, etiqueta con su color, a mano o varias) es lo que se enseña en la cabecera. Al añadir fotos de otra procedencia pasa a «varias»; si no entra ninguna nueva, se queda como estaba.
+- **Fotos de otras carpetas**: el formato y la fecha se leen una vez por fichero (`FolderScanner.scanFile`) y se juntan con los de la carpeta (`folderFiles`), así el reparto, los ppp y la exportación las tratan igual. Las que no están van a `missingPhotos`: en la lista llevan un icono de carpeta con interrogación y en su casilla, «No se encuentra».
+- **Una sola función para cargar** (`addToList`): añade al final o sustituye (las que salen de la lista salen del álbum) y, si se pide, las mete en el álbum en su sitio. La usan los tres caminos: etiqueta (`photos(inFolder:tag:)`), carpeta (`photos(inFolder:)`) y ficheros de Finder (`importFiles`, que copia a `Álbum/<nombre>/Fotos añadidas` sin pisar nombres, o enlaza).
+- **Etiquetas con color**: se lee el atributo `com.apple.metadata:_kMDItemUserTags` («Nombre\nColor»); si no se puede, `tagNames` sin color. En el diálogo, primero las de color en el orden de Finder.
+- **Comprobado con ganchos y el JSON guardado**:
+  - etiqueta «Ana» añadida: entran sus tres fotos en el álbum;
+  - una foto de fuera enlazada: queda con su ruta completa;
+  - quitar de la lista: la lista deja de seguir a los JPG;
+  - «Selección» sustituyendo la lista: lista y álbum con sus cuatro fotos;
+  - una foto de fuera copiada: queda en `Álbum/…/Fotos añadidas` con ruta relativa;
+  - etiqueta «Rojo» (color 6) sustituyendo la lista: la cabecera enseña «etiqueta «Rojo»» con su punto rojo.
+
+### 5. Alternativas descartadas
+- **Un origen fijo por álbum** (carpeta + etiqueta) que se relee solo: descartado por el usuario, porque no deja mezclar ni quitar fotos sueltas.
+- **Guardar las rutas relativas a la sesión** en vez de a la carpeta de JPG: habría que convertir todos los álbumes de antes, que guardan solo el nombre.
+- **Buscar la etiqueta en toda la sesión**: el usuario prefirió elegir la carpeta, con la de JPG por defecto.
+
+### 6. Pendiente de comprobar
+- **A mano**: el diálogo de carga (etiqueta y carpeta), arrastrar ficheros desde Finder, la tecla Borrar y el menú «Quitar de la lista». Con ganchos solo se han probado las funciones.
+- **La lupa** (ver en grande) solo está en las fotos de la carpeta de JPG, porque el visor trabaja con la lista de la carpeta.
+- **Durante las pruebas** apareció en la carpeta temporal de pruebas un álbum «N2» (tipo «A30x25», 33 fotos «Navidad 2026 - Marina»), que no era de las pruebas: seguramente lo guardó la app de desarrollo del usuario apuntando a esa carpeta. No se tocó.
+
+## 2026-11-29 — Publicar la versión 3.36.0
+
+### 1. La petición tal como se ha entendido
+«commit, push y release», con la lista propia de cada álbum (etiquetas de Finder con su color, carpetas, arrastrar desde Finder, quitar de la lista y fotos no encontradas).
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `CHANGELOG.md`, `README.md`, `project.yml` y `CaobaCore.swift`.
+
+### 4. Decisiones
+- Versión 3.36.0, una menor (funciones nuevas), con cuatro puntos en el CHANGELOG y un punto nuevo en el apartado del Álbum del README. La web no cambia: su captura del Álbum sigue valiendo.
+
+### 5. Alternativas descartadas
+- Ninguna.
+
+### 6. Pendiente de comprobar
+- Nada.

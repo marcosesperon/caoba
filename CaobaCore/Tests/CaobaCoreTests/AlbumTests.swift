@@ -1370,4 +1370,44 @@ final class AlbumTests: XCTestCase {
         let old = try JSONSerialization.data(withJSONObject: json)
         XCTAssertEqual(try JSONDecoder().decode(AlbumDocument.self, from: old).order, [])
     }
+
+    // MARK: - De dónde salen las fotos (rutas)
+
+    func testPhotoRefsAreRelativeInsideTheSessionAndFullOutside() {
+        let session = URL(fileURLWithPath: "/Fotos/2026-11-15 Ana")
+        let base = session.appendingPathComponent("JPG")
+        // En la carpeta de JPG: solo el nombre (como en los álbumes de antes).
+        XCTAssertEqual(AlbumPhotoRef.ref(for: base.appendingPathComponent("a.jpg"), base: base, root: session), "a.jpg")
+        // En una subcarpeta o en otra carpeta de la sesión: ruta relativa.
+        XCTAssertEqual(AlbumPhotoRef.ref(for: base.appendingPathComponent("Selección/b.jpg"), base: base, root: session), "Selección/b.jpg")
+        XCTAssertEqual(AlbumPhotoRef.ref(for: session.appendingPathComponent("Álbum/Ana/Fotos añadidas/c.jpg"), base: base, root: session),
+                       "../Álbum/Ana/Fotos añadidas/c.jpg")
+        // Fuera de la sesión: la ruta completa.
+        XCTAssertEqual(AlbumPhotoRef.ref(for: URL(fileURLWithPath: "/Otro/d.jpg"), base: base, root: session), "/Otro/d.jpg")
+        // Y de vuelta al fichero.
+        XCTAssertEqual(AlbumPhotoRef.url("../Álbum/Ana/x.jpg", base: base).path, "/Fotos/2026-11-15 Ana/Álbum/Ana/x.jpg")
+        XCTAssertEqual(AlbumPhotoRef.url("/Otro/d.jpg", base: base).path, "/Otro/d.jpg")
+        XCTAssertEqual(AlbumPhotoRef.displayName("Selección/b.jpg"), "b.jpg")
+        XCTAssertTrue(AlbumPhotoRef.isLinked("/Otro/d.jpg"))
+        XCTAssertFalse(AlbumPhotoRef.isLinked("Selección/b.jpg"))
+    }
+
+    func testPhotoListSortsByFileNameWhateverTheFolder() {
+        XCTAssertTrue(AlbumOrder.byName("Selección/a2.jpg", "a10.jpg"))
+        XCTAssertFalse(AlbumOrder.byName("b.jpg", "../Otra/a.jpg"))
+    }
+
+    func testAlbumDocumentFollowsTheFolderUnlessSaidOtherwise() throws {
+        var doc = AlbumDocument(typeName: "Prueba", spec: spec)
+        XCTAssertTrue(doc.listFollowsFolder)
+        doc.listFollowsFolder = false
+        let data = try JSONEncoder().encode(doc)
+        XCTAssertFalse(try JSONDecoder().decode(AlbumDocument.self, from: data).listFollowsFolder)
+        // Los de antes, sin el campo, siguen a la carpeta.
+        var json = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        json["listFollowsFolder"] = nil
+        XCTAssertTrue(try JSONDecoder().decode(AlbumDocument.self, from: JSONSerialization.data(withJSONObject: json)).listFollowsFolder)
+        // Sin seguirla, la lista es la guardada (la carpeta no añade nada).
+        XCTAssertEqual(AlbumOrder.list(order: ["b", "Sel/a"], photos: ["Sel/a"], folder: ["b", "Sel/a"]), ["b", "Sel/a"])
+    }
 }

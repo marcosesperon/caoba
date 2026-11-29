@@ -2,6 +2,13 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.36.0 — 2026-11-29
+
+- **Cada álbum con su propia lista de fotos**: nace con los JPG de la sesión, pero con el botón de la carpeta de la lista puedes cargar las fotos que lleven una etiqueta de Finder (con su color) o las de una carpeta, como la subcarpeta de la selección. También puedes volver a los JPG o vaciar la lista. Así, cada álbum de una misma sesión puede tener sus fotos.
+- **Arrastrar fotos desde Finder** a la lista las añade. Si están fuera de la sesión, eliges si se copian a la carpeta del álbum o se enlazan donde están.
+- **Quitar de la lista**: desde el menú de la foto, o eligiéndola y pulsando Borrar.
+- **Fotos que no se encuentran**: si un disco no está o un fichero se ha movido, la foto se marca en la lista y en su casilla.
+
 ## 3.35.0 — 2026-11-29
 
 - **Fotos de la carpeta y tira del álbum, en una sola lista**: el panel de la izquierda enseña todas las fotos de la carpeta en el orden del álbum. Las que no están en él se ven atenuadas en su sitio. El círculo mete o saca la foto, y pulsar en ella lleva a su pliego. Arrastrando entre dos fotos, entra en ese pliego; encima de otra, se cambian el sitio. Un álbum nuevo empieza por nombre, y el menú de las flechas lo ordena por nombre o por fecha. La tira de abajo desaparece y el pliego gana alto.

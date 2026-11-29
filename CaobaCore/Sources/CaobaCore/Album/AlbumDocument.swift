@@ -32,6 +32,21 @@ public struct AlbumPhotoInfo: Codable, Sendable, Equatable {
 
 /// Un álbum de la sesión: sus medidas (copiadas del tipo al crearlo), la tira de fotos en orden
 /// y los pliegos. Se guarda en `Álbum/<nombre>/<nombre>.caobaalbum`.
+/// De dónde sale la lista de fotos de un álbum.
+public enum AlbumListOrigin: Codable, Sendable, Equatable {
+    /// La carpeta de JPG de la sesión (lo de siempre).
+    case sessionJPG
+    /// Una carpeta (su nombre), p. ej. la subcarpeta de la selección.
+    case folder(String)
+    /// Las fotos con una etiqueta de Finder (con su color de Finder: 0 sin color, 1 gris, 2 verde,
+    /// 3 morado, 4 azul, 5 amarillo, 6 rojo, 7 naranja).
+    case tag(String, color: Int = 0)
+    /// Arrastradas desde Finder.
+    case manual
+    /// De varias de las anteriores.
+    case mixed
+}
+
 public struct AlbumDocument: Codable, Sendable, Equatable {
     public static let fileExtension = "caobaalbum"
     public static let currentVersion = 1
@@ -46,6 +61,12 @@ public struct AlbumDocument: Codable, Sendable, Equatable {
     /// álbum (la tira es esta lista sin las que no están). Vacía en los álbumes de antes: se rehace
     /// con `AlbumOrder.list`.
     public var order: [String]
+    /// La lista sigue a la carpeta de JPG: las fotos nuevas que aparecen en ella entran solas. Deja
+    /// de seguirla en cuanto se vacía, se carga de otra parte o se quita una foto; entonces la lista
+    /// es exactamente `order`.
+    public var listFollowsFolder: Bool
+    /// De dónde se cargó la lista cuando no sigue a la carpeta (para enseñarlo).
+    public var listOrigin: AlbumListOrigin?
     public var spreads: [AlbumSpread]
     /// Análisis de cada foto de la tira (y de la portada), por nombre.
     public var info: [String: AlbumPhotoInfo]
@@ -65,6 +86,7 @@ public struct AlbumDocument: Codable, Sendable, Equatable {
         self.spec = spec
         self.photos = photos
         self.order = []
+        self.listFollowsFolder = true
         self.spreads = spreads
         self.info = info
         // Un álbum nuevo se reparte solo mientras se eligen fotos (se ve cómo va quedando). Los
@@ -80,6 +102,8 @@ public struct AlbumDocument: Codable, Sendable, Equatable {
         spec = try c.decodeIfPresent(AlbumSpec.self, forKey: .spec) ?? AlbumSpec()
         photos = try c.decodeIfPresent([String].self, forKey: .photos) ?? []
         order = try c.decodeIfPresent([String].self, forKey: .order) ?? []
+        listFollowsFolder = try c.decodeIfPresent(Bool.self, forKey: .listFollowsFolder) ?? true
+        listOrigin = try c.decodeIfPresent(AlbumListOrigin.self, forKey: .listOrigin)
         spreads = try c.decodeIfPresent([AlbumSpread].self, forKey: .spreads) ?? []
         info = try c.decodeIfPresent([String: AlbumPhotoInfo].self, forKey: .info) ?? [:]
         cover = try c.decodeIfPresent(AlbumSpread.self, forKey: .cover)

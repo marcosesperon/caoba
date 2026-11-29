@@ -5,9 +5,12 @@ import Foundation
 /// sitio entre ellas. Todo son funciones sin estado: la lista se rehace cada vez a partir de lo
 /// guardado (`AlbumDocument.order`), la tira y lo que hay en la carpeta.
 public enum AlbumOrder {
-    /// Orden por nombre como en Finder («foto 2» antes que «foto 10»).
+    /// Orden por nombre como en Finder («foto 2» antes que «foto 10»). Se mira el nombre del
+    /// fichero (las fotos de otras carpetas llevan su ruta delante) y, si coincide, la ruta.
     public static func byName(_ a: String, _ b: String) -> Bool {
-        a.localizedStandardCompare(b) == .orderedAscending
+        let na = AlbumPhotoRef.displayName(a), nb = AlbumPhotoRef.displayName(b)
+        let order = na.localizedStandardCompare(nb)
+        return order == .orderedSame ? a.localizedStandardCompare(b) == .orderedAscending : order == .orderedAscending
     }
 
     /// La lista completa. Parte de `order` (lo guardado), pone las fotos del álbum en el orden de

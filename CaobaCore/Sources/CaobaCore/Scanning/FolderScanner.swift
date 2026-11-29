@@ -84,6 +84,15 @@ public struct FolderScanner: Sendable {
                              added: now.subtracting(known).sorted(by: byName))
     }
 
+    /// Lee un fichero suelto (tamaño y fecha de disparo). `nil` si no existe.
+    public static func scanFile(_ url: URL) -> ScannedFile? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let props = ImageIOHelpers.properties(of: url)
+        let size = props.flatMap { ImageIOHelpers.displaySize(from: $0) }
+        let date = ImageIOHelpers.captureDate(from: props) ?? ImageIOHelpers.captureOrFileDate(of: url)
+        return ScannedFile(url: url, size: size, captureDate: date)
+    }
+
     /// Escanea, lee cabeceras en paralelo, filtra por orientación y ordena.
     public func scan(folder: URL, sort: SortMode = .name, orientation: OrientationFilter = .all,
                      progress: ProgressHandler? = nil) async throws -> [ScannedFile] {

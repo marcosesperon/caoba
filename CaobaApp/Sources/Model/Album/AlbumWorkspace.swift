@@ -2,6 +2,17 @@ import Foundation
 import Observation
 import CaobaCore
 
+/// Una etiqueta de Finder de las fotos de una carpeta: su nombre, su color (como lo guarda Finder:
+/// 0 sin color, 1 gris, 2 verde, 3 morado, 4 azul, 5 amarillo, 6 rojo, 7 naranja) y cuántas fotos la llevan.
+struct FinderTag: Equatable {
+    var name: String
+    var color: Int
+    var count: Int
+
+    /// Posición del color en el menú de Finder (rojo, naranja, amarillo, verde, azul, morado, gris).
+    static func finderOrder(_ color: Int) -> Int { [6, 7, 5, 2, 4, 3, 1].firstIndex(of: color) ?? 7 }
+}
+
 /// Los álbumes de la carpeta (o sesión) de una ventana y el que está abierto: su tira de fotos,
 /// sus pliegos, el análisis de caras en segundo plano y el guardado automático.
 ///
@@ -67,6 +78,7 @@ final class AlbumWorkspace {
         // Otro álbum: su historial empieza de cero.
         clearUndo()
         guard let library, let albumName else { name = nil; document = nil; return }
+        otherFiles = [:]
         do {
             document = Self.withCover(try AlbumDocument.load(from: library.file(of: albumName)))
             name = albumName
@@ -155,8 +167,39 @@ final class AlbumWorkspace {
     // MARK: - Tira de fotos
 
     /// Fotos de la carpeta de origen, por nombre, para sacar su formato y su fecha.
+    /// Formato y fecha de cada foto: las de la carpeta de la ventana y las de otras carpetas
+    /// (subcarpetas, otras de la sesión o enlazadas fuera), que se leen una vez.
     private var folderFiles: [String: ScannedFile] {
         Dictionary((window?.files ?? []).map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+            .merging(otherFiles) { a, _ in a }
+    }
+
+    /// Fotos de otras carpetas ya leídas (por su ruta guardada).
+    @ObservationIgnored private var otherFiles: [String: ScannedFile] = [:]
+    /// Fotos de la lista cuyo fichero no se encuentra (disco desconectado, fichero movido…).
+    private(set) var missingPhotos: Set<String> = []
+
+    /// El fichero de una foto del álbum (ver `AlbumPhotoRef`).
+    func url(of photo: String) -> URL? {
+        window?.sourceFolder.map { AlbumPhotoRef.url(photo, base: $0) }
+    }
+
+    /// La carpeta de la sesión: la de encima de la carpeta de álbumes (si no hay sesión, la de
+    /// origen). Lo de dentro se guarda con ruta relativa; lo de fuera, con la completa.
+    private var sessionRoot: URL? {
+        library?.folder.deletingLastPathComponent() ?? window?.sourceFolder
+    }
+
+    /// Lee las fotos de la lista que no son de la carpeta de la ventana y apunta las que no están.
+    private func scanOtherFiles(_ doc: AlbumDocument) {
+        guard let base = window?.sourceFolder else { return }
+        let inFolder = Set((window?.files ?? []).map(\.name))
+        var missing = Set<String>()
+        for photo in Set(list(of: doc) + doc.allPhotos) where !inFolder.contains(photo) {
+            if otherFiles[photo] == nil, let file = FolderScanner.scanFile(AlbumPhotoRef.url(photo, base: base)) { otherFiles[photo] = file }
+            if otherFiles[photo] == nil { missing.insert(photo) }
+        }
+        if missing != missingPhotos { missingPhotos = missing }
     }
 
     func contains(_ photo: String) -> Bool { document?.photos.contains(photo) ?? false }
@@ -167,8 +210,188 @@ final class AlbumWorkspace {
     /// las demás en su sitio entre ellas (ver `AlbumOrder`).
     var photoList: [String] { document.map(list(of:)) ?? [] }
 
+    /// Con la lista siguiendo a la carpeta de JPG, entran las fotos nuevas de la carpeta; si no,
+    /// la lista es la guardada.
     private func list(of doc: AlbumDocument) -> [String] {
-        AlbumOrder.list(order: doc.order, photos: doc.photos, folder: (window?.files ?? []).map(\.name))
+        AlbumOrder.list(order: doc.order, photos: doc.photos,
+                        folder: doc.listFollowsFolder ? (window?.files ?? []).map(\.name) : doc.order)
+    }
+
+    // MARK: - Cargar y quitar fotos de la lista
+
+    /// De dónde sale la lista, para enseñarlo en la cabecera.
+    var listOrigin: AlbumListOrigin? {
+        guard let doc = document else { return nil }
+        return doc.listFollowsFolder ? .sessionJPG : doc.listOrigin
+    }
+
+    /// Quita fotos de la lista (y del álbum, si estaban). La lista deja de seguir a los JPG.
+    func removeFromList(_ photos: [String]) {
+        guard var doc = document, !isRelayouting, !photos.isEmpty else { return }
+        record(L("Quitar de la lista"))
+        let gone = Set(photos)
+        doc.order = list(of: doc).filter { !gone.contains($0) }
+        doc.listFollowsFolder = false
+        doc.listOrigin = doc.listOrigin ?? .sessionJPG
+        let strip = doc.photos.filter { !gone.contains($0) }
+        if strip == doc.photos {
+            document = doc
+            scheduleSave()
+        } else {
+            doc.photos = strip
+            stripChanged(doc)
+        }
+    }
+
+    /// «Vaciar la lista»: sin fotos en la lista ni en el álbum.
+    func clearList() {
+        guard var doc = document, !isRelayouting else { return }
+        record(L("Vaciar la lista"))
+        doc.order = []
+        doc.listFollowsFolder = false
+        doc.listOrigin = nil
+        doc.photos = []
+        stripChanged(doc)
+    }
+
+    /// «Volver a los JPG de la sesión»: la lista vuelve a ser la carpeta de JPG (y a seguirla). Las
+    /// fotos de otras carpetas salen del álbum.
+    func followSessionJPG() {
+        guard var doc = document, !isRelayouting, let window else { return }
+        record(L("Volver a los JPG de la sesión"))
+        let folder = Set(window.files.map(\.name))
+        doc.order = list(of: doc).filter(folder.contains)
+        doc.listFollowsFolder = true
+        doc.listOrigin = nil
+        let strip = doc.photos.filter(folder.contains)
+        if strip == doc.photos {
+            document = doc
+            scheduleSave()
+        } else {
+            doc.photos = strip
+            stripChanged(doc)
+        }
+    }
+
+    /// Mete estas fotos (rutas guardadas) en la lista: sumándolas al final o sustituyéndola, y con
+    /// `include`, también en el álbum, cada una en su sitio. Las que salen de la lista al sustituir,
+    /// salen del álbum. `origin` dice de dónde vienen (para la cabecera).
+    func addToList(_ photos: [String], replace: Bool, include: Bool, origin: AlbumListOrigin) {
+        guard var doc = document, !isRelayouting else { return }
+        record(replace ? L("Sustituir la lista") : L("Añadir a la lista"))
+        var seen = Set<String>()
+        let incoming = photos.filter { seen.insert($0).inserted }
+        let current = list(of: doc)
+        let wasEmpty = current.isEmpty
+        // De dónde salía la lista; si al añadir no entra nada nuevo, sigue siendo de ahí.
+        let previous: AlbumListOrigin? = doc.listFollowsFolder ? .sessionJPG : doc.listOrigin
+        let addsNew = !Set(incoming).isSubset(of: Set(current))
+        if replace {
+            doc.order = incoming
+            doc.photos = doc.photos.filter(seen.contains)
+        } else {
+            let known = Set(current)
+            doc.order = current + incoming.filter { !known.contains($0) }
+        }
+        doc.listFollowsFolder = false
+        doc.listOrigin = replace || wasEmpty || previous == origin ? origin : (addsNew ? .mixed : previous)
+        if include {
+            for photo in incoming where !doc.photos.contains(photo) {
+                doc.photos.insert(photo, at: AlbumOrder.stripIndex(of: photo, in: doc.order, photos: doc.photos))
+            }
+        }
+        scanOtherFiles(doc)
+        stripChanged(doc)
+    }
+
+    /// Las rutas guardadas de las fotos de una carpeta (solo esa carpeta, sin subcarpetas).
+    func photos(inFolder folder: URL) -> [String] {
+        guard let base = window?.sourceFolder, let root = sessionRoot else { return [] }
+        let urls = (try? FolderScanner().listImageURLs(in: folder)) ?? []
+        return urls.map { AlbumPhotoRef.ref(for: $0, base: base, root: root) }
+    }
+
+    /// Las etiquetas de Finder de las fotos de una carpeta, con su color y cuántas fotos tiene
+    /// cada una. Primero las de color, en el orden de Finder; luego las demás, por nombre.
+    func tags(inFolder folder: URL) -> [FinderTag] {
+        let urls = (try? FolderScanner().listImageURLs(in: folder)) ?? []
+        var found: [String: FinderTag] = [:]
+        for url in urls {
+            for tag in Self.finderTags(of: url) {
+                found[tag.name, default: FinderTag(name: tag.name, color: tag.color, count: 0)].count += 1
+            }
+        }
+        return found.values.sorted { a, b in
+            if (a.color == 0) != (b.color == 0) { return a.color != 0 }
+            if a.color != b.color { return FinderTag.finderOrder(a.color) < FinderTag.finderOrder(b.color) }
+            return a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
+    }
+
+    /// Las rutas guardadas de las fotos de una carpeta que llevan esa etiqueta de Finder.
+    func photos(inFolder folder: URL, tag: String) -> [String] {
+        guard let base = window?.sourceFolder, let root = sessionRoot else { return [] }
+        let urls = (try? FolderScanner().listImageURLs(in: folder)) ?? []
+        return urls.filter { Self.finderTags(of: $0).contains { $0.name == tag } }.map { AlbumPhotoRef.ref(for: $0, base: base, root: root) }
+    }
+
+    /// Las etiquetas de Finder de un fichero con su color. Finder las guarda en un atributo del
+    /// fichero como «Nombre\nColor» (0 sin color, 1 gris, 2 verde, 3 morado, 4 azul, 5 amarillo,
+    /// 6 rojo, 7 naranja); si no se puede leer, solo los nombres.
+    static func finderTags(of url: URL) -> [(name: String, color: Int)] {
+        let attribute = "com.apple.metadata:_kMDItemUserTags"
+        let size = getxattr(url.path, attribute, nil, 0, 0, 0)
+        if size > 0 {
+            var data = Data(count: size)
+            let read = data.withUnsafeMutableBytes { getxattr(url.path, attribute, $0.baseAddress, size, 0, 0) }
+            if read == size, let list = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String] {
+                return list.map { entry in
+                    let parts = entry.split(separator: "\n", maxSplits: 1)
+                    return (String(parts.first ?? ""), parts.count > 1 ? Int(parts[1]) ?? 0 : 0)
+                }
+            }
+        }
+        return ((try? url.resourceValues(forKeys: [.tagNamesKey]))?.tagNames ?? []).map { ($0, 0) }
+    }
+
+    /// Ficheros arrastrados desde Finder: cuáles están fuera de la sesión (para preguntar si se
+    /// copian o se enlazan). Solo cuentan las imágenes.
+    func outsideSession(_ urls: [URL]) -> [URL] {
+        guard let root = sessionRoot?.standardizedFileURL.resolvingSymlinksInPath().path else { return [] }
+        return urls.filter { !$0.standardizedFileURL.resolvingSymlinksInPath().path.hasPrefix(root + "/") }
+    }
+
+    /// Las rutas guardadas de unos ficheros arrastrados. Los de fuera de la sesión, con `copy`, se
+    /// copian antes a `Álbum/<nombre>/Fotos añadidas` (sin pisar ninguno); si no, se enlazan.
+    func importFiles(_ urls: [URL], copy: Bool) -> [String] {
+        guard let base = window?.sourceFolder, let root = sessionRoot else { return [] }
+        let images = urls.filter { SupportedFormats.isImage($0, includingRaw: false) }
+        let outside = Set(outsideSession(images))
+        let destination = exportFolder?.appendingPathComponent(L("Fotos añadidas"), isDirectory: true)
+        return images.compactMap { url in
+            guard copy, outside.contains(url), let destination else { return AlbumPhotoRef.ref(for: url, base: base, root: root) }
+            do {
+                try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+                let target = Self.freeName(for: url.lastPathComponent, in: destination)
+                try FileManager.default.copyItem(at: url, to: target)
+                return AlbumPhotoRef.ref(for: target, base: base, root: root)
+            } catch {
+                lastError = L("No se puede copiar «\(url.lastPathComponent)»: \(error.localizedDescription)")
+                return nil
+            }
+        }
+    }
+
+    /// Un nombre libre en la carpeta: el mismo o con « 2», « 3»… delante de la extensión.
+    private static func freeName(for name: String, in folder: URL) -> URL {
+        let base = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
+        var candidate = folder.appendingPathComponent(name)
+        var n = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = folder.appendingPathComponent(ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)")
+            n += 1
+        }
+        return candidate
     }
 
     /// Suelta `photo` en el hueco `gap` de la lista (delante de la foto `gap`) sin meterla en
@@ -304,11 +527,11 @@ final class AlbumWorkspace {
     func toggleAll() {
         guard var doc = document, let window else { return }
         record(L("Todas o ninguna"))
-        let folder = Set(window.files.map(\.name))
+        _ = window
         let inAlbum = Set(doc.photos)
         doc.order = list(of: doc)
-        // «Ninguna» si ya están todas; si no, las que faltan, cada una en su sitio de la lista.
-        doc.photos = folder.isSubset(of: inAlbum) ? [] : doc.order.filter { inAlbum.contains($0) || folder.contains($0) }
+        // «Ninguna» si ya están todas las de la lista; si no, las que faltan, cada una en su sitio.
+        doc.photos = Set(doc.order).isSubset(of: inAlbum) ? [] : doc.order
         stripChanged(doc)
     }
 
@@ -489,6 +712,7 @@ final class AlbumWorkspace {
     /// foto siga en la carpeta: si se deshace, no hay que volver a buscar sus caras.
     private func refreshPhotoInfo() {
         guard var doc = document else { return }
+        scanOtherFiles(doc)
         let files = folderFiles
         var info = doc.info.filter { files[$0.key] != nil }
         for photo in doc.allPhotos {
@@ -1279,7 +1503,7 @@ final class AlbumWorkspace {
 
     /// Tamaño real de cada foto de la carpeta, para los ppp efectivos.
     var pixelSizes: [String: PixelSize] {
-        Dictionary((window?.files ?? []).compactMap { file in file.size.map { (file.name, $0) } }, uniquingKeysWith: { a, _ in a })
+        folderFiles.compactMapValues(\.size)
     }
 
     /// Fotos que se amplían demasiado en estos pliegos (todos si es `nil`).
@@ -1324,7 +1548,7 @@ final class AlbumWorkspace {
                 func addNext() {
                     guard let photo = queue.popFirst() else { return }
                     let info = doc.info[photo] ?? AlbumPhotoInfo(aspect: 1.5, captureDate: .distantPast)
-                    let url = source.appendingPathComponent(photo)
+                    let url = AlbumPhotoRef.url(photo, base: source)
                     group.addTask { (photo, AlbumAnalyzer.analyze(url, info: info)) }
                 }
                 for _ in 0..<parallel { addNext() }

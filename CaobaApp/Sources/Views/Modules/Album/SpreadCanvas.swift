@@ -55,7 +55,7 @@ struct SpreadCanvas: View {
                 ZStack(alignment: .topLeading) {
                     ForEach(layout.drawRects(spec), id: \.cell.id) { entry in
                         let rect = g.rect(entry.rect)
-                        AlbumCellImage(url: entry.cell.photo.flatMap { folder?.appendingPathComponent($0) },
+                        AlbumCellImage(url: entry.cell.photo.flatMap { photo in folder.map { AlbumPhotoRef.url(photo, base: $0) } },
                                        focus: Self.focus(of: entry.cell, info: info), zoom: entry.cell.scale,
                                        size: rect.size, maxPixelSize: thumbnailSize)
                             .frame(width: rect.width, height: rect.height)

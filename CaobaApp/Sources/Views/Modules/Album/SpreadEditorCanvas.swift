@@ -159,14 +159,14 @@ struct SpreadEditorCanvas: View {
 
     /// Ppp efectivos de la foto de una casilla (con su tamaño real, de la lista de la carpeta).
     private func ppi(of cell: AlbumCell, rect: CGRect) -> Double? {
-        guard let photo = cell.photo, let size = appState.files.first(where: { $0.name == photo })?.size else { return nil }
+        guard let photo = cell.photo, let size = appState.album.pixelSizes[photo] else { return nil }
         return AlbumExport.effectivePPI(pixels: size, cell: cell, rect: rect, focus: SpreadCanvas.focus(of: cell, info: document.info))
     }
 
     private func cellView(_ cell: AlbumCell, rect: CGRect, ppi: Double?, faceRisk: AlbumExport.FaceRisk?) -> some View {
         let selected = selectedCell == cell.id
         let level = ppi.map(AlbumExport.level(for:)) ?? .ok
-        return AlbumCellImage(url: cell.photo.flatMap { appState.sourceFolder?.appendingPathComponent($0) },
+        return AlbumCellImage(url: cell.photo.flatMap { appState.album.url(of: $0) },
                               focus: SpreadCanvas.focus(of: cell, info: document.info), zoom: cell.scale,
                               size: rect.size)
             .frame(width: rect.width, height: rect.height)
@@ -175,6 +175,12 @@ struct SpreadEditorCanvas: View {
             }
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 4) {
+                    // El fichero no está (disco desconectado, fichero movido…).
+                    if let photo = cell.photo, appState.album.missingPhotos.contains(photo) {
+                        Label("No se encuentra", systemImage: "questionmark.folder.fill")
+                            .albumCellBadge(.red)
+                            .help(L("No se encuentra el fichero: \(photo)"))
+                    }
                     // Se amplía demasiado para imprimirla a este tamaño.
                     if level != .ok, let ppi {
                         Label("\(Int(ppi.rounded())) ppp", systemImage: "exclamationmark.triangle.fill")
@@ -214,7 +220,7 @@ struct SpreadEditorCanvas: View {
             }
             .onTapGesture { selectedCell = cell.id }
             .draggable("album:" + (cell.photo ?? "")) {
-                AlbumCellImage(url: cell.photo.flatMap { appState.sourceFolder?.appendingPathComponent($0) },
+                AlbumCellImage(url: cell.photo.flatMap { appState.album.url(of: $0) },
                                focus: SpreadCanvas.focus(of: cell, info: document.info), size: CGSize(width: 90, height: 90 * rect.height / max(rect.width, 1)))
                     .frame(width: 90, height: 90 * rect.height / max(rect.width, 1))
             }
@@ -514,7 +520,8 @@ struct AlbumCropOverlay: View {
                 .allowsHitTesting(false)
         }
         .task(id: cell.photo) {
-            guard let name = cell.photo, let url = folder?.appendingPathComponent(name) else { return }
+            guard let name = cell.photo, let folder else { return }
+            let url = AlbumPhotoRef.url(name, base: folder)
             image = await appState.thumbnails.thumbnail(for: url, maxPixelSize: 1600)
         }
         .onAppear(perform: installMonitor)
@@ -585,7 +592,7 @@ extension SpreadEditorCanvas {
         ZStack(alignment: .topLeading) {
             ForEach(layout.drawRects(spec), id: \.cell.id) { entry in
                 let rect = g.rect(entry.rect)
-                AlbumCellImage(url: entry.cell.photo.flatMap { appState.sourceFolder?.appendingPathComponent($0) },
+                AlbumCellImage(url: entry.cell.photo.flatMap { appState.album.url(of: $0) },
                                focus: SpreadCanvas.focus(of: entry.cell, info: document.info), zoom: entry.cell.scale,
                                size: rect.size)
                     .frame(width: rect.width, height: rect.height)
