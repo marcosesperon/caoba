@@ -1788,4 +1788,113 @@ final class AlbumTests: XCTestCase {
         guard case .pages(let manualLeft?, _) = manual else { return XCTFail("página a página") }
         XCTAssertEqual(manualLeft, left)
     }
+
+    // MARK: - Textos
+
+    func testTextsAreSavedAndOldSpreadsHaveNone() throws {
+        var spread = AlbumSpread()
+        let style = AlbumTextStyle(fontFamily: "Helvetica Neue", sizePt: 36, color: .white, alignment: .left, bold: true)
+        spread.texts = [AlbumText(text: "{sesion} · {fecha_sesion}", rect: CGRect(x: 20, y: 20, width: 200, height: 40), style: style, rotation: .up)]
+        let data = try JSONEncoder().encode(spread)
+        XCTAssertEqual(try JSONDecoder().decode(AlbumSpread.self, from: data), spread)
+        // Uno guardado antes, sin textos.
+        var json = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        json["texts"] = nil
+        XCTAssertEqual(try JSONDecoder().decode(AlbumSpread.self, from: JSONSerialization.data(withJSONObject: json)).texts, [])
+        // Sesión y fecha.
+        XCTAssertEqual(spread.texts[0].resolved(session: RenameSession(name: "Ana y Luis", dateText: "2026-11-29")), "Ana y Luis · 2026-11-29")
+        XCTAssertEqual(spread.texts[0].resolved(session: nil), "{sesion} · {fecha_sesion}")
+        // 72 puntos son 25,4 mm.
+        XCTAssertEqual(72 * AlbumText.mmPerPoint, 25.4, accuracy: 0.0001)
+    }
+
+    func testTextsAreDrawnWhenExporting() throws {
+        // Un pliego en blanco con un texto negro grande en el centro.
+        var small = AlbumSpec(pageWidthMM: 100, pageHeightMM: 100, bleedMM: 3, safetyMM: 5, spineMM: 10)
+        small.ppi = 100
+        var spread = AlbumSpread()
+        spread.texts = [AlbumText(text: "███", rect: CGRect(x: 50, y: 30, width: 100, height: 40),
+                                  style: AlbumTextStyle(sizePt: 60))]
+        let doc = AlbumDocument(typeName: "Prueba", spec: small)
+        let image = try AlbumExport.render(spread, document: doc, folder: FileManager.default.temporaryDirectory)
+        // El centro del texto (100 mm, 50 mm del corte) es oscuro; una esquina, blanca.
+        let scale = Double(small.ppi) / 25.4
+        func brightness(_ xMM: Double, _ yMM: Double) -> Double {
+            let x = Int((xMM + small.bleedMM) * scale), y = Int((yMM + small.bleedMM) * scale)
+            guard let ctx = CGContext.rgba(width: 1, height: 1, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)) else { return -1 }
+            ctx.draw(image, in: CGRect(x: -x, y: -(image.height - 1 - y), width: image.width, height: image.height))
+            guard let data = ctx.data else { return -1 }
+            let p = data.assumingMemoryBound(to: UInt8.self)
+            return (Double(p[0]) + Double(p[1]) + Double(p[2])) / (3 * 255)
+        }
+        XCTAssertLessThan(brightness(100, 50), 0.3, "el texto se dibuja")
+        XCTAssertGreaterThan(brightness(10, 90), 0.9, "fuera del texto, blanco")
+    }
+
+    func testReviewWarnsAboutTextsAtTheEdgeOrOnTheSpine() {
+        var doc = spreadDocument(12)
+        let content = spec.spreadContent
+        doc.spreads[0].texts = [
+            AlbumText(text: "Bien", rect: CGRect(x: content.minX + 20, y: content.minY + 20, width: 100, height: 30)),
+            AlbumText(text: "En el corte", rect: CGRect(x: -2, y: 100, width: 60, height: 20)),
+            AlbumText(text: "En el lomo", rect: CGRect(x: spec.spineCenter - 20, y: 100, width: 40, height: 20)),
+        ]
+        let pixels = Dictionary(uniqueKeysWithValues: doc.photos.map { ($0, PixelSize(width: 6000, height: 4000)) })
+        let texts = AlbumReview.items(in: doc, missing: [], pixels: pixels, spreads: [0]).filter { $0.kind == .textOutside }
+        XCTAssertEqual(Set(texts.compactMap(\.photo)), ["En el corte", "En el lomo"])
+    }
+
+    func testTemplatesKeepTheirTexts() {
+        var source = spreadDocument(12)
+        source.spreads[0].texts = [AlbumText(text: "Portada interior", rect: CGRect(x: 300, y: 150, width: 200, height: 40))]
+        let template = AlbumTemplate(name: "Con texto", document: source)
+        // A un álbum más pequeño: el texto, en proporción.
+        var target = spreadDocument(12)
+        target.spec.pageWidthMM = 150
+        target.spec.pageHeightMM = 150
+        let result = template.apply(to: target)
+        XCTAssertEqual(result.spreads[0].texts.first?.text, "Portada interior")
+        XCTAssertEqual(result.spreads[0].texts.first?.rect.minX ?? 0, 150, accuracy: 0.01)
+    }
+
+    func testTemplatesSavedBeforeTextsStillLoad() throws {
+        // Plantillas como las guardaba la 3.37 (sin textos): se leen igual.
+        let composition = AlbumCompositionTemplate(name: "Vieja", spread: .full(AlbumBlock(node: .cell(AlbumCell(photo: nil)))), spec: spec)
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(composition)) as! [String: Any]
+        json["texts"] = nil
+        json["division"] = nil
+        let read = try JSONDecoder().decode(AlbumCompositionTemplate.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(read.name, "Vieja")
+        XCTAssertEqual(read.texts, [])
+        let album = AlbumTemplate(name: "Álbum viejo", document: spreadDocument(12))
+        var albumJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(album)) as! [String: Any]
+        albumJSON["coverTexts"] = nil
+        albumJSON["spreads"] = (albumJSON["spreads"] as! [[String: Any]]).map { var s = $0; s["texts"] = nil; return s }
+        let readAlbum = try JSONDecoder().decode(AlbumTemplate.self, from: JSONSerialization.data(withJSONObject: albumJSON))
+        XCTAssertEqual(readAlbum.spreads.count, album.spreads.count)
+    }
+
+    func testDroppedPhotoGoesToTheEmptyCellThatFitsBest() {
+        // Una página con una casilla apaisada arriba y una vertical abajo a la derecha, vacías.
+        let wide = AlbumCell(photo: nil), tall = AlbumCell(photo: nil), small = AlbumCell(photo: nil)
+        let node = AlbumNode.split(axis: .rows, fractions: [1, 2], children: [
+            .cell(wide), .split(axis: .columns, fractions: [2, 1], children: [.cell(small), .cell(tall)]),
+        ])
+        let layout = AlbumSpreadLayout.pages(left: AlbumBlock(node: node), right: nil)
+        XCTAssertEqual(layout.bestEmptyCell(for: 0.6, spec: spec), tall.id, "una vertical, a la vertical")
+        XCTAssertEqual(layout.bestEmptyCell(for: 2.5, spec: spec), wide.id, "una apaisada, a la apaisada")
+        XCTAssertEqual(layout.bestEmptyCell(for: nil, spec: spec), wide.id, "sin datos, la primera")
+    }
+
+    func testPhotosOutsideEverySpreadLeaveTheAlbum() {
+        // «b» está en la tira pero en ningún pliego: sale del álbum; las demás y los pliegos, igual.
+        var doc = AlbumDocument(typeName: "Prueba", spec: spec, photos: ["a.jpg", "b.jpg", "c.jpg"])
+        doc.spreads = [AlbumSpread(layout: .pages(left: AlbumBlock(node: .cell(AlbumCell(photo: "a.jpg"))),
+                                                  right: AlbumBlock(node: .cell(AlbumCell(photo: "c.jpg")))))]
+        let clean = doc.withoutUnplaced()
+        XCTAssertEqual(clean.photos, ["a.jpg", "c.jpg"])
+        XCTAssertEqual(clean.spreads, doc.spreads)
+        XCTAssertTrue(clean.unplacedPhotos.isEmpty)
+        XCTAssertEqual(clean.withoutUnplaced(), clean, "sin fotos fuera, no cambia nada")
+    }
 }

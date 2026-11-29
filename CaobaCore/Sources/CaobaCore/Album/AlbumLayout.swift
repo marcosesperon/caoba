@@ -256,6 +256,8 @@ public struct AlbumSpread: Codable, Sendable, Equatable, Identifiable {
     /// Cómo se divide el pliego (hoja entera, dos páginas, ⅓-⅔…); `nil` = automática, que el
     /// reparto elija. Con ⅓-⅔ y ⅔-⅓, `leftCount` son las fotos de la parte izquierda.
     public var division: AlbumSpreadDivision?
+    /// Cajas de texto encima del pliego (títulos, nombres…), en orden de apilado (la última, encima).
+    public var texts: [AlbumText] = []
     public var reason: AlbumSpreadReason?
     /// Candado de pliego: la cascada y «Repartir automáticamente» lo saltan. Se pone solo al
     /// retocarlo a mano.
@@ -285,6 +287,7 @@ public struct AlbumSpread: Codable, Sendable, Equatable, Identifiable {
         manualCount = try c.decodeIfPresent(Int.self, forKey: .manualCount)
         leftCount = try c.decodeIfPresent(Int.self, forKey: .leftCount)
         division = try c.decodeIfPresent(AlbumSpreadDivision.self, forKey: .division)
+        texts = try c.decodeIfPresent([AlbumText].self, forKey: .texts) ?? []
         reason = try c.decodeIfPresent(AlbumSpreadReason.self, forKey: .reason)
         locked = try c.decodeIfPresent(Bool.self, forKey: .locked) ?? false
         fullBleed = try c.decodeIfPresent(Bool.self, forKey: .fullBleed)

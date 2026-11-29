@@ -25,16 +25,25 @@ public struct AlbumCompositionTemplate: Codable, Sendable, Identifiable, Equatab
     public var gapMM: Double
     /// La división del pliego (⅓-⅔, hoja entera…), si se guardó un pliego entero que la tenía.
     public var division: AlbumSpreadDivision?
+    /// Los textos del pliego entero (con su posición en el pliego donde se guardó).
+    public var texts: [AlbumText] = []
 
     /// Una página: su bloque.
     public init(name: String, page block: AlbumBlock, spec: AlbumSpec) {
         self.init(name: name, scope: .page, layout: .full(block), spec: spec)
     }
 
-    /// El pliego entero (también uno libre), con su división.
-    public init(name: String, spread layout: AlbumSpreadLayout, spec: AlbumSpec, division: AlbumSpreadDivision? = nil) {
+    /// El pliego entero (también uno libre), con su división y sus textos.
+    public init(name: String, spread layout: AlbumSpreadLayout, spec: AlbumSpec, division: AlbumSpreadDivision? = nil,
+                texts: [AlbumText] = []) {
         self.init(name: name, scope: .spread, layout: layout, spec: spec)
         self.division = division
+        self.texts = texts
+    }
+
+    /// Sus textos llevados a un pliego de esas medidas (con ids nuevos).
+    public func texts(for spec: AlbumSpec) -> [AlbumText] {
+        texts.map { var t = $0.scaled(from: spreadSize, to: spec.spreadSize); t.id = UUID(); return t }
     }
 
     private init(name: String, scope: Scope, layout: AlbumSpreadLayout, spec: AlbumSpec) {
@@ -72,6 +81,7 @@ public struct AlbumTemplate: Codable, Sendable, Identifiable, Equatable {
         public var fullBleed: Bool?
         public var gapMM: Double?
         public var keepPrintRatios: Bool?
+        public var texts: [AlbumText] = []
     }
 
     public var id: UUID
@@ -81,6 +91,7 @@ public struct AlbumTemplate: Codable, Sendable, Identifiable, Equatable {
     public var spec: AlbumSpec
     public var spreads: [Spread]
     public var cover: AlbumSpreadLayout?
+    public var coverTexts: [AlbumText] = []
 
     /// La plantilla de un álbum tal como está.
     public init(name: String, document: AlbumDocument) {
@@ -95,9 +106,10 @@ public struct AlbumTemplate: Codable, Sendable, Identifiable, Equatable {
                 return nil
             }()
             return Spread(layout: spread.layout.withoutPhotos, leftCount: left, division: spread.division, fullBleed: spread.fullBleed,
-                          gapMM: spread.gapMM, keepPrintRatios: spread.keepPrintRatios)
+                          gapMM: spread.gapMM, keepPrintRatios: spread.keepPrintRatios, texts: spread.texts)
         }
         cover = document.cover?.layout.withoutPhotos
+        coverTexts = document.cover?.texts ?? []
     }
 
     /// Las medidas de la plantilla y las del álbum coinciden (página, sangrado y lomo).
@@ -133,6 +145,7 @@ public struct AlbumTemplate: Codable, Sendable, Identifiable, Equatable {
             spread.keepPrintRatios = plan.keepPrintRatios
             spread.leftCount = plan.leftCount
             spread.division = plan.division
+            spread.texts = plan.texts.map { var t = $0.scaled(from: spec.spreadSize, to: document.spec.spreadSize); t.id = UUID(); return t }
             let spreadSpec = document.spec.forSpread(spread)
             var layout = plan.layout.scaledFree(from: spec.spreadSize, to: document.spec.spreadSize)
                 .filled(with: photos + Array(repeating: nil, count: count - photos.count))
@@ -156,9 +169,9 @@ public struct AlbumTemplate: Codable, Sendable, Identifiable, Equatable {
         // La portada: su composición con las fotos que ya tenía.
         var cover = document.cover
         if let layout = self.cover, var current = cover {
-            current.layout = layout.scaledFree(from: spec.coverSpec?.spreadSize ?? spec.spreadSize,
-                                               to: document.spec.coverSpec?.spreadSize ?? document.spec.spreadSize)
-                .filled(with: current.layout.cells.map(\.photo))
+            let from = spec.coverSpec?.spreadSize ?? spec.spreadSize, to = document.spec.coverSpec?.spreadSize ?? document.spec.spreadSize
+            current.layout = layout.scaledFree(from: from, to: to).filled(with: current.layout.cells.map(\.photo))
+            current.texts = coverTexts.map { var t = $0.scaled(from: from, to: to); t.id = UUID(); return t }
             cover = current
         }
         return (result, result.flatMap(\.photos) + document.photos.filter { photo in !result.contains { $0.photos.contains(photo) } }, cover)
@@ -208,5 +221,52 @@ extension AlbumSpreadLayout {
             AlbumFreeItem(cell: item.cell, rect: CGRect(x: item.rect.minX * sx, y: item.rect.minY * sy,
                                                         width: item.rect.width * sx, height: item.rect.height * sy))
         })
+    }
+}
+
+// MARK: - Lectura de plantillas guardadas antes
+
+// Las plantillas guardadas con versiones anteriores no tienen los campos que se han ido añadiendo
+// (los textos, por ejemplo): se leen con sus valores por defecto en vez de fallar (si fallara,
+// se perderían todas las plantillas guardadas).
+
+extension AlbumCompositionTemplate {
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        scope = try c.decode(Scope.self, forKey: .scope)
+        layout = try c.decode(AlbumSpreadLayout.self, forKey: .layout)
+        spreadSize = try c.decode(CGSize.self, forKey: .spreadSize)
+        fullBleed = try c.decodeIfPresent(Bool.self, forKey: .fullBleed) ?? false
+        gapMM = try c.decodeIfPresent(Double.self, forKey: .gapMM) ?? AlbumSpec.defaultGapMM
+        division = try c.decodeIfPresent(AlbumSpreadDivision.self, forKey: .division)
+        texts = try c.decodeIfPresent([AlbumText].self, forKey: .texts) ?? []
+    }
+}
+
+extension AlbumTemplate {
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        typeName = try c.decodeIfPresent(String.self, forKey: .typeName) ?? ""
+        spec = try c.decode(AlbumSpec.self, forKey: .spec)
+        spreads = try c.decode([Spread].self, forKey: .spreads)
+        cover = try c.decodeIfPresent(AlbumSpreadLayout.self, forKey: .cover)
+        coverTexts = try c.decodeIfPresent([AlbumText].self, forKey: .coverTexts) ?? []
+    }
+}
+
+extension AlbumTemplate.Spread {
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        layout = try c.decode(AlbumSpreadLayout.self, forKey: .layout)
+        leftCount = try c.decodeIfPresent(Int.self, forKey: .leftCount)
+        division = try c.decodeIfPresent(AlbumSpreadDivision.self, forKey: .division)
+        fullBleed = try c.decodeIfPresent(Bool.self, forKey: .fullBleed)
+        gapMM = try c.decodeIfPresent(Double.self, forKey: .gapMM)
+        keepPrintRatios = try c.decodeIfPresent(Bool.self, forKey: .keepPrintRatios)
+        texts = try c.decodeIfPresent([AlbumText].self, forKey: .texts) ?? []
     }
 }

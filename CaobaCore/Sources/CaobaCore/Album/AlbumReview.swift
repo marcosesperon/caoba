@@ -11,6 +11,8 @@ public enum AlbumReview {
         case resolution(ppi: Double, level: AlbumExport.Level)
         /// Una cara en el corte o en el lomo.
         case face(AlbumExport.FaceRisk)
+        /// Un texto fuera del margen de seguridad (la guillotina puede cortarlo) o en la franja del lomo.
+        case textOutside
         /// Un pliego sin nada, o una de sus páginas.
         case blankSpread
         case blankPage(AlbumPageSide)
@@ -26,7 +28,7 @@ public enum AlbumReview {
             switch self {
             case .missing: return 0
             case .resolution(_, let level): return level == .veryLow ? 1 : 2
-            case .face: return 3
+            case .face, .textOutside: return 3
             case .blankSpread, .blankPage: return 4
             case .emptyCells: return 5
             case .unplaced: return 6
@@ -61,6 +63,12 @@ public enum AlbumReview {
                 if let photo = item.photo, missing.contains(photo) {
                     result.append(Item(kind: .missing, spread: index, photo: photo, cell: item.id))
                 }
+            }
+            // Textos fuera del margen de seguridad o en el lomo (`photo` lleva el texto, para verlo).
+            let safe = piece.spec.spreadSafeZone
+            let spine = piece.spec.spineStrip
+            for text in piece.spread.texts where !safe.contains(text.rect) || (spine.width > 0 && text.rect.intersects(spine) && index != AlbumExport.coverIndex) {
+                result.append(Item(kind: .textOutside, spread: index, photo: text.text))
             }
             // La portada no tiene pliegos en blanco ni casillas que rellenar del álbum.
             guard index != AlbumExport.coverIndex else { continue }

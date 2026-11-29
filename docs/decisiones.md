@@ -7418,3 +7418,330 @@ Confirmado: «si». Plan aprobado: «dale» (con alineación antes que proporci�
 
 ### 6. Pendiente de comprobar
 - Nada.
+
+## 2026-11-29 — Atajos de teclado en el editor del álbum (análisis)
+
+### 1. La petición tal como se ha entendido
+Atajos de teclado para la composición, sobre la parte activa: la pastilla fijada; si no hay, la que está a la vista con el ratón; si no, la página de la casilla elegida; y si tampoco, el pliego entero.
+
+| Tecla | Hace |
+|---|---|
+| + / − | una foto más o menos |
+| [ / ] | composición anterior o siguiente |
+| R | otra al azar |
+| A | ajustar a las fotos |
+| T | abrir las plantillas |
+
+- Hacen lo mismo que los botones de esa pastilla y se ven en sus globos de ayuda, por ejemplo «(R)».
+- ← y → siguen siendo pliego anterior y siguiente.
+- No hacen nada mientras se escribe en un campo ni con una hoja o un diálogo abiertos.
+
+Confirmado: «si». Plan aprobado: «dale».
+
+### 2. Preguntas y respuestas
+- **Petición**: «sigue con las fases». Se elige la idea 12, atajos de teclado.
+- **¿Qué atajos?** Los de composición: más y menos fotos, composición anterior y siguiente, al azar, ajustar a las fotos y plantillas, sobre la parte activa (página o pliego entero). Descartados (por ahora): elegir la parte activa con teclas, los del pliego (candado, sangre, todo el álbum, añadir, duplicar) y los de la casilla elegida.
+- **¿Sobre qué parte actúan?** La pastilla que se ve: la fijada con los botones de la fila; si no hay, la que está a la vista con el ratón; si no, la página de la casilla elegida; y si tampoco, el pliego entero. Descartado: siempre el pliego entero.
+- **¿Qué teclas?** Teclas sueltas: + / − (una foto más o menos), [ / ] (composición anterior o siguiente), R (otra al azar), A (ajustar a las fotos) y T (plantillas). ← y → siguen siendo pliego anterior y siguiente. Descartado: todas con ⌥.
+
+### 3. Fuentes analizadas
+- Atajos que hay en el módulo Álbum: ← y → (pliego anterior y siguiente, en la fila del pliego), Borrar (quitar de la lista la foto elegida), Esc (salir del encuadre) y ⌘Z / ⇧⌘Z (deshacer).
+
+### 4. Decisiones
+- **Las teclas** se leen con un monitor de eventos del lienzo (`SpreadEditorCanvas.installKeyMonitor`), por el carácter que llega (`AlbumPillCommand(key:)`). Así «[» y «]» valen aunque en el teclado español se escriban con ⌥. Se aceptan también «=» para «+» y «−» para «-».
+- **No cuentan** con ⌘ o ⌃, mientras se escribe en un campo (el que tiene el teclado es un `NSText`), con una hoja abierta, en la portada ni mientras se encuadra.
+- **La orden pasa por `AlbumWorkspace.pillCommand`** y la hace `AlbumPagePills` sobre la parte activa (`activeZone`): la fijada, la del ratón, la página de la casilla elegida o el pliego entero. Usa las mismas funciones que los botones (`changeCount`, `browse`, `shuffle`, `fitToPhotos`, abrir plantillas), sin duplicar código.
+- **Los globos** de esos botones llevan su tecla: «Al azar (R)», «Composición anterior ([)»…
+- **Comprobado con un gancho** (`album.pin=left` y `album.key=+`): el pliego 3 pasa de 2·4 a 3·4 y la derecha se queda igual.
+
+### 5. Alternativas descartadas
+- **Atajos de botón de SwiftUI sin modificadores**: no reconocen «[» o «]» cuando el teclado pide ⌥ para escribirlos.
+- **Atajos del pliego y de la casilla**: el usuario solo quiso los de composición por ahora.
+
+### 6. Pendiente de comprobar
+- A mano: cada tecla con la página bajo el ratón, con una pastilla fijada y sin ninguna (pliego entero).
+
+## 2026-11-29 — Textos en el pliego (análisis)
+
+### 1. La petición tal como se ha entendido
+Cajas de texto sueltas encima de cualquier pliego (con rejilla o libre) y de la portada.
+- **Dónde van**: en cualquier sitio, sobre una foto o sobre el blanco. Se mueven y se estiran con imán (corte, margen de seguridad, lomo, centros y bordes de las fotos), como los marcos libres. No cambian la composición, y el reparto no las toca.
+- **Cómo se ponen**: «Añadir texto», en la pastilla del pliego o con clic derecho en el pliego.
+- **Cómo se escribe**: doble clic en la caja para escribir encima, en el propio pliego.
+- **Barra del texto**: al elegir la caja sale una barra junto a ella con:
+  - tipo de letra (las fuentes del Mac, con buscador) y tamaño en puntos de imprenta;
+  - color (negro, blanco o el selector de macOS);
+  - alineación (izquierda, centro o derecha), negrita, cursiva e interlineado;
+  - giro (horizontal o vertical hacia cada lado, para el lomo de la portada);
+  - insertar {sesion} o {fecha_sesion}, que se cambian por el nombre y la fecha de la sesión al verse y al exportar;
+  - estilos guardados con nombre («Título», «Pie»…): guardar el del texto o aplicar uno. Valen para cualquier álbum, como las plantillas.
+- **Además**:
+  - el menú de la caja: traer al frente o al fondo, duplicar y borrar;
+  - se exportan dibujados a la resolución del álbum, igual que las fotos;
+  - la revisión antes de exportar avisa de un texto fuera del margen de seguridad o en la franja del lomo;
+  - las plantillas de pliego y de álbum guardan también sus textos.
+
+Confirmado: «si». Plan en tres tandas aprobado: «dale».
+
+### 2. Preguntas y respuestas
+- **Petición**: «más fases». Se elige la idea 7: cajas de texto (títulos, nombres, fecha) en la portada y los pliegos.
+- **¿Cómo van?** Cajas sueltas encima: una caja que se pone en cualquier sitio (sobre una foto o sobre el blanco), se mueve y se estira con imán, en cualquier pliego (con rejilla o libre) y en la portada, sin tocar la composición. Descartadas: casillas de texto dentro de la rejilla, o las dos cosas.
+- **¿Qué se puede elegir del aspecto?** Todo lo propuesto: tipo de letra (cualquier fuente instalada, con buscador) y tamaño en puntos de imprenta; color (selector de macOS, con negro y blanco a mano); alineación, negrita, cursiva e interlineado; y estilos guardados con nombre («Título», «Pie»…) para otros textos y álbumes.
+- **¿Cómo se escribe y se edita?** En el pliego y con una barra: «Añadir texto» (en la pastilla del pliego o con clic derecho) pone una caja; doble clic para escribir encima, en el propio pliego; al elegirla, una barra junto a ella con fuente, tamaño, color, alineación, estilo y «Estilos». Descartado: escribir solo en un panel aparte.
+- **¿Se pueden girar?** 90° a cada lado: horizontal, o vertical leyendo de abajo arriba o de arriba abajo (como en los lomos de los libros), para el lomo de la portada y textos de lado. Descartados: giro libre, o sin girar.
+- **¿Llevan datos que se rellenan solos?** Sí: {sesion} y {fecha_sesion} (como en Contact Sheet), que se cambian por el nombre y la fecha de la sesión al verse y al exportar; un menú en la barra del texto los inserta. Descartado: texto siempre fijo.
+
+### 3. Fuentes analizadas
+- `AlbumSpread` / `AlbumSpreadLayout`: hoy un pliego solo tiene casillas de foto (rejilla o marcos libres, `AlbumFreeItem`).
+- `AlbumExport`: dibuja cada pieza con Core Graphics a la resolución del álbum; los textos tendrían que dibujarse ahí también.
+- Pliego libre (`AlbumFree.swift`): marcos que se mueven y se estiran con imán, un buen modelo para cajas sueltas.
+
+### 4. Decisiones
+- **Tanda 1 (motor, hecha)**:
+  - **Modelo**: `AlbumText` (texto, rectángulo en mm del pliego, `AlbumTextStyle` y giro `none/up/down`) en `AlbumSpread.texts`; los de antes se leen sin textos. `AlbumTextStyle` guarda familia de letra, puntos de imprenta, `AlbumColor` sRGB, alineación, negrita, cursiva e interlineado.
+  - **Variables**: `resolved(session:)` cambia `{sesion}` y `{fecha_sesion}` (`RenameSession`, como en el Slideshow).
+  - **Dibujo** (`AlbumTextRenderer`): Core Text, con la fuente por familia y rasgos (si no hay esa variante, la más parecida), puntos a mm (1 pt = 25,4/72 mm), centrado en vertical, girado 90° si toca y cortado si no cabe. Es el mismo para la pantalla y para la exportación.
+  - **Exportación**: dibuja los textos encima de las fotos (también en la portada), con la sesión de las fotos (`AlbumWorkspace.photoSession`).
+  - **Revisión**: aviso `.textOutside` (fuera del margen de seguridad o en la franja del lomo, salvo en la portada), en un apartado propio de la hoja.
+  - **Plantillas**: las de pliego entero y las de álbum (también la portada) guardan los textos y los aplican en proporción, con ids nuevos.
+  - Tests: guardar y leer, variables, puntos a mm, que el texto sale en el JPEG exportado, avisos de la revisión y textos en las plantillas (333 en total).
+- **Tanda 2 (en el pliego, hecha)**:
+  - **Funciones** (`AlbumWorkspace`): `addText` (en el centro o donde se hizo clic derecho, con el estilo del último texto del pliego; queda elegida y escribiendo), `updateText`, `removeText`, `duplicateText` y `reorderText`, todas con deshacer. También valen en la portada.
+  - **Capa del lienzo** (`AlbumTextLayer`, encima de las fotos): clic para elegir; arrastrar para mover y 8 tiradores para estirar, con el imán de los marcos libres generalizado (`AlbumSpreadLayout.snapping` / `resizing`) y las líneas de `AlbumSpread.textSnapLines` (corte, sangrado, margen, lomo, centros y bordes de casillas y de los demás textos; ⌘ sin imán).
+  - **Escribir**: doble clic abre un campo encima con la misma letra a la escala del pliego; al salir se guarda (vacío, se borra).
+  - **Menú de la caja**: editar, al frente, al fondo, duplicar y borrar. Con un texto elegido, Borrar lo quita y Esc lo suelta.
+  - **Añadir**: botón «Añadir texto» en la pastilla del pliego entero y «Añadir texto aquí» en el clic derecho (fondo, casillas y marcos libres).
+  - **Miniaturas**: la fila de pliegos, la portada y «Todo el álbum» dibujan también los textos (`AlbumTextView`, Core Text como al exportar).
+  - **Comprobado con captura** (gancho `album.addtext=…`): el texto sale en el centro con su letra y sus tiradores, y se guarda en el álbum.
+- **Tanda 3 (barra y estilos, hecha)**:
+  - **Barra del texto** (`AlbumTextToolbar`, encima de la caja elegida o debajo si no cabe):
+    - fuente con buscador (`AlbumFontPicker`, las familias del Mac escritas con su letra);
+    - tamaño en puntos (de 1 en 1);
+    - color (negro, blanco o `ColorPicker` sRGB);
+    - alineación, negrita y cursiva, interlineado (0,8 a 2) y giro;
+    - insertar {sesion} o {fecha_sesion};
+    - «Estilos»: aplicar uno guardado o «Guardar este estilo…».
+    - Cada cambio se deshace con ⌘Z.
+  - **Estilos guardados**: en `AlbumTemplateStore.textStyles` (misma preferencia y mismo fichero de exportar que las plantillas). Se renombran y se borran en Ajustes › Álbumes › Mis plantillas › Estilos de texto.
+  - **Lectura de lo guardado antes**: se encontró que las plantillas guardadas con la 3.37 / 3.38 no se habrían podido leer al añadir los textos, porque la lectura automática de Swift exige todos los campos, y se habrían perdido todas. Ahora `AlbumCompositionTemplate`, `AlbumTemplate` y `AlbumTemplate.Spread` (y el `Saved` del almacén) se leen con valores por defecto. Test con una plantilla sin textos.
+  - **Durante las pruebas**, el modo automático bloqueó un borrado de la clave `caoba.album.userTemplates` de las preferencias que iba en la limpieza: el usuario puede tener ya plantillas propias ahí. No se volverá a borrar esa clave.
+  - **Comprobado con captura**: la barra sale encima del texto elegido con todos sus controles.
+
+### 5. Alternativas descartadas
+- **Casillas de texto en la rejilla**: descartado por el usuario; cajas sueltas encima.
+- **Dibujar el texto en pantalla con `Text` de SwiftUI**: no saldría igual que al exportar (otro motor de composición). Se usa Core Text en los dos sitios.
+- **Atajos de botón de SwiftUI para escribir**: se escribe en un campo encima de la caja, con la misma letra.
+
+### 6. Pendiente de comprobar
+- **A mano**: escribir con doble clic, mover, estirar, la barra entera (sobre todo el selector de fuentes y el de color) y los estilos guardados.
+- **{sesion} y {fecha_sesion}** solo se rellenan con fotos de una sesión (en la carpeta de pruebas se ven tal cual).
+
+
+
+## 2026-11-29 — Varios cambios: lista ordenada, pastillas solo con botones y más (análisis)
+
+### 1. La petición tal como se ha entendido
+1. **Soltar una foto en un pliego con varias casillas vacías**: va a la casilla vacía cuya forma encaja mejor con la proporción de la foto (una vertical, a la más vertical), y no a la primera.
+2. **Pastillas solo con los botones de la barra**: pasar el ratón ya no saca pastillas ni marca la página. Al fijar una con su botón sale solo la pastilla, sin marco ni velo. Los atajos de teclado actúan sobre la fijada; si no hay, sobre la página de la casilla elegida o el pliego entero.
+3. **Checks en la barra inferior**: «Reglas» y «Zona de corte» (el rayado del sangrado y las líneas del margen de seguridad), para mostrarlas u ocultarlas. Se recuerdan.
+4. **La lista de fotos puede ser más ancha**: se puede arrastrar bastante más hacia la derecha.
+5. **Miniaturas más grandes**: el control de tamaño llega más lejos.
+6. **Fotos que sobran al restar** (a mano): salen del álbum, en vez de quedarse en la lista con «?» sin colocar. En automático siguen pasando a los pliegos siguientes, como ahora.
+7. **La lista se ve siempre ordenada** por nombre o por fecha, según el menú de ordenar.
+   - Es solo una vista: el orden del álbum es el de los pliegos y el reparto lo respeta, salvo en «Otra distribución» con el orden que puede cambiar.
+   - Ya no se arrastra entre fotos de la lista, ni encima de otra.
+   - Para cambiar una foto por otra, se arrastra desde la lista a la casilla del pliego.
+   - Una foto que se mete en el álbum entra en su sitio según ese orden.
+
+Confirmado: «si». Plan aprobado: «dale».
+
+### 2. Preguntas y respuestas
+- **Petición** (lista pegada por el usuario):
+  1. al arrastrar una foto a un pliego con varias casillas vacías, no asignarla a la primera sin antes comprobar si hay alguna que encaje con la proporción de la foto, y priorizar esa;
+  2. no mostrar el sombreado de la página al posicionar el cursor sobre la zona;
+  3. quitar el activar pastillas con la posición del cursor: se usarán los botones de la barra inferior;
+  4. en esa barra inferior, checks rápidos para mostrar u ocultar las reglas y la zona de corte;
+  5. permitir aumentar más hacia la derecha la zona de fotos del álbum;
+  6. permitir más tamaño de las miniaturas con el slider;
+  7. cuando se restan fotos de un pliego o página y ya no se muestran, ahora aparecen marcadas con un «?» en la lista; deberían quitarse directamente del álbum;
+  8. «un cambio importante: las fotos del álbum siempre se van a mostrar ordenadas por lo que elija el usuario, nombre o fecha. Quitamos el que se pueda arrastrar y soltar fotos entre otras y queden con ese orden. De este modo ahí siempre tenemos la vista ordenada. Reemplazar una foto por otra será arrastrando desde la foto del álbum a la casilla del pliego que quiero cambiar.»
+- **¿El orden del álbum (el del reparto) es el de la lista?** «Si en el reparto no indico que puede cambiar el orden, sigue el de los pliegos»: la lista es solo una vista ordenada; el orden del álbum es el de los pliegos (lo que se mueva a mano), y el reparto lo respeta salvo en «Otra distribución» con el orden que puede cambiar. Descartado: que el álbum siga siempre el orden de la lista.
+- **¿Qué muestra u oculta el check de «zona de corte»?** El rayado rojo del sangrado y las líneas grises del margen de seguridad; sin ellas se ve el pliego limpio. Descartados: solo el sangrado, o recortar a la medida final.
+- **Al fijar una pastilla con su botón, ¿se marca la parte?** Nada: ni marco ni velo; basta con la pastilla y el botón en rojo. Descartados: un marco fino, o marco y velo como ahora.
+
+### 3. Fuentes analizadas
+- `AlbumPhotoPicker` (lista, franjas para soltar entre dos, menú de ordenar, control de tamaño 50-160), `AlbumPagePills` (pastilla por zona del ratón, velo y marco), fila del pliego, `AlbumView` (ancho máximo de la lista 380), `AlbumWorkspace.dropOnSpread` (primera casilla vacía), `setPhotoCount` a mano (las que sobran quedan sin colocar).
+
+### 4. Decisiones
+- **Casilla que mejor encaja** (`AlbumLayout.bestEmptyCell(for:spec:)` en CaobaCore): entre las casillas vacías se elige la de proporción más parecida a la de la foto, comparando en escala logarítmica (así una 2:3 y una 3:2 quedan igual de lejos de una cuadrada). La usan soltar en un pliego y meter con el círculo. Si la foto no tiene medidas, la primera vacía, como antes.
+- **Pastillas solo con botones**: fuera del lienzo el seguimiento del ratón (`onContinuousHover`) y, de `AlbumPagePills`, la zona bajo el ratón, el velo y el marco. Se ve la pastilla que pide la plantilla, la forzada o la fijada. La «zona activa» de los atajos es: la fijada → la página de la casilla elegida → el pliego entero.
+- **Checks «Reglas» y «Zona de corte»** en la fila del pliego, en el sitio del antiguo botón de reglas. La zona de corte se guarda en `album.cutZone` (`SpreadEditorCanvas.cutZoneKey`) y, si está apagada, el fondo no pinta el rayado ni el lienzo las líneas del margen de seguridad. No afecta a lo exportado.
+- **Zona de corte apagada → fotos recortadas a la línea de corte** (arreglo claro, hecho directamente, a raíz de una captura del usuario): sin el check, lo que una foto a sangre sobresale del corte no se ve; el pliego se ve como quedará. Se hace con una máscara sobre las fotos del lienzo.
+- **Borrar quita la casilla elegida** (arreglo claro, hecho directamente): la tecla Borrar (o Supr) hace lo mismo que «Quitar casilla» del menú, si se puede quitar. Para no chocar con Borrar en la lista (que quita la foto elegida de la lista), la casilla solo se borra si la lista no tiene el foco (`AlbumWorkspace.listFocused`).
+- **Un solo borde en la lista** (arreglo claro, hecho directamente): al elegir una casilla, la lista suelta su foto elegida y el foco, marca con el borde la foto de la casilla y se desplaza hasta ella. Si se elige una foto en la lista, el borde va solo a esa. Descartado: que convivan los dos bordes (el de la lista y el de la casilla), que es lo que confundía.
+- **Meter una foto con el círculo llena primero los huecos de los primeros pliegos** (arreglo claro, hecho directamente): la casilla vacía se buscaba primero en el pliego que se ve y luego en los demás, así que la foto acababa en el pliego elegido aunque hubiera huecos antes. Ahora se busca por orden desde el primer pliego (y, dentro de él, la casilla que mejor encaja). Sigue la excepción del pliego libre a la vista, donde la foto entra suelta en él.
+- **Lista más ancha**: hasta 900 pt al arrastrar. Para que no abra ya ancha, el pliego tiene preferencia de sitio (`layoutPriority(1)`, mínimo 560) y la lista empieza en su ancho mínimo. «Pliego N de M» no se parte en varias líneas.
+- **Miniaturas**: el control va de 50 a 300 pt; por encima de 180 se piden miniaturas de 640 px para que no se vean borrosas.
+- **Restar a mano**: las fotos que ya no caben salen de `doc.photos` (dejan de ser del álbum). En automático no cambia nada: pasan a los pliegos siguientes.
+- **Lista ordenada**: `photoList` devuelve siempre la lista ordenada (por nombre o, con `listSortByDate`, por fecha). Ordenar solo cambia esa preferencia y no toca el orden del álbum. Al meter una foto (círculo, «todas») entra en su sitio según ese orden. Fuera las franjas para soltar entre fotos, soltar una foto encima de otra para cambiarlas y el aviso de cruzar un límite de pliego.
+- **Textos nuevos** traducidos al inglés en el catálogo, añadidos sin reordenar el fichero.
+
+### 5. Alternativas descartadas
+- **Elegir la casilla por área** (la más grande): una foto vertical podía acabar en una casilla apaisada grande y recortarse mucho; la proporción es lo que evita el recorte.
+- **Mantener el ratón como forma secundaria de sacar pastillas**: el usuario quería quitarlo; con dos formas convivía la confusión de qué pastilla manda.
+- **Un solo check para reglas y zona de corte**: son cosas distintas (medir frente a ver el límite de corte); con dos checks se elige cada una.
+- **Ancho ideal de la lista con `idealWidth`**: el `HSplitView` no lo respeta y abría la lista a casi 900 pt, aplastando el pliego; se resolvió dándole preferencia al pliego.
+- **Que el orden de la lista mande en el álbum**: descartado por el usuario; el orden del álbum es el de los pliegos.
+- **Dejar las fotos sobrantes con «?»**: es lo que había y lo que se pidió quitar.
+
+### 6. Pendiente de comprobar
+- Con miniaturas muy grandes y muchas fotos, que la lista siga yendo fluida (miniaturas de 640 px).
+- Que en pantallas pequeñas (portátil de 13") el mínimo de 560 pt del pliego más el de la lista quepa sin que se corte la fila del pliego.
+- Probar en uso real que no se echa de menos cambiar dos fotos arrastrando una encima de otra en la lista.
+
+## 2026-11-29 — Lista de fotos: el check solo indica y pulsar la foto mete o lleva a su casilla (análisis)
+
+### 1. La petición tal como se ha entendido
+1. **El check de cada miniatura es solo un indicador**: verde (relleno) si la foto está en el álbum, círculo vacío si no. Ya no es un botón.
+2. **Todas las fotos con toda la opacidad**: las que no están en el álbum dejan de verse atenuadas; se distinguen solo por el check.
+3. **Pulsar una foto que no está en el álbum la mete** (lo que antes hacía el círculo: a la primera casilla vacía por orden de pliegos o, si no hay, a su sitio según el orden de la lista).
+4. **Pulsar una foto que ya está en el álbum** lleva a su pliego y deja su casilla elegida en el editor (con la barra de la casilla y el borde en la lista). Si está sin colocar, solo se marca en la lista.
+5. **Sacar una foto del álbum**: con «Quitar del álbum» del clic derecho o con la tecla Borrar teniendo la foto elegida en la lista. «Quitar de la lista» pasa a estar solo en el clic derecho (hoy es lo que hace Borrar).
+
+Confirmado: «si».
+
+### 2. Preguntas y respuestas
+- **Petición** (con captura de la lista): «la check de las fotos es solo un indicador visual si esta en el album (y se pasa a color verde); una foto que no esta en el album se ve con toda la opacidad, al pulsarla es el toggle para incluirla; una foto que ya está en el album, al pulsarla nos lleva al pliego donde esta y marca su casilla seleccionada».
+- **Si el círculo ya no es botón, ¿cómo se saca una foto del álbum?** «Clic derecho y Borrar»: «Quitar del álbum» del clic derecho y la tecla Borrar con la foto elegida en la lista. Descartados: solo el clic derecho, o pulsar otra vez una foto ya elegida (dos clics con significados distintos, fácil de equivocarse).
+
+### 3. Fuentes analizadas
+- `AlbumPhotoPicker.thumbnail` en `AlbumView.swift` (círculo como botón con `album.toggle`, opacidad 0,55 fuera del álbum, clic que elige la foto y va a su pliego, menú con «Quitar del álbum» y «Quitar de la lista», `onDeleteCommand` que quita de la lista) y `AlbumWorkspace.toggle` / `removeFromList`.
+
+### 4. Decisiones
+- **Check**: un icono que no se pulsa (`allowsHitTesting(false)`): verde con la marca blanca si la foto está en el álbum, círculo blanco vacío si no. Fuera la opacidad del 55 % de las fotos de fuera.
+- **Clic** (`AlbumPhotoPicker.pick`): elige la foto en la lista y le da el foco. Si no está en el álbum, `toggle` (lo de siempre: primera casilla vacía por orden de pliegos o su sitio en la lista). Si está colocada, va a su pliego y pide su casilla con `cellToSelect`, el mismo camino que usan los avisos de la revisión (se aplica tras el cambio de pliego, que borra la selección).
+- **Foco**: al elegirse la casilla desde la lista, la lista no suelta el foco (antes lo soltaba al elegir cualquier casilla); así Borrar va a la lista y no quita la casilla del pliego. Si la casilla se elige en el pliego, el foco pasa al pliego como antes.
+- **Borrar en la lista**: saca la foto elegida del álbum (`toggle`), que se queda en la lista con el círculo vacío. Con una foto de fuera elegida no hace nada. «Quitar de la lista» queda en el clic derecho.
+- **Textos**: la frase de la cabecera pasa a «Pulsa una foto para meterla o ir a su casilla…», con su traducción.
+- Para capturas: `--state album.listpick=N` pulsa la foto N de la lista.
+
+### 5. Alternativas descartadas
+- **Mantener el círculo como botón además del clic**: dos sitios que hacen cosas distintas en la misma miniatura; el usuario lo quería solo como indicador.
+- **Sacar del álbum pulsando otra vez la foto**: descartado por el usuario; un mismo clic con dos efectos según el momento es fácil de equivocar.
+- **Seguir atenuando las fotos de fuera**: el usuario pidió verlas con toda la opacidad; el check ya las distingue.
+- **Un canal nuevo para elegir la casilla desde la lista**: ya existía `cellToSelect` (de la revisión) y hace justo eso.
+
+### 6. Pendiente de comprobar
+- Probar con el ratón: pulsar una foto de fuera, Borrar con una foto del álbum elegida, y que tras pulsar una casilla del pliego Borrar quite la casilla y no la foto.
+- Que el verde del check se distinga bien sobre fotos con mucho verde (exteriores).
+
+## 2026-11-29 — Las pastillas pasan a la fila del pliego (análisis)
+
+### 1. La petición tal como se ha entendido
+Las pastillas flotantes sobre el pliego desaparecen y todo pasa a la fila de debajo del pliego:
+1. **Navegación**: solo ‹ ›, sin el texto «Pliego N de M» en medio.
+2. **«Todo el álbum»** pasa a la barra de arriba (la de «Ajustes del álbum»).
+3. **Tras el botón «Pliego»**: Plantilla… (del pliego entero), Añadir texto (Aa) y el menú División.
+4. **En el centro, según el pliego**:
+   - *Modo pliego* (la composición cruza el lomo o es hoja entera): las acciones de la pastilla del pliego (− N +, ‹ composición ›, al azar, ajustar a las fotos, y «Separar en páginas» si la tenía).
+   - *Modo páginas* (o ⅓-⅔): dos secciones, una por página o parte, cada una con − N +, ‹ composición ›, al azar, ajustar y su Plantilla….
+   - Para pasar de páginas a pliego entero, el menú División («Hoja entera»).
+5. **Desaparecen** los botones «Página izquierda / Pliego entero / Página derecha» (fijar pastillas), el velo y las pastillas sobre el pliego.
+6. **Se quedan**: la barrita flotante de la casilla elegida (Igualar, Casilla, Encuadrar), los checks «Reglas» y «Zona de corte» y el estado. Los atajos de teclado actúan sobre la página de la casilla elegida o, si no hay, sobre el pliego entero.
+
+Confirmado: «si».
+
+### 2. Preguntas y respuestas
+- **Petición** (con dos capturas): «no está gustando las pastillas posicionadas sobre el album.. vamos a tener que pasarlo a barra de herramientas»:
+  - quitar el texto entre las ‹ › de los pliegos («Pliego N de M»);
+  - mover el botón «Todo el álbum» a la barra superior;
+  - pasar los botones Plantilla (rejilla), Añadir texto (Aa) y División (varita) a la fila, después del botón del menú «Pliego»;
+  - en modo pliego, en el centro de la fila, las acciones de la pastilla del pliego;
+  - en modo páginas, dos secciones, una por página, con sus acciones.
+- **En modo páginas, ¿dónde va «Plantilla…» de cada página?** «En cada sección»: el botón suelto junto a «Pliego» es la plantilla del pliego entero, y cada sección de página lleva además el suyo. Descartados: un solo botón que actúa según la casilla elegida, o solo el del pliego entero.
+- **¿Qué pasa con la barrita de la casilla elegida (Igualar, Casilla, Encuadrar)?** «Se queda flotante»: es de la casilla, no del pliego. Descartado: pasarla también a la fila.
+- **En modo páginas, ¿cómo se pasa a una composición de pliego entero?** «Con el menú División»: en modo páginas solo se ven las dos secciones y se vuelve a pliego con «Hoja entera». Descartado: dejar además ‹ › del pliego entre las dos secciones.
+- **Mientras se hacía** (mensaje del usuario, con captura del menú): «el icono del menu de division, en lugar de la barrita, deberia ser uno de estos dependiendo del modo activo». Hecho: el botón enseña la forma de la división elegida o, en automática, la que ha salido.
+- **Más mensajes mientras se hacía** (con captura): «mueve las checks y elimina esto de la barra» → «Reglas» y «Zona de corte» a la barra de arriba (antes de «Reparto automático»); fuera de la fila ‹ › y los indicadores de estado tras «Pliego» (candado, sangre, separación…). «que las secciones de acciones de las paginas se posicionen centradas a la pagina de arriba del album». «quita el tooltip nativo que aparece cuando posicionamos el cursor por las casillas del pliego».
+
+### 3. Fuentes analizadas
+- `AlbumPagePills` (pastillas sobre el lienzo, zonas, contador, composiciones, plantillas, menú División, atajos), `AlbumView.spreadRow` (navegación con «Pliego N de M», botón «Pliego», botones para fijar pastillas, «Todo el álbum», checks y estado), la barra de arriba del álbum y `SpreadEditorCanvas` (donde se pintaban las pastillas).
+
+### 4. Decisiones
+- **`AlbumSpreadActions`** (en `AlbumPagePills.swift`, que conserva también la barrita de la casilla y los estilos): las acciones de las pastillas, en la fila. Una sola vista hace las herramientas (Plantilla del pliego, Añadir texto, División) y las secciones del centro, para que el estado de «recorrer composiciones» y los atajos estén en un solo sitio.
+- **Secciones** (`zones(of:glued:)`): `.pages` o ⅓-⅔ → dos (izquierda y derecha, con su nombre); cruza el lomo, hoja entera o libre → una, la del pliego (sin nombre: ya se sabe); pliego de una página → solo esa página. Cada sección va en un fondo suave para que se vea qué botones van juntos.
+- **Plantilla**: la del pliego entero, tras «Pliego»; la de cada página, dentro de su sección. La tecla T abre la de la parte activa.
+- **Atajos**: actúan sobre la página de la casilla elegida o, si no hay, sobre el pliego entero (o la única página, en un pliego de una página). Fuera `pinnedPill` y su gancho `album.pin`, y `album.pills`.
+- **Icono de División**: la forma de la división elegida o, en automática, la que tiene el pliego (hoja entera si cruza el lomo, dos páginas si no).
+- **Fila**: sin ‹ › (las flechas ← → del teclado siguen cambiando de pliego, con botones invisibles) y sin los indicadores tras «Pliego»; el estado del final se queda. Antes se rehacía la fila entera en dos versiones con `ViewThatFits`; ahora habría dos copias de las acciones con su estado, así que se mide el sitio de la fila (con `minWidth: 0` para que no ensanche el panel) y se elige una densidad (`AlbumRowDensity`): completa («Página izquierda», «2 fotos»), compacta («Izq.», «2») o mínima (icono de media página, sin separadores, «Pliego» solo con icono).
+- **Secciones centradas bajo su página**: el lienzo publica dónde está (`AlbumWorkspace.canvasFrame`) y la fila coloca cada sección bajo el centro de su página (o del pliego, o de su parte en ⅓-⅔) con `SpreadGeometry`, apartándola si pisaría las herramientas de la izquierda o se saldría por la derecha.
+- **«Reglas» y «Zona de corte»** en la barra de arriba, antes de «Reparto automático», separados por una línea.
+- **Plantilla del pliego entero al final de la fila** (petición posterior, con captura: «pasa este boton a la zona derecha»): a la derecha, antes del estado; las secciones no la pisan.
+- **Candado en el clic derecho de los pliegos** (petición posterior, con captura: «opcion para quitar el candado del pliego», arreglo claro hecho directamente): «Quitar candado» / «Poner candado» en el menú de las miniaturas de la fila de pliegos y de la cuadrícula «Todo el álbum», con `toggleSpreadLock`, lo mismo que el panel «Pliego».
+- **En «Todo el álbum» se ocultan** «Reglas», «Zona de corte», «Reparto automático» y «Repartir» (petición posterior, con captura: «en modo todo el album estas opciones se ocultan»).
+- **Botón «+» de la fila de pliegos** (petición posterior, con captura): del mismo tamaño que una miniatura (156 × 86 pt, con el hueco del número debajo) y se pulsa en todo el recuadro, no solo en el borde y el icono.
+- **Cabecera de la lista de fotos** (petición posterior, con captura: «si el titulo no entra, se muestra en una fila superior y los iconos saltan a la siguiente»): con `ViewThatFits`, en una fila si «Fotos del álbum» cabe entero junto a los botones; si no, el título arriba y los botones debajo. «Ninguna» / «Todas» ya no se corta.
+- **Borrar con una casilla con foto la saca del álbum** (petición posterior, con captura: «con una casilla seleccionada con foto, la tecla borrar quita la foto del album»): como «Quitar del álbum» (`toggle`). Con la casilla vacía, Borrar sigue quitando la casilla.
+- **Encuadrar: Esc cancela, Intro o clic fuera guardan** (petición posterior, con captura): Esc tira el borrador y la foto queda como estaba (`cancelCrop`); Intro (también el del teclado numérico) y el clic fuera guardan como antes. El texto de ayuda lo dice.
+- **Barrita de la casilla en una casilla de todo el alto** (petición posterior, con capturas): si no cabe encima ni debajo dentro del lienzo, sale dentro de la casilla, arriba (antes quedaba fuera y no se veía).
+- **«Repartir» abre «Otra distribución»** (petición posterior, con captura: «al pulsar el boton superior de repartir que abra la ventana de otra distribucion. esa opcion de menu contextual desaparece»): el botón abre la ventana y la opción sale del menú, que se queda con quitar los números fijados y los candados. Con el álbum aún sin pliegos, reparte directamente (no hay nada que redistribuir). Ya no hay un «Repartir» sin azar a mano; con «Reparto automático» marcado, cada cambio sigue repartiendo solo.
+- **Sin círculo blanco en las fotos de fuera del álbum** (petición posterior, con captura: «ya no hace falta el circulo blanco»): solo llevan marca las del álbum (el check verde).
+- **A mano, sin casillas vacías, la foto pulsada va al pliego que se ve** (pregunta del usuario con captura: «por que no me asigna la foto en el pliego seleccionado?»; un álbum en manual con pliegos sin casillas dejaba la foto «sin colocar» hasta «Repartir»). Elegido «Al pliego seleccionado»: entra como una foto más, igual que soltarla encima (`dropOnSpread`). Descartados: al primer pliego vacío, o dejarlo como estaba. En automático no cambia: va a su sitio de la lista y el reparto la coloca.
+- **Sin globo nativo en las casillas** ni en los marcos del pliego libre; los de los avisos (ppp, cara, fichero que falta) se quedan porque explican el aviso.
+- **«Todo el álbum»** en la barra de arriba, tras «Ajustes del álbum», como interruptor: pulsado se ve la cuadrícula y pulsando otra vez se vuelve al pliego.
+- **Estilo**: botones sin borde con el color del texto (`AlbumRowButtonStyle`), no las cápsulas negras, que eran para ir sobre las fotos.
+
+### 5. Alternativas descartadas
+- **Dos vistas (herramientas y centro) separadas**: el atajo T de la plantilla del pliego y el recorrido de composiciones del pliego quedarían repartidos entre dos estados.
+- **Mantener `ViewThatFits` con dos filas completas**: habría dos copias de las acciones (con su estado y su atajo); solo se adapta el botón «Pliego».
+- **Dejar ‹ › del pliego en modo páginas**: descartado por el usuario; se pasa a pliego con División.
+- **Botón «Todo el álbum» normal** (solo para ir a la cuadrícula): la cuadrícula ya tenía su «Pliego» para volver, pero el interruptor deja claro arriba en qué vista se está.
+
+### 6. Pendiente de comprobar
+- Probado con ventanas de 1280, 1500 y 1800 en modo páginas: cabe. Falta probar con la lista de fotos muy ancha (pliego pequeño), donde las dos secciones podrían tocarse entre sí.
+- Que no se echen de menos los indicadores tras «Pliego» (se ven abriendo el panel «Pliego») ni los ‹ › visibles.
+- Que no se eche de menos ver el número del pliego («Pliego N de M»): se ve en la fila de miniaturas.
+
+## 2026-11-29 — Una foto o está en el álbum (colocada) o no está (análisis)
+
+### 1. La petición tal como se ha entendido
+Una foto del álbum siempre está en un pliego. Nunca más «en el álbum pero sin colocar» (check verde y «?» a la vez):
+1. **A mano, cuando una foto sale de su pliego** (quitar su casilla, soltar otra encima, quitar el pliego, restar fotos, cambiar la composición o la división y que no quepa, intercambiar…), **sale del álbum**: en la lista queda sin check.
+2. **A mano, al meter fotos**:
+   - una sola (pulsándola): a una casilla vacía (por orden de pliegos) o, si no hay, al pliego que se ve como una foto más (lo de antes). Si el álbum no tiene ningún pliego, se reparte;
+   - varias («Todas», cargar fotos que entren en el álbum): primero llenan las casillas vacías y, con las que sobren, se reparte desde el primer pliego afectado como «Repartir», respetando los candados.
+3. **En automático** no cambia nada (el reparto ya coloca todas).
+4. **Álbumes guardados con fotos sin colocar**: al abrirlos, esas fotos salen del álbum; los pliegos no se tocan.
+5. Como ese estado ya no existe, fuera de la lista la marca «?» y su borde naranja, y el aviso «fotos sin colocar» de la cuadrícula y de la revisión deja de salir.
+
+Confirmado: «si».
+
+### 2. Preguntas y respuestas
+- **Petición** (con captura de una miniatura con el check verde y el «?» naranja de «sin colocar»): «esta situacion de la foto no debería producirse nunca, o esta en el album o no».
+- **Dónde nace hoy ese estado** (mirado en el código antes de preguntar): sobre todo a mano (sin «Reparto automático»): quitar una casilla con foto (`cellAction(.remove)`), soltar una foto encima de otra (la de antes queda sin colocar), intercambiar con una sin colocar, quitar un pliego, «Todas» y cargar fotos con «incluir» (`stripChanged`, que en manual deja las nuevas esperando a «Repartir»), y meter una foto sin pliegos. En automático solo de forma pasajera, mientras reparte.
+- **A mano, cuando una foto sale de su pliego (quitar casilla, soltar otra encima, quitar pliego, restar…), ¿qué le pasa?** «Sale del álbum»: en la lista se queda sin check. Descartado: que pase a otro pliego con sitio.
+- **A mano, ¿qué hace «Todas» (y cargar fotos que entren en el álbum) si no hay huecos para todas?** «Rellena huecos y reparte el resto»: primero las casillas vacías y, con las que sobren, reparte desde el primer pliego afectado como «Repartir», respetando los candados. Descartados: solo rellenar huecos (las demás fuera) o meterlas todas en el pliego que se ve.
+- **Álbumes ya guardados con fotos sin colocar: al abrirlos, ¿qué se hace?** «Salen del álbum»: se quitan del álbum (en la lista, sin check) y los pliegos no se tocan. Descartado: repartirlas al abrir (podría cambiar pliegos sin candado ya maquetados).
+- **En automático** no hizo falta preguntar: el reparto coloca todas las fotos (si no caben en los pliegos fijados, añade pliegos y lo avisa la revisión); el «sin colocar» solo dura mientras reparte.
+
+### 3. Fuentes analizadas
+- `AlbumDocument.unplacedPhotos`; en `AlbumWorkspace`: `toggle`, `toggleAll`, `stripChanged` (rama a mano), `cellAction`, `drop(_:onCell:)` a mano, `swapPhotos`, `changeSpreadCount` a mano, `redistribute`, `open`; en la vista, la miniatura de la lista («?» y borde naranja) y el aviso de la cuadrícula.
+
+### 4. Decisiones
+- **Una red de seguridad en vez de tocar cada camino**: `document` tiene un `didSet` que, a mano y sin estar repartiendo, saca del álbum las fotos que no estén en ningún pliego (`AlbumDocument.withoutUnplaced()`, en el motor y con test). Cubre quitar casilla, soltar encima, quitar pliego, restar, intercambiar, cambiar composición o división, deshacer y rehacer.
+- **El reparto se marca antes de tocar el documento** (`isRelayouting = true` antes de `document = doc` en `redistribute`): si no, la red quitaría las fotos que el reparto va a colocar.
+- **Meter varias a mano** (`stripChanged`): las que entran llenan primero las casillas vacías (por orden de pliegos, la que mejor encaja con `bestEmptyCell`) y, si sobran, se reparte desde el pliego de la primera que sobra (`spreadIndex(ofPhotoAt:)`), respetando candados.
+- **Al abrir**, `withoutUnplaced()` siempre (manual o automático): los álbumes guardados con fotos sin colocar las pierden del álbum; los pliegos no cambian.
+- **Punto naranja de pendiente**: ya no se enciende por una foto desplazada (quitar casilla, soltar encima sin casilla de origen, intercambiar con una sin colocar, quitar pliego). Sí por un pliego en blanco añadido o una casilla que se queda vacía.
+- **Interfaz**: fuera el «?», su borde naranja y su globo en la lista, y «N fotos sin colocar» en «Todo el álbum». El aviso `.unplaced` de la revisión sigue en el código como comprobación, pero no debería salir.
+- Para capturas: `--state album.removecell=N` (a mano, quita la casilla N con su foto).
+
+### 5. Alternativas descartadas
+- **Cambiar cada función que deja fotos sin colocar**: muchos caminos (y los que vengan); con uno solo en el `didSet` no se escapa ninguno.
+- **Que la foto desplazada pase a otro pliego**: descartado por el usuario; sale del álbum.
+- **Repartir al abrir los álbumes con fotos sin colocar**: podía cambiar pliegos ya maquetados sin candado.
+- **Solo rellenar huecos con «Todas» a mano**: dejaba fotos sin poder entrar; el usuario prefirió repartir las que sobran.
+
+### 6. Pendiente de comprobar
+- Con el ratón, en manual: «Todas» con pocos huecos (que reparta las que sobran desde el pliego correcto) y cargar una carpeta marcando que entren.
+- Que deshacer tras quitar una casilla devuelve la foto al álbum y a su casilla (el documento entero vuelve; la red no debería tocarlo porque la foto está colocada).

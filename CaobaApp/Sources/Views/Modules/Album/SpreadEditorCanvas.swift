@@ -5,7 +5,7 @@ import CaobaCore
 /// El pliego grande, para retocarlo a mano:
 /// - las guías entre casillas se arrastran (con imán y la medida de las dos casillas en mm);
 /// - clic elige una casilla y doble clic entra en el encuadre (arrastrar mueve la foto, la
-///   rueda o el pellizco la amplían; Esc o clic fuera para salir);
+///   rueda o el pellizco la amplían; Intro o clic fuera guardan y Esc sale sin guardar);
 /// - las fotos se arrastran de una casilla a otra, o desde la tira o la carpeta.
 /// Cada retoque pone el candado del pliego (lo hace `AlbumWorkspace.setLayout`).
 struct SpreadEditorCanvas: View {
@@ -37,11 +37,15 @@ struct SpreadEditorCanvas: View {
     @State private var canvasFrame: CGRect = .zero
     @State private var cellFrames: [(id: UUID, rect: CGRect)] = []
     @State private var rightClickMonitor: Any?
+    /// Atajos de teclado de composición (+ −, [ ], R, A, T).
+    @State private var keyMonitor: Any?
+    /// Dónde se hizo el último clic derecho (puntos del lienzo), para «Añadir texto aquí».
+    @State private var lastRightClick: CGPoint?
     /// Pliego libre: marco que se mueve o se estira, cómo era al empezar y dónde se ha imantado.
     @State var freeDrag: FreeDrag?
     @State var freeSnap = AlbumFreeSnap()
-    /// Dónde está el ratón sobre el lienzo, para enseñar la pastilla de esa página o del lomo.
-    @State private var hoverPoint: CGPoint?
+    /// Zona de corte (rayado del sangrado y líneas del margen de seguridad) a la vista.
+    @AppStorage(SpreadEditorCanvas.cutZoneKey) private var showCutZone = true
     /// Reglas en cm arriba y a la izquierda (se enseñan u ocultan desde la fila del pliego).
     @AppStorage(SpreadRulers.preferenceKey) private var showRulers = true
 
@@ -78,9 +82,10 @@ struct SpreadEditorCanvas: View {
             let g = SpreadGeometry(spec: spec, size: geo.size)
             let frames = layout.drawRects(spec).map { (id: $0.cell.id, rect: g.rect($0.rect)) }
             ZStack(alignment: .topLeading) {
-                SpreadBackground(geometry: g)
+                SpreadBackground(geometry: g, showGuides: showCutZone)
                     .contentShape(Rectangle())
-                    .onTapGesture { selectedCell = nil }
+                    .onTapGesture { selectedCell = nil; album.selectedText = nil }
+                    .contextMenu { addTextButton }
                     // Soltar en una zona libre del pliego: a la primera casilla vacía o una foto más
                     // (en un pliego libre, donde se suelta).
                     .dropDestination(for: String.self) { items, location in
@@ -95,16 +100,25 @@ struct SpreadEditorCanvas: View {
                         .allowsHitTesting(false)
                 }
                 // Lo que se dibuja (con «a sangre» llega hasta el sangrado), igual que al exportar.
-                if layout.isFree {
-                    // Pliego libre: las fotos recortadas al sangrado (lo de fuera no se imprime).
-                    freeImages(g)
-                } else {
-                    ForEach(layout.drawRects(spec), id: \.cell.id) { entry in
-                        cellView(entry.cell, rect: g.rect(entry.rect), ppi: ppi(of: entry.cell, rect: entry.rect),
-                                 faceRisk: AlbumExport.faceRisk(cell: entry.cell, rect: entry.rect, spec: spec, info: document.info))
+                // Sin la zona de corte a la vista, se ve recortado a la línea de corte: como quedará.
+                Group {
+                    if layout.isFree {
+                        // Pliego libre: las fotos recortadas al sangrado (lo de fuera no se imprime).
+                        freeImages(g)
+                    } else {
+                        ForEach(layout.drawRects(spec), id: \.cell.id) { entry in
+                            cellView(entry.cell, rect: g.rect(entry.rect), ppi: ppi(of: entry.cell, rect: entry.rect),
+                                     faceRisk: AlbumExport.faceRisk(cell: entry.cell, rect: entry.rect, spec: spec, info: document.info))
+                        }
                     }
                 }
-                SpreadGuidesOverlay(geometry: g)
+                .mask(alignment: .topLeading) {
+                    let visible = showCutZone ? CGRect(origin: .zero, size: geo.size) : g.trim
+                    Rectangle()
+                        .frame(width: visible.width, height: visible.height)
+                        .offset(x: visible.minX, y: visible.minY)
+                }
+                if showCutZone { SpreadGuidesOverlay(geometry: g) }
                 SpineLine(geometry: g)
                 if let glued { GluedPageOverlay(geometry: g, side: glued) }
                 // En la portada no se mueven guías ni el lomo: es una foto en la tapa.
@@ -115,6 +129,9 @@ struct SpreadEditorCanvas: View {
                 if layout.isFree && croppingCell == nil {
                     freeFrames(g)
                 }
+                // Los textos, encima de las fotos (se tocan salvo mientras se encuadra o se arrastra una guía).
+                AlbumTextLayer(geometry: g, spreadIndex: spreadIndex, spread: spread, spec: spec,
+                               interactive: croppingCell == nil && activeGuide == nil && freeDrag == nil)
                 if let id = croppingCell, let entry = layout.drawRects(spec).first(where: { $0.cell.id == id }) {
                     AlbumCropOverlay(cell: entry.cell, rect: g.rect(entry.rect), canvas: geo.size,
                                      photoAspect: entry.cell.photo.flatMap { document.info[$0]?.aspect } ?? 1.5,
@@ -123,7 +140,8 @@ struct SpreadEditorCanvas: View {
                                      onChange: { focus, zoom in
                                          draft = layout.updatingCell(id) { $0.focus = focus; $0.zoom = zoom }
                                      },
-                                     onFinish: finishCrop)
+                                     onFinish: finishCrop,
+                                     onCancel: cancelCrop)
                 }
                 if let info = dragInfo, let guide = activeGuide {
                     measureLabel(info, guide: guide, geometry: g)
@@ -135,31 +153,27 @@ struct SpreadEditorCanvas: View {
                     }
                     .frame(width: geo.size.width, height: geo.size.height)
                 }
-                // Mientras no se arrastra ni se encuadra nada: la barra de la casilla elegida y la
-                // pastilla de la página (o del lomo) que hay bajo el ratón.
+                // Mientras no se arrastra ni se encuadra nada: la barra de la casilla elegida (lo de
+                // las páginas y el pliego está en la fila de debajo).
                 if !isCover && croppingCell == nil && activeGuide == nil && freeDrag == nil {
                     if !layout.isFree, let id = selectedCell, let frame = frames.first(where: { $0.id == id }) {
-                        AlbumCellToolbar(cell: id, rect: frame.rect, spreadIndex: spreadIndex, layout: layout, spec: spec) {
+                        AlbumCellToolbar(cell: id, rect: frame.rect, canvasHeight: geo.size.height, spreadIndex: spreadIndex, layout: layout, spec: spec) {
                             croppingCell = id
                         }
                     }
-                    AlbumPagePills(geometry: g, spreadIndex: spreadIndex, spread: spread, spec: spec, glued: glued, hover: hoverPoint)
-                }
-            }
-            .onContinuousHover { phase in
-                switch phase {
-                case .active(let point): hoverPoint = point
-                case .ended: hoverPoint = nil
                 }
             }
             // La foto entera del encuadre no se sale del sitio del pliego.
             .clipped()
-            .onAppear { canvasFrame = geo.frame(in: .global); cellFrames = frames }
-            .onChange(of: geo.frame(in: .global)) { canvasFrame = geo.frame(in: .global) }
+            .onAppear { canvasFrame = geo.frame(in: .global); album.canvasFrame = canvasFrame; cellFrames = frames }
+            .onChange(of: geo.frame(in: .global)) { canvasFrame = geo.frame(in: .global); album.canvasFrame = canvasFrame }
             .onChange(of: frames.map(\.rect)) { cellFrames = frames }
             .coordinateSpace(name: Self.freeSpace)
         }
-        .onAppear(perform: installRightClickMonitor)
+        .onAppear {
+            installRightClickMonitor()
+            installKeyMonitor()
+        }
         .onDisappear(perform: removeRightClickMonitor)
         .confirmationDialog(Text("¿Qué hacemos con la foto que había?"), isPresented: Binding(get: { pendingDrop != nil }, set: { if !$0 { pendingDrop = nil } }),
                             presenting: pendingDrop) { drop in
@@ -172,7 +186,7 @@ struct SpreadEditorCanvas: View {
         } message: { _ in
             Text("Intercambiar no mueve nada más. Sustituir rehace los pliegos siguientes sin candado.")
         }
-        .onChange(of: spread.id) { draft = nil; croppingCell = nil; selectedCell = nil }
+        .onChange(of: spread.id) { draft = nil; croppingCell = nil; selectedCell = nil; album.selectedText = nil; album.editingText = nil }
         .onChange(of: spread.layout) { if activeGuide == nil && croppingCell == nil { draft = nil } }
     }
 
@@ -231,8 +245,6 @@ struct SpreadEditorCanvas: View {
                         .help("Foto fijada en esta casilla")
                 }
             }
-            .help(isCover ? LocalizedStringKey("Doble clic para encuadrar · suelta otra foto encima para cambiarla")
-                          : LocalizedStringKey("Doble clic para encuadrar · clic derecho para dividir, fusionar, mover o quitar la casilla · ⌥ al arrastrar sobre otra foto cambia sus columnas enteras"))
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {
                 guard cell.photo != nil, !album.isRelayouting else { return }
@@ -261,6 +273,7 @@ struct SpreadEditorCanvas: View {
                         }
                     }
                     Button("Encuadrar…") { selectedCell = cell.id; croppingCell = cell.id }
+                    addTextButton
                     // A sangre ya va todo el pliego: la opción por casilla solo tiene sentido con margen.
                     if !spec.fullBleed && spread.layout.touchesMargin(cell.id, spec: spec) {
                         Toggle("A sangre", isOn: Binding(get: { cell.bleed }, set: { value in
@@ -369,19 +382,78 @@ struct SpreadEditorCanvas: View {
             guard canvasFrame.contains(point) else { return event }
             let local = CGPoint(x: point.x - canvasFrame.minX, y: point.y - canvasFrame.minY)
             if let hit = cellFrames.first(where: { $0.rect.contains(local) }) { selectedCell = hit.id }
+            lastRightClick = local
             return event
+        }
+    }
+
+    /// «Añadir texto aquí»: una caja de texto donde se hizo el clic derecho.
+    private var addTextButton: some View {
+        Button("Añadir texto aquí") {
+            let point = lastRightClick.map { SpreadGeometry(spec: spec, size: canvasFrame.size).millimetres($0) }
+            album.addText(toPiece: spreadIndex, at: point)
         }
     }
 
     private func removeRightClickMonitor() {
         if let rightClickMonitor { NSEvent.removeMonitor(rightClickMonitor) }
         rightClickMonitor = nil
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        keyMonitor = nil
+    }
+
+    /// Los atajos de composición: la tecla (por su carácter, así «[» vale aunque se escriba con ⌥)
+    /// se pasa a la parte activa. Borrar quita el texto elegido, saca del álbum la foto de la casilla
+    /// elegida o, si está vacía, quita la casilla. No cuentan con ⌘ o ⌃, mientras se escribe en un campo, con una
+    /// hoja abierta, en la portada ni mientras se encuadra.
+    private func installKeyMonitor() {
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard let window = event.window, window === appState.window, window.attachedSheet == nil,
+                  !(window.firstResponder is NSText), croppingCell == nil,
+                  event.modifierFlags.intersection([.command, .control]).isEmpty else { return event }
+            // Con un texto elegido: Borrar lo quita y Esc lo suelta.
+            if let text = album.selectedText, album.editingText == nil {
+                if event.keyCode == 51 || event.keyCode == 117 {
+                    album.removeText(text, inPiece: spreadIndex)
+                    return nil
+                }
+                if event.keyCode == 53 {
+                    album.selectedText = nil
+                    return nil
+                }
+            }
+            // Con una casilla elegida, Borrar: si tiene foto, la saca del álbum (como «Quitar del
+            // álbum»); si está vacía, quita la casilla (como «Quitar casilla», si se puede).
+            // (El pliego se mira en el modelo al pulsar: este monitor se instaló con el de entonces.)
+            let index = album.selectedSpread
+            if index != AlbumExport.coverIndex, !album.listFocused, event.keyCode == 51 || event.keyCode == 117, let cell = selectedCell {
+                if let photo = album.piece(index)?.layout.cells.first(where: { $0.id == cell })?.photo {
+                    album.toggle(photo)
+                    selectedCell = nil
+                    return nil
+                }
+                if album.canRemove(cell: cell, inSpread: index) {
+                    album.cellAction(.remove, cell: cell, inSpread: index)
+                    selectedCell = nil
+                    return nil
+                }
+            }
+            guard !isCover, let key = event.characters, let command = AlbumPillCommand(key: key) else { return event }
+            album.pillCommand = command
+            return nil
+        }
     }
 
     // MARK: - Encuadre
 
     private func finishCrop() {
         if let draft { album.setLayout(draft, forSpread: spreadIndex, action: L("Encuadrar")) }
+        draft = nil
+        croppingCell = nil
+    }
+
+    /// Esc: fuera del encuadre sin guardar (el borrador se tira y la foto queda como estaba).
+    private func cancelCrop() {
         draft = nil
         croppingCell = nil
     }
@@ -460,7 +532,8 @@ struct SpreadEditorCanvas: View {
 }
 
 /// Encuadre de una casilla: la foto entera en tenue alrededor y la parte que entra, nítida.
-/// Arrastrar mueve la foto; la rueda o el pellizco la amplían. Esc o clic fuera para acabar.
+/// Arrastrar mueve la foto; la rueda o el pellizco la amplían. Intro o clic fuera guardan; Esc sale
+/// sin guardar.
 struct AlbumCropOverlay: View {
     @Environment(AppState.self) private var appState
     let cell: AlbumCell
@@ -470,7 +543,10 @@ struct AlbumCropOverlay: View {
     let focus: CGPoint
     let folder: URL?
     let onChange: (CGPoint, Double) -> Void
+    /// Acabar guardando (Intro o clic fuera).
     let onFinish: () -> Void
+    /// Salir sin guardar (Esc): la foto vuelve como estaba.
+    let onCancel: () -> Void
 
     @State private var image: CGImage?
     @State private var current: (focus: CGPoint, zoom: Double)?
@@ -533,7 +609,7 @@ struct AlbumCropOverlay: View {
                         }
                         .onEnded { _ in zoomStart = nil }
                 )
-            Text("Arrastra para mover · rueda o pellizco para ampliar · Esc para acabar")
+            Text("Arrastra para mover · rueda o pellizco para ampliar · Intro o clic fuera para guardar · Esc para cancelar")
                 .font(.caption)
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(.ultraThinMaterial, in: Capsule())
@@ -559,10 +635,15 @@ struct AlbumCropOverlay: View {
         onChange(clamped, z)
     }
 
-    /// La rueda amplía y Esc acaba, mientras dura el encuadre.
+    /// Mientras dura el encuadre: la rueda amplía, Intro acaba guardando y Esc sale sin guardar.
     private func installMonitor() {
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .keyDown]) { event in
             if event.type == .keyDown, event.keyCode == 53 {
+                onCancel()
+                return nil
+            }
+            // Intro (el del teclado principal o el del numérico).
+            if event.type == .keyDown, event.keyCode == 36 || event.keyCode == 76 {
                 onFinish()
                 return nil
             }
@@ -597,6 +678,8 @@ private extension View {
 extension SpreadEditorCanvas {
     /// Espacio de coordenadas del pliego, para los arrastres del pliego libre.
     static let freeSpace = "albumFreeCanvas"
+    /// Preferencia del check «Zona de corte» de la fila del pliego.
+    static let cutZoneKey = "album.cutZone"
     /// A cuántos puntos de pantalla se imanta un borde.
     static let freeSnapPoints = 6.0
 
@@ -670,7 +753,6 @@ extension SpreadEditorCanvas {
                     }
                     .padding(4)
                 }
-                .help("Arrastra para moverla · tiradores para estirarla (Mayús: sin mantener la proporción, ⌘: sin imán) · doble clic para encuadrar")
                 .onTapGesture(count: 2) {
                     guard cell.photo != nil, !album.isRelayouting else { return }
                     selectedCell = cell.id
@@ -760,6 +842,8 @@ extension SpreadEditorCanvas {
     /// Menú de una foto del pliego libre.
     @ViewBuilder
     private func freeMenu(_ cell: AlbumCell) -> some View {
+        addTextButton
+        Divider()
         Button("Traer al frente") {
             album.setLayout(spread.layout.reordering(cell.id, toFront: true), forSpread: spreadIndex, action: L("Traer al frente"))
         }

@@ -28,15 +28,29 @@ final class AlbumWorkspace {
     private(set) var names: [String] = []
     /// Álbum abierto.
     private(set) var name: String?
-    private(set) var document: AlbumDocument?
+    private(set) var document: AlbumDocument? {
+        // A mano, una foto o está en un pliego o no está en el álbum: las que se queden fuera de
+        // todos los pliegos (al quitar su casilla, soltar otra encima, quitar un pliego…) salen.
+        // Mientras se reparte no, que el reparto las está colocando.
+        didSet { dropUnplacedIfManual() }
+    }
     /// Pliego que se ve en grande.
     var selectedSpread = 0
     /// Casilla seleccionada en el pliego en grande (la pone el editor), para marcar su foto en la lista.
     var selectedCell: UUID?
+    /// La lista de fotos tiene el foco (Borrar quita su foto elegida y no la casilla del pliego).
+    var listFocused = false
     /// En el sitio del pliego en grande, la cuadrícula con todo el álbum.
     var showAllSpreads = false
-    /// Pastilla fijada desde los botones de la fila del pliego (se ve sin pasar el ratón).
-    var pinnedPill: AlbumPillZone?
+    /// Dónde está el lienzo del pliego en grande (en la ventana), para centrar bajo cada página sus
+    /// acciones de la fila.
+    var canvasFrame: CGRect = .zero
+    /// Un atajo de teclado de composición, pendiente de que lo haga la parte activa (en la fila del pliego).
+    var pillCommand: AlbumPillCommand?
+    /// Caja de texto elegida en el pliego en grande (para su barra y para borrarla con la tecla).
+    var selectedText: UUID?
+    /// Caja de texto en la que se está escribiendo (con doble clic).
+    var editingText: UUID?
     /// Casilla que el editor tiene que elegir (al ir a un aviso de la revisión); la borra al elegirla.
     var cellToSelect: UUID?
     /// Fotos que faltan por analizar (caras) en el álbum abierto.
@@ -86,7 +100,8 @@ final class AlbumWorkspace {
         guard let library, let albumName else { name = nil; document = nil; return }
         otherFiles = [:]
         do {
-            document = Self.withCover(try AlbumDocument.load(from: library.file(of: albumName)))
+            // Las fotos que se guardaron sin colocar (de versiones de antes) salen del álbum.
+            document = Self.withCover(try AlbumDocument.load(from: library.file(of: albumName))).withoutUnplaced()
             name = albumName
             selectedSpread = 0
             refreshPhotoInfo()
@@ -228,7 +243,20 @@ final class AlbumWorkspace {
 
     /// Todas las fotos de la carpeta en el orden del panel: las del álbum en el orden de la tira y
     /// las demás en su sitio entre ellas (ver `AlbumOrder`).
-    var photoList: [String] { document.map(list(of:)) ?? [] }
+    var photoList: [String] { document.map(sortedList(of:)) ?? [] }
+
+    /// La lista tal como se ve: siempre ordenada por nombre o por fecha de disparo (lo que se
+    /// elija en su menú). Es solo una vista: el orden del álbum es el de los pliegos.
+    private func sortedList(of doc: AlbumDocument) -> [String] {
+        let files = folderFiles
+        let list = list(of: doc)
+        guard doc.listSortByDate else { return list.sorted(by: AlbumOrder.byName) }
+        let date = { (photo: String) in files[photo]?.captureDate ?? doc.info[photo]?.captureDate ?? .distantPast }
+        return list.sorted { a, b in
+            let da = date(a), db = date(b)
+            return da != db ? da < db : AlbumOrder.byName(a, b)
+        }
+    }
 
     /// Con la lista siguiendo a la carpeta de JPG, entran las fotos nuevas de la carpeta; si no,
     /// la lista es la guardada.
@@ -481,22 +509,18 @@ final class AlbumWorkspace {
         analyzePending()
     }
 
-    /// «Ordenar por nombre / por fecha de disparo»: reordena toda la lista y reparte de nuevo. Las
-    /// fotos de pliegos con candado y las fijadas no se mueven de su sitio en la tira.
+    /// «Ordenar por nombre / por fecha de disparo»: cómo se ve la lista. No cambia el orden del
+    /// álbum (el de los pliegos) ni reparte.
     func sortList(byDate: Bool) {
-        guard var doc = document, !isRelayouting else { return }
-        record(byDate ? L("Ordenar por fecha") : L("Ordenar por nombre"))
-        let files = folderFiles, info = doc.info
-        let date: ((String) -> Date)? = byDate ? { files[$0]?.captureDate ?? info[$0]?.captureDate ?? .distantPast } : nil
-        let sorted = AlbumOrder.sorted(list(of: doc), photos: doc.photos, fixed: fixedPhotos, date: date)
-        doc.order = sorted.list
-        doc.photos = sorted.photos
+        guard var doc = document, doc.listSortByDate != byDate else { return }
+        doc.listSortByDate = byDate
         document = doc
-        redistribute(from: 0)
+        scheduleSave()
     }
 
-    /// Mete o saca una foto del álbum. Al meterla entra en su sitio de la lista (o en una casilla
-    /// vacía, si hay alguna esperándola).
+    /// Mete o saca una foto del álbum. Al meterla entra en una casilla vacía si hay alguna (en el
+    /// primer pliego que la tenga); si no, a mano, en el pliego que se ve como una foto más, y en
+    /// automático, en su sitio de la lista (el reparto la coloca).
     func toggle(_ photo: String) {
         guard var doc = document else { return }
         // Se guarda la lista tal cual: así, una foto que sale se queda en su sitio.
@@ -519,13 +543,13 @@ final class AlbumWorkspace {
                 }
             }
         } else {
-            // Si hay una casilla vacía (en el pliego que se ve o, si no, en el primero que la tenga),
-            // la foto entra ahí: el usuario la dejó para eso.
-            let order = doc.spreads.indices.contains(selectedSpread)
-                ? [selectedSpread] + doc.spreads.indices.filter { $0 != selectedSpread } : Array(doc.spreads.indices)
-            if let index = order.first(where: { i in doc.spreads[i].layout.cells.contains { $0.photo == nil } }),
-               let cell = doc.spreads[index].layout.cells.first(where: { $0.photo == nil }) {
-                doc.spreads[index].layout = doc.spreads[index].layout.settingPhoto(photo, in: cell.id)
+            // Si hay una casilla vacía, la foto entra ahí (el usuario la dejó para eso): en el primer
+            // pliego del álbum que tenga alguna, aunque se esté viendo otro, para ir llenando los
+            // huecos por orden.
+            let aspect = doc.info[photo]?.aspect ?? folderFiles[photo]?.size?.aspectRatio
+            if let index = doc.spreads.indices.first(where: { i in doc.spreads[i].layout.cells.contains { $0.photo == nil } }),
+               let cell = doc.spreads[index].layout.bestEmptyCell(for: aspect, spec: doc.spec.forSpread(doc.spreads[index])) {
+                doc.spreads[index].layout = doc.spreads[index].layout.settingPhoto(photo, in: cell)
                 // En la tira, detrás de las fotos de ese pliego (o de los de antes, si no tenía).
                 let placed = doc.spreads.prefix(index + 1).flatMap(\.photos).filter { $0 != photo }
                 let after = placed.compactMap { doc.photos.firstIndex(of: $0) }.max()
@@ -537,8 +561,14 @@ final class AlbumWorkspace {
                 analyzePending()
                 return
             }
-            // En su sitio de la lista: detrás de las del álbum que tiene delante.
-            doc.photos.insert(photo, at: AlbumOrder.stripIndex(of: photo, in: doc.order, photos: doc.photos))
+            // A mano y sin casillas vacías: al pliego que se ve, como una foto más (igual que
+            // soltarla encima); así no se queda sin colocar esperando a «Repartir».
+            if isManual, doc.spreads.indices.contains(selectedSpread) {
+                dropOnSpread(photo, index: selectedSpread)
+                return
+            }
+            // En su sitio según el orden de la lista: detrás de las del álbum que tiene delante.
+            doc.photos.insert(photo, at: AlbumOrder.stripIndex(of: photo, in: sortedList(of: doc), photos: doc.photos))
         }
         stripChanged(doc)
     }
@@ -550,8 +580,16 @@ final class AlbumWorkspace {
         _ = window
         let inAlbum = Set(doc.photos)
         doc.order = list(of: doc)
-        // «Ninguna» si ya están todas las de la lista; si no, las que faltan, cada una en su sitio.
-        doc.photos = Set(doc.order).isSubset(of: inAlbum) ? [] : doc.order
+        // «Ninguna» si ya están todas las de la lista; si no, las que faltan, cada una en su sitio
+        // según el orden de la lista (las que ya estaban no se mueven).
+        if Set(doc.order).isSubset(of: inAlbum) {
+            doc.photos = []
+        } else {
+            let sorted = sortedList(of: doc)
+            for photo in sorted where !doc.photos.contains(photo) {
+                doc.photos.insert(photo, at: AlbumOrder.stripIndex(of: photo, in: sorted, photos: doc.photos))
+            }
+        }
         stripChanged(doc)
     }
 
@@ -654,11 +692,10 @@ final class AlbumWorkspace {
         if let la { doc.spreads[la.spread].layout = doc.spreads[la.spread].layout.settingPhoto(b, in: la.cell); doc.spreads[la.spread].locked = true }
         if let lb { doc.spreads[lb.spread].layout = doc.spreads[lb.spread].layout.settingPhoto(a, in: lb.cell); doc.spreads[lb.spread].locked = true }
         revision += 1
-        // Si una quedó sin colocar: a mano, espera; en automático, se reparte desde donde está.
+        // Si una estaba sin colocar: a mano, la otra sale del álbum; en automático, se reparte
+        // desde donde está.
         if la == nil || lb == nil {
-            if isManual {
-                doc.pendingLayout = true
-            } else {
+            if !isManual {
                 document = doc
                 redistribute(from: autoStart((la ?? lb)?.spread ?? 0))
                 return
@@ -693,15 +730,40 @@ final class AlbumWorkspace {
         }
         if isManual {
             let inAlbum = Set(doc.photos)
+            // Si alguna casilla se queda vacía (fotos que salen), hay algo que repartir.
+            var emptied = false
             for i in doc.spreads.indices {
                 for cell in doc.spreads[i].layout.cells {
                     guard let photo = cell.photo, !inAlbum.contains(photo) else { continue }
                     doc.spreads[i].layout = doc.spreads[i].layout.settingPhoto(nil, in: cell.id)
                     // Ese pliego se tendrá que rehacer al repartir.
                     doc.spreads[i].locked = false
+                    emptied = true
                 }
             }
-            doc.pendingLayout = true
+            // Las que entran: primero a las casillas vacías (por orden de pliegos, a la que mejor
+            // encaja) y, si sobran, se reparte desde el primer pliego afectado, como «Repartir».
+            let incoming = doc.photos.filter { doc.unplacedPhotos.contains($0) }
+            var leftovers: [String] = []
+            for photo in incoming {
+                let aspect = doc.info[photo]?.aspect ?? folderFiles[photo]?.size?.aspectRatio
+                if let index = doc.spreads.indices.first(where: { i in doc.spreads[i].layout.cells.contains { $0.photo == nil } }),
+                   let cell = doc.spreads[index].layout.bestEmptyCell(for: aspect, spec: doc.spec.forSpread(doc.spreads[index])) {
+                    doc.spreads[index].layout = doc.spreads[index].layout.settingPhoto(photo, in: cell)
+                } else {
+                    leftovers.append(photo)
+                }
+            }
+            if let first = leftovers.first, let at = doc.photos.firstIndex(of: first) {
+                // Se marca el reparto antes de guardar el documento: si no, esas fotos saldrían.
+                isRelayouting = true
+                document = Self.withCover(doc)
+                refreshPhotoInfo()
+                redistribute(from: spreadIndex(ofPhotoAt: at))
+                analyzePending()
+                return
+            }
+            doc.pendingLayout = doc.pendingLayout || emptied
             document = Self.withCover(doc)
             refreshPhotoInfo()
             scheduleSave()
@@ -769,12 +831,13 @@ final class AlbumWorkspace {
         if clearingManual {
             for i in doc.spreads.indices { doc.spreads[i].manualCount = nil }
         }
+        // Antes de tocar el documento: así las fotos que va a colocar no salen del álbum.
+        isRelayouting = true
         document = doc
         revision += 1
         let current = revision
         let snapshot = doc
         relayoutTask?.cancel()
-        isRelayouting = true
         relayoutTask = Task { [weak self] in
             let spreads = await Task.detached(priority: .userInitiated) {
                 AlbumAutoLayout.redistribute(snapshot, from: start, variation: variation)
@@ -836,6 +899,12 @@ final class AlbumWorkspace {
         let order = doc.spreads.flatMap(\.photos)
         if order.count == doc.photos.count, Set(order) == Set(doc.photos) { doc.photos = order }
         return doc
+    }
+
+    /// A mano y sin estar repartiendo: fuera del álbum las fotos que no están en ningún pliego.
+    private func dropUnplacedIfManual() {
+        guard isManual, !isRelayouting, let doc = document, !doc.unplacedPhotos.isEmpty else { return }
+        document = doc.withoutUnplaced()
     }
 
     /// Reparto a mano: con la casilla «Reparto automático» desmarcada y el álbum ya repartido una
@@ -911,7 +980,11 @@ final class AlbumWorkspace {
             }
             doc.spreads[index].manualCount = nil
             doc.spreads[index].locked = true
-            if photos.count > count { doc.pendingLayout = true }
+            // Las que ya no caben salen del álbum (no se quedan sin colocar).
+            if photos.count > count {
+                let gone = Set(photos.dropFirst(count))
+                doc.photos.removeAll { gone.contains($0) }
+            }
             revision += 1
             document = doc
             scheduleSave()
@@ -1076,8 +1149,8 @@ final class AlbumWorkspace {
         record(delta > 0 ? L("Añadir pliego") : L("Quitar pliego"))
         doc.spec.spreads = target
         if isManual {
-            // A mano: uno en blanco detrás del que se ve, o fuera el que se ve (sus fotos quedan
-            // sin colocar). Todo espera al siguiente reparto.
+            // A mano: uno en blanco detrás del que se ve (queda por repartir), o fuera el que se ve
+            // (sus fotos salen del álbum).
             if delta > 0 {
                 let at = min(max(selectedSpread + 1, 0), doc.spreads.count)
                 doc.spreads.insert(AlbumSpread(), at: at)
@@ -1086,7 +1159,7 @@ final class AlbumWorkspace {
                 doc.spreads.remove(at: selectedSpread)
                 selectedSpread = min(selectedSpread, doc.spreads.count - 1)
             }
-            doc.pendingLayout = true
+            if delta > 0 { doc.pendingLayout = true }
             document = doc
             scheduleSave()
             return
@@ -1155,6 +1228,84 @@ final class AlbumWorkspace {
         guard doc.spreads.indices.contains(index) else { return false }
         change(&doc.spreads[index])
         return true
+    }
+
+    // MARK: - Textos
+
+    /// Los textos de una pieza (pliego o portada).
+    func texts(ofPiece index: Int) -> [AlbumText] { piece(index)?.texts ?? [] }
+
+    /// Pone una caja de texto nueva centrada en `center` (mm del pliego; si no, en el centro), la
+    /// elige y empieza a escribir en ella.
+    func addText(toPiece index: Int, at center: CGPoint? = nil) {
+        guard var doc = document, let spec = spec(ofPiece: index) else { return }
+        record(L("Añadir texto"))
+        let size = CGSize(width: spec.pageWidthMM * 0.6, height: spec.pageHeightMM * 0.12)
+        let middle = center ?? CGPoint(x: spec.spreadSize.width / 2, y: spec.spreadSize.height / 2)
+        // Por defecto, el estilo del último texto que se puso (si hay alguno en el pliego).
+        let style = texts(ofPiece: index).last?.style ?? AlbumTextStyle()
+        let text = AlbumText(text: L("Texto"), rect: CGRect(x: middle.x - size.width / 2, y: middle.y - size.height / 2,
+                                                            width: size.width, height: size.height), style: style)
+        guard update(index, in: &doc, { $0.texts.append(text) }) else { return }
+        revision += 1
+        document = doc
+        selectedText = text.id
+        editingText = text.id
+        scheduleSave()
+    }
+
+    /// Cambia una caja de texto (su texto, su sitio, su estilo o su giro).
+    func updateText(_ id: UUID, inPiece index: Int, action: String, _ change: (inout AlbumText) -> Void) {
+        guard var doc = document, let current = texts(ofPiece: index).first(where: { $0.id == id }) else { return }
+        var changed = current
+        change(&changed)
+        guard changed != current else { return }
+        record(action)
+        guard update(index, in: &doc, { spread in
+            if let i = spread.texts.firstIndex(where: { $0.id == id }) { spread.texts[i] = changed }
+        }) else { return }
+        revision += 1
+        document = doc
+        scheduleSave()
+    }
+
+    /// Borra una caja de texto.
+    func removeText(_ id: UUID, inPiece index: Int) {
+        guard var doc = document else { return }
+        record(L("Borrar texto"))
+        guard update(index, in: &doc, { $0.texts.removeAll { $0.id == id } }) else { return }
+        if selectedText == id { selectedText = nil }
+        if editingText == id { editingText = nil }
+        revision += 1
+        document = doc
+        scheduleSave()
+    }
+
+    /// Una copia de la caja, un poco desplazada, encima de todo.
+    func duplicateText(_ id: UUID, inPiece index: Int) {
+        guard var doc = document, var copy = texts(ofPiece: index).first(where: { $0.id == id }) else { return }
+        record(L("Duplicar texto"))
+        copy.id = UUID()
+        copy.rect = copy.rect.offsetBy(dx: 5, dy: 5)
+        guard update(index, in: &doc, { $0.texts.append(copy) }) else { return }
+        selectedText = copy.id
+        revision += 1
+        document = doc
+        scheduleSave()
+    }
+
+    /// «Traer al frente» (encima de los demás textos) o «Enviar al fondo».
+    func reorderText(_ id: UUID, inPiece index: Int, toFront: Bool) {
+        guard var doc = document else { return }
+        record(toFront ? L("Traer al frente") : L("Enviar al fondo"))
+        guard update(index, in: &doc, { spread in
+            guard let i = spread.texts.firstIndex(where: { $0.id == id }) else { return }
+            let text = spread.texts.remove(at: i)
+            if toFront { spread.texts.append(text) } else { spread.texts.insert(text, at: 0) }
+        }) else { return }
+        revision += 1
+        document = doc
+        scheduleSave()
     }
 
     /// La portada es una sola foto en la tapa (de partida, o tal como se deja con «Una sola foto
@@ -1424,8 +1575,8 @@ final class AlbumWorkspace {
             return
         }
         if isManual {
-            // A mano: la nueva entra en la casilla; la de antes queda sin colocar (o sale del álbum)
-            // y la casilla de donde venía la nueva se queda vacía. Todo espera al reparto.
+            // A mano: la nueva entra en la casilla; la de antes sale del álbum y la casilla de donde
+            // venía la nueva se queda vacía (eso sí queda por repartir).
             if !doc.photos.contains(photo) {
                 let at = previous.flatMap { doc.photos.firstIndex(of: $0) }.map { $0 + 1 } ?? doc.photos.count
                 doc.photos.insert(photo, at: at)
@@ -1436,8 +1587,8 @@ final class AlbumWorkspace {
             if let source {
                 doc.spreads[source.spread].layout = doc.spreads[source.spread].layout.settingPhoto(nil, in: source.cell)
                 doc.spreads[source.spread].locked = false
+                doc.pendingLayout = true
             }
-            doc.pendingLayout = true
             revision += 1
             document = doc
             refreshPhotoInfo()
@@ -1489,8 +1640,10 @@ final class AlbumWorkspace {
         }
         guard !target.photos.contains(photo) else { return }
         // En un pliego libre, la foto se queda donde se suelta (sin buscar casillas vacías).
-        if !target.layout.isFree, let empty = target.layout.cells.first(where: { $0.photo == nil }) {
-            drop(photo, onCell: empty.id, inSpread: index, action: .replaceAndFlow)
+        // Con casillas vacías, a la que mejor encaja con la proporción de la foto.
+        if !target.layout.isFree, let spec = spec(ofPiece: index),
+           let empty = target.layout.bestEmptyCell(for: doc.info[photo]?.aspect ?? folderFiles[photo]?.size?.aspectRatio, spec: spec) {
+            drop(photo, onCell: empty, inSpread: index, action: .replaceAndFlow)
             return
         }
         record(L("Llevar foto al pliego"))
@@ -1600,7 +1753,6 @@ final class AlbumWorkspace {
             redistribute(from: autoStart(index + 1))
             return
         }
-        if result.displaced != nil { doc.pendingLayout = true }
         document = doc
         scheduleSave()
     }
@@ -1710,7 +1862,8 @@ final class AlbumWorkspace {
         guard let spread = piece(index) else { return }
         switch place {
         case .full:
-            AlbumTemplateStore.shared.add(AlbumCompositionTemplate(name: name, spread: layout, spec: spec, division: spread.division))
+            AlbumTemplateStore.shared.add(AlbumCompositionTemplate(name: name, spread: layout, spec: spec, division: spread.division,
+                                                                   texts: spread.texts))
         case .left, .right:
             // Una página, o una parte de un pliego ⅓-⅔.
             if let block = sideBlock(place == .left ? .left : .right, of: spread) {
@@ -1729,6 +1882,8 @@ final class AlbumWorkspace {
         case (.full, _):
             doc.spreads[index].layout = template.spreadLayout(with: layout.cells.map(\.photo), spec: doc.spec.forSpread(spread))
             doc.spreads[index].division = template.division
+            // Sus textos se suman a los que ya tenía el pliego.
+            doc.spreads[index].texts += template.texts(for: doc.spec.forSpread(spread))
         case (.left, _) where spread.division?.isAsymmetric == true, (.right, _) where spread.division?.isAsymmetric == true:
             let side: AlbumPageSide = place == .left ? .left : .right
             guard let current = sideBlock(side, of: spread), let block = template.block(with: current.cells.map(\.photo)),
@@ -1797,6 +1952,14 @@ final class AlbumWorkspace {
         return AlbumExport.issues(in: document, pixels: pixelSizes, spreads: spreads)
     }
 
+    /// La sesión de las fotos, para `{sesion}` y `{fecha_sesion}` de los textos.
+    var photoSession: RenameSession? {
+        guard let window else { return nil }
+        let layout = window.sessions.layout
+        return window.sourceFolder.flatMap { layout.session(containing: $0) }
+            .map { RenameSession(name: $0.name, dateText: layout.dateText($0.date)) }
+    }
+
     /// La revisión antes de exportar: todo lo que conviene mirar en esos pliegos (todos si es `nil`).
     func review(spreads: [Int]? = nil) -> [AlbumReview.Item] {
         guard let document else { return [] }
@@ -1822,8 +1985,9 @@ final class AlbumWorkspace {
         guard let window, let document, let folder = exportFolder, let source = window.sourceFolder,
               !document.spreads.isEmpty, !isRelayouting else { return }
         flushSave()
+        let session = photoSession
         window.jobRunner.run(openURL: folder) { progress in
-            try await AlbumExport.export(document, photos: source, to: folder, only: only, progress: progress)
+            try await AlbumExport.export(document, photos: source, to: folder, only: only, session: session, progress: progress)
         }
     }
 

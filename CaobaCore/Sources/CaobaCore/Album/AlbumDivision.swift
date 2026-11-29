@@ -210,3 +210,15 @@ extension AlbumAutoLayout.Planner {
         return result
     }
 }
+
+extension AlbumSpreadLayout {
+    /// La casilla vacía cuya forma encaja mejor con una foto de proporción `aspect` (la más
+    /// parecida); sin proporción, la primera vacía. `nil` si no hay ninguna vacía.
+    public func bestEmptyCell(for aspect: Double?, spec: AlbumSpec) -> UUID? {
+        let empty = cellRects(spec).filter { $0.cell.photo == nil }
+        guard let aspect, aspect > 0 else { return empty.first?.cell.id }
+        return empty.min { a, b in
+            abs(log(a.rect.width / max(a.rect.height, 0.0001) / aspect)) < abs(log(b.rect.width / max(b.rect.height, 0.0001) / aspect))
+        }?.cell.id
+    }
+}

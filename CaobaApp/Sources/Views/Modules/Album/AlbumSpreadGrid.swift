@@ -19,16 +19,11 @@ struct AlbumSpreadGrid: View {
         // Peor aviso de ampliación y si hay caras en peligro, por pliego.
         let worst = Dictionary(album.resolutionIssues().map { ($0.spread, $0.level) }, uniquingKeysWith: { a, b in a == .veryLow ? a : b })
         let faces = Set(album.faceIssues().map(\.spread))
-        let unplaced = document.unplacedPhotos.count
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Todo el álbum").font(.headline)
                 Text(verbatim: "· \(document.spreads.count) " + L("pliegos") + " · \(document.photos.count) " + L("fotos"))
                     .foregroundStyle(.secondary)
-                if unplaced > 0 {
-                    Label(unplaced == 1 ? L("1 foto sin colocar") : L("\(unplaced) fotos sin colocar"), systemImage: "questionmark.circle.fill")
-                        .foregroundStyle(.orange)
-                }
                 Spacer()
                 Text("Arrastra un pliego sobre otro para ponerlo delante · doble clic para editarlo")
                     .font(.caption).foregroundStyle(.secondary)
@@ -75,7 +70,8 @@ struct AlbumSpreadGrid: View {
         return VStack(spacing: 4) {
             SpreadCanvas(spec: spec, layout: spread.layout, info: document.info, folder: appState.sourceFolder,
                          showGuides: false, thumbnailSize: size > 300 ? 600 : 320,
-                         glued: document.singleSide(ofSpread: index).map { $0 == .left ? AlbumPageSide.right : .left })
+                         glued: document.singleSide(ofSpread: index).map { $0 == .left ? AlbumPageSide.right : .left },
+                         texts: spread.texts, session: album.photoSession)
                 .aspectRatio(full.width / full.height, contentMode: .fit)
                 .overlay(alignment: .topTrailing) {
                     if spread.locked {
@@ -131,6 +127,8 @@ struct AlbumSpreadGrid: View {
             Button("Duplicar pliego") { album.duplicateSpread(index) }
             Button("Quitar pliego") { album.selectedSpread = index; album.changeSpreadCount(by: -1) }
                 .disabled(document.spreads.count <= 1)
+            Divider()
+            Button(spread.locked ? "Quitar candado" : "Poner candado") { album.toggleSpreadLock(index) }
         }
         .disabled(album.isRelayouting)
     }

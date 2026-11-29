@@ -7,13 +7,15 @@ import CaobaCore
 /// para renombrarlos, borrarlos, y exportarlos o importarlos en un fichero (para otro Mac).
 struct AlbumUserTemplatesSettingsView: View {
     @State private var store = AlbumTemplateStore.shared
-    /// Plantilla que se renombra (su id, si es de álbum, y el nombre nuevo).
-    @State private var renaming: (id: UUID, album: Bool, name: String)?
+    /// Qué se renombra o se borra.
+    enum Kind { case album, composition, style }
+    /// Plantilla que se renombra (su id, de qué tipo y el nombre nuevo).
+    @State private var renaming: (id: UUID, kind: Kind, name: String)?
     @State private var message: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if store.compositions.isEmpty && store.albums.isEmpty {
+            if store.compositions.isEmpty && store.albums.isEmpty && store.textStyles.isEmpty {
                 ContentUnavailableView {
                     Label("Sin plantillas propias", systemImage: "square.grid.3x2")
                 } description: {
@@ -27,7 +29,7 @@ struct AlbumUserTemplatesSettingsView: View {
                             ForEach(store.albums) { template in
                                 row(name: template.name,
                                     detail: L("\(template.spreads.count) pliegos") + " · " + AlbumApplyTemplateSize.size(template.spec),
-                                    id: template.id, album: true)
+                                    id: template.id, kind: .album)
                             }
                         }
                     }
@@ -37,7 +39,16 @@ struct AlbumUserTemplatesSettingsView: View {
                                 row(name: template.name,
                                     detail: (template.scope == .page ? L("Página") : L("Pliego entero")) + " · "
                                         + (template.photoCount == 1 ? L("1 foto") : L("\(template.photoCount) fotos")),
-                                    id: template.id, album: false)
+                                    id: template.id, kind: .composition)
+                            }
+                        }
+                    }
+                    if !store.textStyles.isEmpty {
+                        Section("Estilos de texto") {
+                            ForEach(store.textStyles) { saved in
+                                row(name: saved.name,
+                                    detail: "\(saved.style.fontFamily) · \(Int(saved.style.sizePt.rounded())) pt",
+                                    id: saved.id, kind: .style)
                             }
                         }
                     }
@@ -47,7 +58,7 @@ struct AlbumUserTemplatesSettingsView: View {
             HStack {
                 Button("Importar…") { importFile() }
                 Button("Exportar…") { exportFile() }
-                    .disabled(store.compositions.isEmpty && store.albums.isEmpty)
+                    .disabled(store.compositions.isEmpty && store.albums.isEmpty && store.textStyles.isEmpty)
                 Spacer()
                 if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
             }
@@ -58,7 +69,11 @@ struct AlbumUserTemplatesSettingsView: View {
             Button("Renombrar") {
                 if let r = renaming {
                     let name = r.name.trimmingCharacters(in: .whitespaces)
-                    if r.album { store.renameAlbum(r.id, to: name) } else { store.renameComposition(r.id, to: name) }
+                    switch r.kind {
+                    case .album: store.renameAlbum(r.id, to: name)
+                    case .composition: store.renameComposition(r.id, to: name)
+                    case .style: store.renameTextStyle(r.id, to: name)
+                    }
                 }
                 renaming = nil
             }
@@ -66,17 +81,23 @@ struct AlbumUserTemplatesSettingsView: View {
         }
     }
 
-    private func row(name: String, detail: String, id: UUID, album: Bool) -> some View {
+    private func row(name: String, detail: String, id: UUID, kind: Kind) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
                 Text(detail).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Button { renaming = (id, album, name) } label: { Image(systemName: "pencil") }
+            Button { renaming = (id, kind, name) } label: { Image(systemName: "pencil") }
                 .buttonStyle(.borderless)
                 .help("Renombrar")
-            Button { if album { store.deleteAlbum(id) } else { store.deleteComposition(id) } } label: { Image(systemName: "trash") }
+            Button {
+                switch kind {
+                case .album: store.deleteAlbum(id)
+                case .composition: store.deleteComposition(id)
+                case .style: store.deleteTextStyle(id)
+                }
+            } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless)
                 .help("Borrar")
         }

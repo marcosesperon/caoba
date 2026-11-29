@@ -125,8 +125,10 @@ public enum AlbumExport {
 
     /// Dibuja un pliego a su medida de exportación. `folder` es la carpeta de las fotos. Con `spec`
     /// se dibuja con otras medidas (la portada); con `pageOnly`, solo esa página con su sangrado.
+    /// `session` rellena `{sesion}` y `{fecha_sesion}` de los textos.
     public static func render(_ spread: AlbumSpread, document: AlbumDocument, folder: URL,
-                              spec custom: AlbumSpec? = nil, pageOnly: AlbumPageSide? = nil) throws -> CGImage {
+                              spec custom: AlbumSpec? = nil, pageOnly: AlbumPageSide? = nil,
+                              session: RenameSession? = nil) throws -> CGImage {
         let spec = custom ?? document.spec
         let size = spec.exportPixelSize
         guard let ctx = CGContext.rgba(width: size.width, height: size.height, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)) else {
@@ -167,6 +169,10 @@ public enum AlbumExport {
             guard let piece = image.croppedTopLeft(crop) else { throw CaobaError.cannotReadImage(photo) }
             ctx.draw(piece, in: target)
         }
+        // Los textos, encima de las fotos y en su orden.
+        for text in spread.texts {
+            AlbumTextRenderer.draw(text, in: ctx, rect: pixelRect(text.rect), scale: scale, session: session)
+        }
         guard let result = ctx.makeImage() else { throw CaobaError.cannotWriteImage("pliego") }
         guard let pageOnly else { return result }
         // Solo la página útil, con su sangrado alrededor (también por el lado del lomo).
@@ -201,6 +207,7 @@ public enum AlbumExport {
     /// mandando antes a la Papelera los números de la exportación anterior. `folder` es la carpeta
     /// de las fotos.
     public static func export(_ document: AlbumDocument, photos folder: URL, to destination: URL, only: Int? = nil,
+                              session: RenameSession? = nil,
                               trash: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) },
                               progress: @escaping ProgressHandler = { _ in }) async throws -> BatchSummary {
         let indices = only.map { [$0] } ?? pieces(of: document)
@@ -225,7 +232,8 @@ public enum AlbumExport {
             // Uno a uno: un pliego grande a 600 ppp ocupa cientos de MB en memoria.
             try autoreleasepool {
                 guard let piece = piece(index, of: document) else { return }
-                let image = try render(piece.spread, document: document, folder: folder, spec: piece.spec, pageOnly: piece.pageOnly)
+                let image = try render(piece.spread, document: document, folder: folder, spec: piece.spec, pageOnly: piece.pageOnly,
+                                       session: session)
                 try ImageWriter.write(image, to: destination.appendingPathComponent(name),
                                       encoding: ImageEncoding(format: .jpeg, quality: 100), metadata: metadata)
             }

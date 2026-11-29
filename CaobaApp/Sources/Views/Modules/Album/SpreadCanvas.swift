@@ -45,6 +45,9 @@ struct SpreadCanvas: View {
     var thumbnailSize = 900
     /// En un pliego de una página, la que va pegada a la tapa.
     var glued: AlbumPageSide? = nil
+    /// Los textos del pliego (encima de las fotos) y la sesión para `{sesion}` y `{fecha_sesion}`.
+    var texts: [AlbumText] = []
+    var session: RenameSession? = nil
 
     var body: some View {
         GeometryReader { geo in
@@ -66,6 +69,13 @@ struct SpreadCanvas: View {
                 .mask(alignment: .topLeading) {
                     let bleed = g.bleedRect
                     Rectangle().frame(width: bleed.width, height: bleed.height).offset(x: bleed.minX, y: bleed.minY)
+                }
+                // Los textos, encima de las fotos.
+                ForEach(texts) { text in
+                    let rect = g.rect(text.rect)
+                    AlbumTextView(text: text, scale: g.scale, session: session)
+                        .frame(width: rect.width, height: rect.height)
+                        .offset(x: rect.minX, y: rect.minY)
                 }
                 if showGuides { SpreadGuidesOverlay(geometry: g) }
                 SpineLine(geometry: g)

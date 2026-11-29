@@ -70,6 +70,9 @@ public struct AlbumDocument: Codable, Sendable, Equatable {
     /// Álbum nuevo creado desde una plantilla, aún sin fotos: cuando entren, se colocan con ella
     /// (y entonces se borra).
     public var pendingTemplate: AlbumTemplate?
+    /// La lista de fotos se ve ordenada por fecha de disparo (si no, por nombre). Es solo una
+    /// vista: el orden del álbum es el de los pliegos.
+    public var listSortByDate: Bool = false
     public var spreads: [AlbumSpread]
     /// Análisis de cada foto de la tira (y de la portada), por nombre.
     public var info: [String: AlbumPhotoInfo]
@@ -108,6 +111,7 @@ public struct AlbumDocument: Codable, Sendable, Equatable {
         listFollowsFolder = try c.decodeIfPresent(Bool.self, forKey: .listFollowsFolder) ?? true
         listOrigin = try c.decodeIfPresent(AlbumListOrigin.self, forKey: .listOrigin)
         pendingTemplate = try c.decodeIfPresent(AlbumTemplate.self, forKey: .pendingTemplate)
+        listSortByDate = try c.decodeIfPresent(Bool.self, forKey: .listSortByDate) ?? false
         spreads = try c.decodeIfPresent([AlbumSpread].self, forKey: .spreads) ?? []
         info = try c.decodeIfPresent([String: AlbumPhotoInfo].self, forKey: .info) ?? [:]
         cover = try c.decodeIfPresent(AlbumSpread.self, forKey: .cover)
@@ -115,9 +119,20 @@ public struct AlbumDocument: Codable, Sendable, Equatable {
         pendingLayout = try c.decodeIfPresent(Bool.self, forKey: .pendingLayout) ?? false
     }
 
-    /// Fotos de la tira que no están en ningún pliego (en manual, hasta el siguiente reparto).
+    /// Fotos de la tira que no están en ningún pliego. No debería haberlas: una foto o está en el
+    /// álbum (en un pliego) o no está; solo duran mientras se reparte.
     public var unplacedPhotos: Set<String> {
         Set(photos).subtracting(spreads.flatMap(\.photos))
+    }
+
+    /// El mismo álbum sin las fotos que no están en ningún pliego: salen del álbum (siguen en la
+    /// lista, en su sitio). Los pliegos no se tocan.
+    public func withoutUnplaced() -> AlbumDocument {
+        let unplaced = unplacedPhotos
+        guard !unplaced.isEmpty else { return self }
+        var copy = self
+        copy.photos.removeAll { unplaced.contains($0) }
+        return copy
     }
 
     /// Qué página se usa en el pliego `index` si es de una sola página (el primero, la derecha; el

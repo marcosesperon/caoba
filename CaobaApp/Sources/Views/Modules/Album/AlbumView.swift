@@ -24,6 +24,8 @@ struct AlbumView: View {
     private var album: AlbumWorkspace { appState.album }
     /// Lo que ocupa la fila de pliegos (se mide; el pliego se lleva el resto).
     @State private var bottomBlockHeight: CGFloat = 250
+    @AppStorage(SpreadRulers.preferenceKey) private var showRulers = true
+    @AppStorage(SpreadEditorCanvas.cutZoneKey) private var showCutZone = true
 
     var body: some View {
         Group {
@@ -45,7 +47,7 @@ struct AlbumView: View {
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                                 .caobaPanel()
                                 .padding(.trailing, 6)
-                                .frame(minWidth: 230, idealWidth: 270, maxWidth: 380)
+                                .frame(minWidth: 230, idealWidth: 270, maxWidth: 900)
                             VStack(spacing: 12) {
                                 if album.showAllSpreads {
                                     // Todo el álbum en cuadrícula: ocupa también el sitio de la fila de pliegos.
@@ -66,7 +68,10 @@ struct AlbumView: View {
                                 }
                             }
                             .padding(.leading, 6)
-                            .frame(minWidth: 440)
+                            // El pliego tiene preferencia: se queda con todo el sitio que sobra y la
+                            // lista solo se ensancha cuando la arrastras.
+                            .frame(minWidth: 560, maxWidth: .infinity)
+                            .layoutPriority(1)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -193,12 +198,25 @@ struct AlbumView: View {
                 .popover(isPresented: $showSettings, arrowEdge: .bottom) {
                     AlbumSettingsPopover(spec: document.spec, typeName: document.typeName) { album.updateSpec($0) }
                 }
+            // Todos los pliegos en cuadrícula (o, pulsando otra vez, de vuelta al pliego en grande).
+            Toggle(isOn: Binding(get: { album.showAllSpreads }, set: { album.showAllSpreads = $0 })) {
+                Label("Todo el álbum", systemImage: "square.grid.2x2")
+            }
+            .toggleStyle(.button)
+            .disabled(document.spreads.isEmpty)
+            .help("Todos los pliegos en cuadrícula, para revisar el ritmo y reordenarlos")
             Text(summary(document))
                 .font(.caption).foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer()
-            // Del álbum entero: cómo se reparte y el botón para repartirlo.
-            layoutControls(document)
+            // En «Todo el álbum» no hacen falta: son del pliego en grande y del reparto.
+            if !album.showAllSpreads {
+                // Cómo se ve el pliego: reglas y zona de corte (se recuerdan).
+                viewChecks
+                Divider().frame(height: 16)
+                // Del álbum entero: cómo se reparte y el botón para repartirlo.
+                layoutControls(document)
+            }
             if album.isRelayouting {
                 ProgressView().controlSize(.small)
                 Text("Repartiendo…").font(.caption).foregroundStyle(.secondary)
@@ -208,6 +226,18 @@ struct AlbumView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+
+    /// Checks para enseñar u ocultar las reglas y la zona de corte del pliego (se recuerdan).
+    private var viewChecks: some View {
+        HStack(spacing: 10) {
+            Toggle("Reglas", isOn: $showRulers)
+                .help("Enseña u oculta las reglas en cm alrededor del pliego (el 0 es la línea de corte).")
+            Toggle("Zona de corte", isOn: $showCutZone)
+                .help("Enseña u oculta el rayado del sangrado y las líneas del margen de seguridad")
+        }
+        .toggleStyle(.checkbox)
+        .fixedSize()
     }
 
     /// «Reparto automático» y «Repartir»: son del álbum entero, así que van en su cabecera.
@@ -223,18 +253,17 @@ struct AlbumView: View {
                     .help("Hay cambios sin repartir")
             }
             Menu {
-                Button("Otra distribución…") { showShuffle = true }
-                    .disabled(document.spreads.isEmpty)
-                Divider()
                 Button("Quitar los números de fotos fijados a mano") { album.forgetRequestedCounts() }
                 Button("Quitar todos los candados") { album.unlockAll() }
             } label: {
                 Label("Repartir", systemImage: "wand.and.stars")
             } primaryAction: {
-                album.autoLayoutAll()
+                // Abre «Otra distribución» para elegir qué cambia. Sin pliegos todavía (un álbum
+                // recién hecho), reparte directamente: no hay nada que redistribuir.
+                if document.spreads.isEmpty { album.autoLayoutAll() } else { showShuffle = true }
             }
             .fixedSize()
-            .help("Reparte todo el álbum con sus pliegos, respetando los candados, las fotos fijadas y las fotos pedidas en cada pliego")
+            .help("Reparte de nuevo el álbum: elige qué puede cambiar (cortes y composiciones, solo composiciones o también el orden) y desde dónde. Lo que tiene candado no se mueve.")
         }
         .disabled(album.isRelayouting || document.spreads.isEmpty && document.photos.isEmpty)
     }
@@ -415,24 +444,18 @@ private struct AlbumSettingsPopover: View {
 // MARK: - Fotos de la carpeta (y la tira del álbum)
 
 /// Todas las fotos de la carpeta en una sola lista: las del álbum, marcadas y en el orden de la
-/// tira (el que usa el reparto); las demás, atenuadas en su sitio. El círculo mete o saca la foto;
-/// pulsar en la foto lleva a su pliego. Arrastrando: entre dos fotos entra en ese pliego (una más
-/// allí y una menos en el suyo), encima de otra se cambian el sitio, y a una casilla o a un pliego
-/// como siempre.
+/// tira (el que usa el reparto); las demás, en su sitio. El check solo indica si está en el álbum.
+/// Pulsar una foto de fuera la mete; pulsar una del álbum lleva a su pliego y elige su casilla.
+/// Borrar o el clic derecho la sacan. Arrastrando, a una casilla o a un pliego.
 private struct AlbumPhotoPicker: View {
     @Environment(AppState.self) private var appState
     /// Foto abierta en grande (con la lupa de la esquina de la miniatura).
     @State private var viewerTarget: PhotoViewerTarget?
     /// Miniatura con el ratón encima, para enseñar la lupa.
     @State private var hovered: String?
-    /// Lo que se ilumina mientras se arrastra: una franja entre fotos o una foto.
-    @State private var targetGap: Int?
-    @State private var targetPhoto: String?
-    /// Soltada en el límite entre dos pliegos: a cuál va (se pregunta).
-    @State private var boundaryDrop: BoundaryDrop?
     /// Tamaño de las miniaturas (pt), con el control de abajo, como en Finder. Se recuerda.
     @AppStorage("album.thumbSize") private var thumbSize = 70.0
-    static let thumbSizes = 50.0...160.0
+    static let thumbSizes = 50.0...300.0
     /// Foto elegida en la lista (pulsando en ella): con la tecla Borrar sale de la lista.
     @State private var listSelected: String?
     @FocusState private var listFocused: Bool
@@ -440,23 +463,6 @@ private struct AlbumPhotoPicker: View {
     @State private var pendingLoad: AlbumPendingLoad?
     /// Se están arrastrando ficheros desde Finder sobre la lista.
     @State private var finderTargeted = false
-
-    struct BoundaryDrop: Identifiable {
-        let photo: String
-        /// Hueco de la tira (no de la lista).
-        let gap: Int
-        let before: Int
-        let after: Int
-        var id: String { photo + "\(gap)" }
-    }
-
-    /// La foto que se arrastra, venga de la lista, de la carpeta o de una casilla.
-    private func dragged(_ items: [String]) -> String? {
-        items.lazy.compactMap { item -> String? in
-            for prefix in ["album:", "folder:"] where item.hasPrefix(prefix) { return String(item.dropFirst(prefix.count)) }
-            return nil
-        }.first
-    }
 
     var body: some View {
         let album = appState.album
@@ -467,13 +473,10 @@ private struct AlbumPhotoPicker: View {
         let files = Dictionary(appState.files.enumerated().map { ($1.name, (index: $0, url: $1.url)) }, uniquingKeysWith: { a, _ in a })
         let spreadOf = spreadIndexByPhoto
         let fixed = album.fixedPhotos
-        let unplaced = document?.unplacedPhotos ?? []
         // La foto de la casilla seleccionada en el pliego en grande.
         let selectedPhoto = album.selectedCell.flatMap { id in album.piece(album.selectedSpread)?.layout.cells.first { $0.id == id }?.photo }
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("Fotos del álbum").font(.headline)
-                Spacer()
+        // Los botones de la cabecera: cargar, ordenar y todas o ninguna.
+        let controls = HStack {
                 // De dónde salen las fotos de la lista: cargar, volver a los JPG o vaciar.
                 Menu {
                     Button("Cargar las fotos con la etiqueta…") { pendingLoad = AlbumPendingLoad(mode: .tag) }
@@ -490,18 +493,37 @@ private struct AlbumPhotoPicker: View {
                 .fixedSize()
                 .help("Cargar fotos en la lista (una etiqueta de Finder o una carpeta), volver a los JPG de la sesión o vaciarla. También puedes arrastrar fotos desde Finder.")
                 Menu {
-                    Button("Ordenar por nombre") { album.sortList(byDate: false) }
-                    Button("Ordenar por fecha de disparo") { album.sortList(byDate: true) }
+                    // Cómo se ve la lista (no cambia el orden del álbum).
+                    let byDate = document?.listSortByDate ?? false
+                    Button { album.sortList(byDate: false) } label: { Label("Ordenar por nombre", systemImage: byDate ? "" : "checkmark") }
+                    Button { album.sortList(byDate: true) } label: { Label("Ordenar por fecha de disparo", systemImage: byDate ? "checkmark" : "") }
                 } label: {
                     Image(systemName: "arrow.up.arrow.down")
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
                 .disabled(list.isEmpty)
-                .help("Ordenar toda la lista (las fotos de pliegos con candado no se mueven)")
+                .help("Cómo se ordena la lista: por nombre o por fecha de disparo (no cambia el orden del álbum)")
                 Button(inAlbum.count == list.count && !inAlbum.isEmpty ? "Ninguna" : "Todas") { album.toggleAll() }
                     .controlSize(.small)
+                    .fixedSize()
                     .disabled(list.isEmpty)
+        }
+        VStack(alignment: .leading, spacing: 6) {
+            // Si el título no cabe en una línea junto a los botones, va arriba y los botones debajo.
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    Text("Fotos del álbum").font(.headline).lineLimit(1).fixedSize()
+                    Spacer()
+                    controls
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Fotos del álbum").font(.headline)
+                    HStack {
+                        controls
+                        Spacer()
+                    }
+                }
             }
             HStack(spacing: 4) {
                 Text("\(inAlbum.count) de \(list.count) en el álbum · \(originText(album.listOrigin))")
@@ -509,25 +531,20 @@ private struct AlbumPhotoPicker: View {
                 if case .tag(_, let color)? = album.listOrigin, color != 0 { FinderTagDot(color: color) }
             }
             .font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            Text("El círculo mete o saca la foto; arrástrala entre dos para llevarla a ese pliego, encima de otra para cambiarles el sitio, o a una casilla")
+            Text("Pulsa una foto para meterla o ir a su casilla; arrástrala a una casilla para ponerla ahí o a un pliego para añadírsela")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: thumbSize + 14), spacing: 0)], spacing: 6) {
-                        ForEach(Array(list.enumerated()), id: \.element) { index, name in
+                        ForEach(list, id: \.self) { name in
                             HStack(spacing: 0) {
-                                gap(index)
                                 thumbnail(name, url: files[name]?.url, chosen: inAlbum.contains(name),
                                           inSelected: spreadOf[name] == album.selectedSpread, fixed: fixed.contains(name),
-                                          unplaced: unplaced.contains(name), selected: selectedPhoto == name || listSelected == name,
+                                          selected: (listSelected ?? selectedPhoto) == name,
                                           spread: spreadOf[name], viewerIndex: files[name]?.index)
                             }
                             .id(name)
-                        }
-                        HStack(spacing: 0) {
-                            gap(list.count)
-                            Spacer(minLength: 0)
                         }
                     }
                     .padding(.vertical, 2)
@@ -551,14 +568,27 @@ private struct AlbumPhotoPicker: View {
                         RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accentColor, lineWidth: 3)
                     }
                 }
-                // Con una foto elegida en la lista, la tecla Borrar la quita de la lista.
+                // Con una foto del álbum elegida en la lista, la tecla Borrar la saca del álbum (se
+                // queda en la lista; «Quitar de la lista» está en el clic derecho).
                 .focusable()
                 .focused($listFocused)
                 .focusEffectDisabled()
                 .onDeleteCommand {
-                    guard let photo = listSelected else { return }
+                    guard let photo = listSelected, album.document?.photos.contains(photo) == true else { return }
+                    album.toggle(photo)
+                }
+                // El editor lo mira para saber a quién va la tecla Borrar.
+                .onChange(of: listFocused) { album.listFocused = listFocused }
+                // Al elegir una casilla del pliego, la lista suelta su foto elegida y el foco (así solo
+                // queda un borde, el de la foto de la casilla) y se desplaza hasta esa foto.
+                .onChange(of: album.selectedCell) {
+                    guard album.selectedCell != nil else { return }
+                    // Si la casilla se ha elegido pulsando su foto en la lista, la lista sigue con el
+                    // foco (para que Borrar saque la foto del álbum).
+                    if selectedPhoto != nil, selectedPhoto == listSelected { return }
                     listSelected = nil
-                    album.removeFromList([photo])
+                    listFocused = false
+                    if let selectedPhoto { withAnimation { proxy.scrollTo(selectedPhoto, anchor: .center) } }
                 }
                 // Al cambiar de pliego, la lista va hasta sus fotos.
                 .onChange(of: album.selectedSpread) {
@@ -579,6 +609,14 @@ private struct AlbumPhotoPicker: View {
                 Image(systemName: "photo").font(.system(size: 14)).foregroundStyle(.secondary)
             }
         }
+        // Para capturas: `--state album.listpick=N` pulsa la foto N de la lista (cuando ya se ha repartido).
+        .task {
+            guard let n = appState.launchState["album.listpick"].flatMap(Int.init) else { return }
+            try? await Task.sleep(for: .seconds(6))
+            for _ in 0..<60 where appState.album.pendingAnalysis > 0 || appState.album.isRelayouting { try? await Task.sleep(for: .milliseconds(250)) }
+            let list = appState.album.photoList
+            if list.indices.contains(n - 1) { pick(list[n - 1]) }
+        }
         .sheet(item: $pendingLoad) { load in
             AlbumLoadSheet(load: load) { pendingLoad = nil }
         }
@@ -588,14 +626,6 @@ private struct AlbumPhotoPicker: View {
                                                          { appState.album.contains($0.name) },
                                                          { appState.album.toggle($0.name) }))
         }
-        .confirmationDialog(Text("¿A qué pliego va la foto?"), isPresented: Binding(get: { boundaryDrop != nil }, set: { if !$0 { boundaryDrop = nil } }),
-                            presenting: boundaryDrop) { drop in
-            Button(L("Al final del pliego \(drop.before + 1)")) { album.insertFromStrip(drop.photo, gap: drop.gap, into: drop.before) }
-            Button(L("Al principio del pliego \(drop.after + 1)")) { album.insertFromStrip(drop.photo, gap: drop.gap, into: drop.after) }
-            Button("Cancelar", role: .cancel) {}
-        } message: { _ in
-            Text("La has soltado entre dos pliegos. Ese pliego tendrá una foto más y el de donde sale, una menos.")
-        }
     }
 
     /// Una miniatura con sus marcas: el círculo (arriba a la derecha) mete o saca la foto, «sin
@@ -603,11 +633,10 @@ private struct AlbumPhotoPicker: View {
     /// encima) abajo a la derecha. Detrás, el color de la app si es del pliego que se ve; con un
     /// borde de ese color si es la de la casilla seleccionada.
     private func thumbnail(_ name: String, url: URL?, chosen: Bool, inSelected: Bool, fixed: Bool,
-                           unplaced: Bool, selected: Bool, spread: Int?, viewerIndex: Int?) -> some View {
+                           selected: Bool, spread: Int?, viewerIndex: Int?) -> some View {
         let album = appState.album
         let missing = album.missingPhotos.contains(name)
-        return ThumbnailView(url: url ?? folderURL(name), maxPixelSize: thumbSize > 100 ? 400 : 200, displaySize: thumbSize)
-            .opacity(chosen ? 1 : 0.55)
+        return ThumbnailView(url: url ?? folderURL(name), maxPixelSize: thumbSize > 180 ? 640 : (thumbSize > 100 ? 400 : 200), displaySize: thumbSize)
             .overlay {
                 // El fichero no está (disco desconectado, fichero movido…).
                 if missing {
@@ -618,22 +647,13 @@ private struct AlbumPhotoPicker: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                Button { album.toggle(name) } label: {
-                    Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(chosen ? Color.accentColor : .white)
+                // Solo indica que está en el álbum (verde); las de fuera no llevan nada. No se pulsa.
+                if chosen {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.white, Color.green)
                         .shadow(radius: 1)
                         .padding(3)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(chosen ? "Sacar del álbum" : "Meter en el álbum")
-            }
-            .overlay(alignment: .topLeading) {
-                // Sin colocar (a mano, hasta el siguiente reparto).
-                if unplaced {
-                    Image(systemName: "questionmark.circle.fill").font(.system(size: 11))
-                        .foregroundStyle(.white, .orange)
-                        .padding(3)
+                        .allowsHitTesting(false)
                 }
             }
             .overlay(alignment: .bottomLeading) {
@@ -661,81 +681,36 @@ private struct AlbumPhotoPicker: View {
             .padding(2)
             .background(RoundedRectangle(cornerRadius: 5).fill(inSelected ? Color.accentColor.opacity(0.35) : .clear))
             .overlay {
-                if unplaced {
-                    RoundedRectangle(cornerRadius: 5).strokeBorder(Color.orange, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                }
                 // La de la casilla seleccionada (o donde se va a soltar): borde del color de la app.
-                if targetPhoto == name || selected {
+                if selected {
                     RoundedRectangle(cornerRadius: 5).strokeBorder(Color.accentColor, lineWidth: 3)
                 }
             }
             .contentShape(Rectangle())
-            // Pulsar en la foto lleva a su pliego; meterla o sacarla es solo con el círculo.
-            .onTapGesture {
-                listSelected = name
-                listFocused = true
-                if let spread { album.selectedSpread = spread }
-            }
+            // Pulsar una foto de fuera la mete en el álbum; una del álbum lleva a su pliego y elige
+            // su casilla (si está colocada).
+            .onTapGesture { pick(name) }
             .contextMenu {
                 Button(chosen ? "Quitar del álbum" : "Meter en el álbum") { album.toggle(name) }
                 Button("Quitar de la lista") { album.removeFromList([name]) }
             }
             .draggable((chosen ? "album:" : "folder:") + name)
-            // Encima de otra foto: se cambian el sitio (ver `exchangeInList`).
-            .dropDestination(for: String.self) { items, _ in
-                guard let moving = dragged(items), moving != name else { return false }
-                album.exchangeInList(moving, name)
-                return true
-            } isTargeted: { inside in
-                if inside { targetPhoto = name } else if targetPhoto == name { targetPhoto = nil }
-            }
-            .help(unplaced ? L("\(AlbumPhotoRef.displayName(name)) · sin colocar: suéltala en una casilla o pulsa «Repartir»")
-                           : (AlbumPhotoRef.displayName(name) == name ? name : "\(AlbumPhotoRef.displayName(name)) · \(name)"))
+            .help(AlbumPhotoRef.displayName(name) == name ? name : "\(AlbumPhotoRef.displayName(name)) · \(name)")
     }
 
-    /// Franja fina delante de la foto `index` de la lista: soltar aquí la mete en el pliego de las
-    /// fotos de los lados (en el límite entre dos, pregunta). Entre fotos que no están en el
-    /// álbum, solo cambia de sitio.
-    private func gap(_ index: Int) -> some View {
-        ZStack {
-            Color.clear
-            Capsule().fill(targetGap == index ? Color.accentColor : .clear).frame(width: 3, height: thumbSize - 8)
-        }
-        .frame(width: 10, height: thumbSize + 4)
-        .contentShape(Rectangle())
-        .dropDestination(for: String.self) { items, _ in
-            guard let photo = dragged(items) else { return false }
-            drop(photo, inGap: index)
-            return true
-        } isTargeted: { inside in
-            if inside { targetGap = index } else if targetGap == index { targetGap = nil }
-        }
-    }
-
-    private func drop(_ photo: String, inGap index: Int) {
+    /// Pulsar una foto de la lista: si no está en el álbum, la mete; si está, lleva a su pliego y
+    /// elige su casilla (si está colocada). Queda elegida en la lista, para Borrar.
+    private func pick(_ name: String) {
         let album = appState.album
-        guard let doc = album.document else { return }
-        let list = album.photoList
-        let inAlbum = doc.photos.contains(photo)
-        let left = list[..<min(index, list.count)].last { $0 != photo }
-        let right = list[min(index, list.count)...].first { $0 != photo }
-        // Una foto de fuera soltada entre fotos de fuera: solo cambia de sitio.
-        if !inAlbum && ![left, right].contains(where: { $0.map(doc.photos.contains) ?? false }) {
-            album.moveInList(photo, toGap: index)
+        listSelected = name
+        listFocused = true
+        guard album.document?.photos.contains(name) == true else {
+            album.toggle(name)
             return
         }
-        let stripGap = AlbumOrder.stripGap(index, in: list, photos: doc.photos)
-        let spreads = album.stripGapSpreads(stripGap, moving: photo)
-        switch (spreads.before, spreads.after) {
-        case let (before?, after?) where before != after:
-            boundaryDrop = BoundaryDrop(photo: photo, gap: stripGap, before: before, after: after)
-        case let (before?, _):
-            album.insertFromStrip(photo, gap: stripGap, into: before)
-        case let (nil, after?):
-            album.insertFromStrip(photo, gap: stripGap, into: after)
-        default:
-            // Entre fotos sin colocar: cambia de sitio (y si era de fuera, entra en el álbum ahí).
-            album.moveInList(photo, toGap: index, include: !inAlbum)
+        if let spread = spreadIndexByPhoto[name] {
+            album.selectedSpread = spread
+            album.cellToSelect = album.piece(spread)?.layout.cells.first { $0.photo == name }?.id
         }
     }
 
@@ -777,8 +752,9 @@ private struct AlbumSpreadEditor: View {
     @State private var croppingCell: UUID?
     /// El panel del botón «Pliego» (candado, sangre, separación, proporciones, libre).
     @State private var showSpreadOptions = false
-    /// Reglas del pliego (las dibuja `SpreadEditorCanvas`, que lee la misma preferencia).
-    @AppStorage(SpreadRulers.preferenceKey) private var showRulers = true
+    /// Reglas del pliego y zona de corte (las dibuja `SpreadEditorCanvas`, que lee las mismas preferencias).
+    /// Ancho de la fila del pliego, para elegir cuánto texto cabe en ella.
+    @State private var rowWidth: CGFloat = 1400
 
     var body: some View {
         let album = appState.album
@@ -801,12 +777,14 @@ private struct AlbumSpreadEditor: View {
                     .padding(.horizontal, 8)
                     .disabled(album.isRelayouting)
                 // Los controles del pliego, en su propio bloque (con otro fondo y borde) para que no
-                // se mezclen con el pliego, en una fila corta: lo de cada página va en sus pastillas
-                // y lo de la casilla, en su barra. Si no cabe con textos, solo con iconos.
-                ViewThatFits(in: .horizontal) {
-                    spreadRow(spread: spread, index: index, spec: spec, isCover: isCover, mode: .full)
-                    spreadRow(spread: spread, index: index, spec: spec, isCover: isCover, mode: .icons)
-                }
+                // se mezclen con el pliego: lo del pliego y sus páginas, en la fila; lo de la casilla,
+                // en su barra sobre ella.
+                spreadRow(spread: spread, index: index, spec: spec, isCover: isCover,
+                          density: AlbumRowDensity(width: rowWidth))
+                    // Se mide el sitio que hay (no lo que ocupa la fila, que puede pasarse): con
+                    // `minWidth: 0` la fila no ensancha el panel aunque no quepa.
+                    .frame(minWidth: 0, maxWidth: .infinity)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
                 .controlSize(.small)
                 .disabled(album.isRelayouting)
                 .caobaPanel(padding: 8, fill: Color(nsColor: .underPageBackgroundColor), border: Color(nsColor: .separatorColor))
@@ -815,7 +793,7 @@ private struct AlbumSpreadEditor: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .onChange(of: album.selectedSpread) { selectedCell = nil; croppingCell = nil; album.pinnedPill = nil }
+        .onChange(of: album.selectedSpread) { selectedCell = nil; croppingCell = nil }
         // La lista de fotos marca con un borde la foto de la casilla seleccionada.
         .onChange(of: selectedCell, initial: true) { album.selectedCell = selectedCell }
         // Al ir a un aviso de la revisión: su casilla, elegida (después de cambiar de pliego, que
@@ -848,7 +826,8 @@ private struct AlbumSpreadEditor: View {
                 || state["album.select"] != nil || state["album.pagecount"] != nil || state["album.options"] != nil
                 || state["album.pageshuffle"] != nil || state["album.templateflow"] != nil || state["album.compflow"] != nil
                 || state["album.grid"] != nil || state["album.movespread"] != nil || state["album.duplicate"] != nil
-                || state["album.division"] != nil || state["album.pin"] != nil else { return }
+                || state["album.division"] != nil || state["album.pin"] != nil || state["album.key"] != nil
+                || state["album.addtext"] != nil || state["album.removecell"] != nil else { return }
         // Se espera a que acaben el análisis y el reparto (y a que `album.spread` elija el pliego).
         try? await Task.sleep(for: .seconds(2))
         for _ in 0..<60 where appState.album.pendingAnalysis > 0 || appState.album.isRelayouting { try? await Task.sleep(for: .milliseconds(250)) }
@@ -928,6 +907,12 @@ private struct AlbumSpreadEditor: View {
             album.toggle(file.name)
         }
         // `album.swaptest=1`: intercambia la primera foto del pliego 1 con la primera del 2.
+        // `album.removecell=N`: en manual, quita la casilla N del pliego que se ve con su foto (que
+        // sale del álbum: nunca se queda sin colocar).
+        if let n = state["album.removecell"].flatMap(Int.init), let cells = album.piece(index)?.layout.cells, cells.indices.contains(n - 1) {
+            album.setAutoLayout(false)
+            album.cellAction(.remove, cell: cells[n - 1].id, inSpread: index)
+        }
         if state["album.swaptest"] != nil, let doc = album.document, doc.spreads.count > 1,
            let a = doc.spreads[0].photos.first, let b = doc.spreads[1].photos.first {
             album.swapPhotos(a, b)
@@ -1049,9 +1034,24 @@ private struct AlbumSpreadEditor: View {
         if let value = state["album.division"] {
             album.setDivision(AlbumSpreadDivision(rawValue: value), forSpread: index)
         }
-        // `album.pin=left|right|spine`: fija esa pastilla, como con sus botones de la fila del pliego.
-        if let value = state["album.pin"] {
-            album.pinnedPill = value == "left" ? .page(.left) : (value == "right" ? .page(.right) : .spine)
+        // `album.addtext=Texto`: pone una caja de texto en el centro con ese texto (blanco, 48 pt,
+        // en negrita) y la deja elegida.
+        if let value = state["album.addtext"] {
+            album.addText(toPiece: index)
+            album.editingText = nil
+            if let id = album.selectedText {
+                album.updateText(id, inPiece: index, action: "Texto") {
+                    $0.text = value
+                    $0.style = AlbumTextStyle(fontFamily: "Georgia", sizePt: 48, color: .white, alignment: .center, bold: true)
+                }
+            }
+        }
+        // `album.key=X`: como pulsar esa tecla de atajo (después de `album.pin`, sobre esa parte).
+        if let key = state["album.key"] {
+            try? await Task.sleep(for: .milliseconds(500))
+            album.pillCommand = AlbumPillCommand(key: key)
+            try? await Task.sleep(for: .milliseconds(500))
+            await waitRelayout()
         }
         // `album.movespread=A,B`: lleva el pliego A delante del B (empezando en 1; B = nº de pliegos + 1,
         // al final). `album.duplicate=N` duplica el pliego N. `album.grid=1` abre «Todo el álbum».
@@ -1110,23 +1110,21 @@ private struct AlbumSpreadEditor: View {
         }
     }
 
+    /// Las flechas ← → del teclado van al pliego anterior o siguiente (sin botones a la vista: se
+    /// cambia de pliego en la fila de miniaturas).
     private func navigation(index: Int) -> some View {
         let album = appState.album
-        let isCover = index == AlbumExport.coverIndex
-        return HStack(spacing: 10) {
-            Button { album.selectedSpread = max(album.firstPiece, index - 1) } label: { Image(systemName: "chevron.left") }
-                .disabled(index <= album.firstPiece)
+        return ZStack {
+            Button("") { album.selectedSpread = max(album.firstPiece, index - 1) }
                 .keyboardShortcut(.leftArrow, modifiers: [])
-                .caobaTip("Pliego anterior (←)")
-            Group {
-                if isCover { Text("Portada") } else { Text("Pliego \(index + 1) de \(document.spreads.count)") }
-            }
-            .monospacedDigit()
-            Button { album.selectedSpread = min(document.spreads.count - 1, index + 1) } label: { Image(systemName: "chevron.right") }
-                .disabled(index >= document.spreads.count - 1)
+                .disabled(index <= album.firstPiece)
+            Button("") { album.selectedSpread = min(document.spreads.count - 1, index + 1) }
                 .keyboardShortcut(.rightArrow, modifiers: [])
-                .caobaTip("Pliego siguiente (→)")
+                .disabled(index >= document.spreads.count - 1)
         }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 
     /// La etiqueta de un botón de la fila del pliego, con más o menos texto según `mode`.
@@ -1152,80 +1150,29 @@ private struct AlbumSpreadEditor: View {
         Text(name).bold() + Text(verbatim: " — ") + Text(detail)
     }
 
-    /// Enseña u oculta las reglas del pliego (se recuerda).
-    private var rulersToggle: some View {
-        Button { showRulers.toggle() } label: {
-            Label("Reglas", systemImage: "ruler")
-                .labelStyle(.iconOnly)
-                .foregroundStyle(showRulers ? Color.accentColor : Color.secondary)
-        }
-        .buttonStyle(.borderless)
-        .accessibilityValue(showRulers ? Text("Activadas") : Text("Desactivadas"))
-        .caobaTip(tip("Reglas", "Enseña u oculta las reglas en cm alrededor del pliego (el 0 es la línea de corte)."))
-    }
-
-    /// La fila del pliego: ir de uno a otro, sus opciones (en el botón «Pliego», con su estado a la
-    /// vista) y, al final, las reglas y el estado. Lo de cada página va en sus pastillas, sobre el
-    /// pliego, y lo de la casilla, en su barra.
-    private func spreadRow(spread: AlbumSpread, index: Int, spec: AlbumSpec, isCover: Bool, mode: AlbumToolMode) -> some View {
+    /// La fila del pliego: el botón «Pliego», las acciones del pliego y de sus páginas
+    /// (`AlbumSpreadActions`) y, al final, el estado. Lo de la casilla va en su barra, sobre ella;
+    /// las reglas y la zona de corte, en la barra de arriba. ← → cambian de pliego.
+    private func spreadRow(spread: AlbumSpread, index: Int, spec: AlbumSpec, isCover: Bool, density: AlbumRowDensity) -> some View {
         HStack(spacing: 10) {
             navigation(index: index)
             if isCover {
                 if !appState.album.coverIsSinglePhoto {
-                    Divider().frame(height: 16)
-                    coverTools(mode: mode)
+                    coverTools(mode: .full)
                 }
-            } else {
-                Divider().frame(height: 16)
-                spreadOptions(spread: spread, index: index, spec: spec, mode: mode)
                 Spacer(minLength: 0)
-                pillButtons(spread: spread, index: index)
+            } else {
+                spreadOptions(spread: spread, index: index, spec: spec, mode: density == .minimal ? .icons : .full)
+                    .fixedSize()
+                AlbumSpreadActions(spreadIndex: index, spread: spread, spec: spec,
+                                   glued: document.singleSide(ofSpread: index).map { $0 == .left ? AlbumPageSide.right : .left },
+                                   density: density)
             }
-            Spacer(minLength: 0)
-            Button { appState.album.showAllSpreads = true } label: {
-                toolLabel("Todo el álbum", short: "Todo", systemImage: "square.grid.2x2", mode: mode)
-            }
-            .disabled(document.spreads.isEmpty)
-            .caobaTip(tip("Todo el álbum", "Todos los pliegos en cuadrícula, para revisar el ritmo y reordenarlos"))
-            rulersToggle
             statusIcon(spread: spread, isCover: isCover)
         }
     }
 
-    /// Botones de las partes del pliego (páginas o partes de un ⅓-⅔, y el pliego entero): cada uno
-    /// fija su pastilla a la vista, la misma que sale al pasar el ratón. Pulsando otra vez, se quita.
-    private func pillButtons(spread: AlbumSpread, index: Int) -> some View {
-        let album = appState.album
-        let glued = document.singleSide(ofSpread: index).map { $0 == .left ? AlbumPageSide.right : .left }
-        let zones = AlbumPagePills.zones(of: spread, glued: glued)
-        let parts = spread.division?.isAsymmetric == true && spread.layout.divisionParts != nil
-        let name = { (zone: AlbumPillZone) -> LocalizedStringKey in
-            switch zone {
-            case .page(.left): return parts ? "Parte izquierda" : "Página izquierda"
-            case .page(.right): return parts ? "Parte derecha" : "Página derecha"
-            default: return "Pliego entero"
-            }
-        }
-        return HStack(spacing: 2) {
-            ForEach(zones, id: \.self) { zone in
-                let on = album.pinnedPill == zone
-                Button { album.pinnedPill = on ? nil : zone } label: {
-                    Text(name(zone))
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .foregroundStyle(on ? Color.white : Color.primary)
-                        .background(RoundedRectangle(cornerRadius: 5).fill(on ? Color.accentColor : Color.clear))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(2)
-        .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.06)))
-        .fixedSize()
-        .caobaTip(tip("Pastillas", "Deja a la vista la pastilla de esa página o del pliego entero, la misma que sale al pasar el ratón"))
-    }
-
-    /// El botón «Pliego» con sus opciones y, al lado, unos iconos pequeños con lo que tiene puesto.
+    /// El botón «Pliego» con sus opciones (candado, sangre, separación, proporciones y libre).
     private func spreadOptions(spread: AlbumSpread, index: Int, spec: AlbumSpec, mode: AlbumToolMode) -> some View {
         HStack(spacing: 8) {
             Button { showSpreadOptions = true } label: {
@@ -1235,22 +1182,6 @@ private struct AlbumSpreadEditor: View {
             .popover(isPresented: $showSpreadOptions, arrowEdge: .top) {
                 AlbumSpreadOptions(index: index)
             }
-            // Lo que tiene puesto, de un vistazo (y pulsando, el mismo panel).
-            HStack(spacing: 6) {
-                if spread.locked { Image(systemName: "lock.fill").help("Con candado") }
-                Image(systemName: spec.fullBleed ? "rectangle.fill" : "rectangle.inset.filled")
-                    .help(spec.fullBleed ? "Fotos a sangre" : "Fotos con margen")
-                if !spread.layout.isFree {
-                    Text(verbatim: spec.gapMM.formatted(.number.precision(.fractionLength(0...1))) + " mm")
-                        .font(.caption).monospacedDigit()
-                        .help("Separación entre fotos")
-                }
-                if spec.keepPrintRatios { Image(systemName: "aspectratio.fill").help("Mantiene las proporciones de las fotos") }
-                if spread.layout.isFree { Image(systemName: "rectangle.on.rectangle.angled").help("Pliego libre") }
-            }
-            .foregroundStyle(.secondary)
-            .contentShape(Rectangle())
-            .onTapGesture { showSpreadOptions = true }
         }
     }
 
@@ -1307,6 +1238,15 @@ private struct AlbumSpreadEditor: View {
 }
 
 /// Cuánto texto llevan los botones de la fila del pliego, según el sitio que haya.
+/// Cuánto texto lleva la fila del pliego, según su ancho: todo, nombres cortos o solo iconos.
+enum AlbumRowDensity {
+    case full, compact, minimal
+
+    init(width: CGFloat) {
+        self = width >= 1130 ? .full : (width >= 860 ? .compact : .minimal)
+    }
+}
+
 enum AlbumToolMode {
     /// Icono y el nombre entero.
     case full
@@ -1563,7 +1503,8 @@ private struct AlbumBottomBlock: View {
                         if album.hasCover, let cover = document.cover, let coverSpec = document.spec.coverSpec {
                             VStack(spacing: 2) {
                                 SpreadCanvas(spec: coverSpec, layout: cover.layout, info: document.info,
-                                             folder: appState.sourceFolder, showGuides: false, thumbnailSize: 240)
+                                             folder: appState.sourceFolder, showGuides: false, thumbnailSize: 240,
+                                             texts: cover.texts, session: album.photoSession)
                                     .frame(width: 150, height: 80)
                                     .padding(3)
                                     .background(RoundedRectangle(cornerRadius: 6)
@@ -1579,7 +1520,8 @@ private struct AlbumBottomBlock: View {
                             VStack(spacing: 2) {
                                 SpreadCanvas(spec: document.spec.forSpread(spread), layout: spread.layout, info: document.info,
                                              folder: appState.sourceFolder, showGuides: false, thumbnailSize: 240,
-                                             glued: document.singleSide(ofSpread: index).map { $0 == .left ? AlbumPageSide.right : .left })
+                                             glued: document.singleSide(ofSpread: index).map { $0 == .left ? AlbumPageSide.right : .left },
+                                             texts: spread.texts, session: album.photoSession)
                                     .frame(width: 150, height: 80)
                                     .overlay(alignment: .topTrailing) {
                                         if spread.locked {
@@ -1612,6 +1554,9 @@ private struct AlbumBottomBlock: View {
                                 Button("Duplicar pliego") { album.duplicateSpread(index) }
                                 Button("Quitar pliego") { album.selectedSpread = index; album.changeSpreadCount(by: -1) }
                                     .disabled(document.spreads.count <= 1)
+                                Divider()
+                                // El candado del pliego (lo mismo que en el panel «Pliego»).
+                                Button(spread.locked ? "Quitar candado" : "Poner candado") { album.toggleSpreadLock(index) }
                             }
                         }
                         // Al final, un pliego más.
@@ -1620,11 +1565,16 @@ private struct AlbumBottomBlock: View {
                                 album.selectedSpread = document.spreads.count - 1
                                 album.changeSpreadCount(by: 1)
                             } label: {
-                                RoundedRectangle(cornerRadius: 6)
-                                    .strokeBorder(Color.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                                    .frame(width: 60, height: 80)
-                                    .overlay(Image(systemName: "plus").font(.title3).foregroundStyle(.secondary))
-                                    .padding(.bottom, 16)
+                                // Del mismo tamaño que una miniatura (con su número debajo, en blanco)
+                                // y se pulsa en cualquier sitio del recuadro.
+                                VStack(spacing: 2) {
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .strokeBorder(Color.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                                        .frame(width: 156, height: 86)
+                                        .overlay(Image(systemName: "plus").font(.title3).foregroundStyle(.secondary))
+                                        .contentShape(RoundedRectangle(cornerRadius: 6))
+                                    Text(verbatim: " ").font(.caption2).hidden()
+                                }
                             }
                             .buttonStyle(.plain)
                             // Un pliego soltado aquí va al final.
@@ -1805,6 +1755,7 @@ private struct AlbumReviewSheet: View {
         let missing = of { $0 == .missing }
         let resolution = of { if case .resolution = $0 { return true }; return false }
         let faces = of { if case .face = $0 { return true }; return false }
+        let texts = of { $0 == .textOutside }
         let empty = of {
             switch $0 { case .blankSpread, .blankPage, .emptyCells: return true; default: return false }
         }
@@ -1821,6 +1772,9 @@ private struct AlbumReviewSheet: View {
             Section(id: 2, title: "Hay caras que pueden quedar cortadas",
                     detail: "Están a menos del margen de seguridad del borde (la guillotina puede llevárselas) o en la franja del lomo (se pierden en el pliegue).",
                     icon: "person.crop.circle.badge.exclamationmark", color: .orange, items: faces),
+            Section(id: 5, title: "Textos en el corte o en el lomo",
+                    detail: "Están fuera del margen de seguridad (la guillotina puede cortarlos) o en la franja del lomo (se pierden en el pliegue).",
+                    icon: "textformat", color: .orange, items: texts),
             Section(id: 3, title: "Casillas vacías y pliegos en blanco", detail: "Saldrán en blanco en el álbum impreso.",
                     icon: "rectangle.dashed", color: .orange, items: empty),
             Section(id: 4, title: "El álbum", detail: "Fotos marcadas que no están en ningún pliego, o un número de pliegos distinto del fijado.",
@@ -1888,7 +1842,8 @@ private struct AlbumReviewSheet: View {
                 Circle().fill(dotColor(item.kind, fallback: color)).frame(width: 9, height: 9)
                 pieceName(item.spread).monospacedDigit().frame(width: 80, alignment: .leading)
                 if let photo = item.photo {
-                    Text(AlbumPhotoRef.displayName(photo)).lineLimit(1).truncationMode(.middle)
+                    // En los avisos de texto, el propio texto (sin cortarlo por las barras).
+                    Text(item.kind == .textOutside ? photo : AlbumPhotoRef.displayName(photo)).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer()
                 what(item.kind).foregroundStyle(dotColor(item.kind, fallback: color))
@@ -1923,6 +1878,7 @@ private struct AlbumReviewSheet: View {
         case .missing: return Text("No se encuentra")
         case .resolution(let ppi, _): return Text("\(Int(ppi.rounded())) ppp")
         case .face(let risk): return risk == .cut ? Text("Cara en el corte") : Text("Cara en el lomo")
+        case .textOutside: return Text("Texto fuera del margen")
         case .blankSpread: return Text("Pliego en blanco")
         case .blankPage(let side): return side == .left ? Text("Página izquierda en blanco") : Text("Página derecha en blanco")
         case .emptyCells(let n): return n == 1 ? Text("1 casilla vacía") : Text("\(n) casillas vacías")

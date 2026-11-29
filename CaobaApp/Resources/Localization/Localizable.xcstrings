@@ -1,6 +1,626 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Reparte de nuevo el álbum: elige qué puede cambiar (cortes y composiciones, solo composiciones o también el orden) y desde dónde. Lo que tiene candado no se mueve." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lays out the album again: choose what can change (breaks and layouts, layouts only or also the order) and from where. Locked spreads don't move."
+          }
+        }
+      }
+    },
+    "Arrastra para mover · rueda o pellizco para ampliar · Intro o clic fuera para guardar · Esc para cancelar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag to move · scroll or pinch to zoom · Return or click outside to save · Esc to cancel"
+          }
+        }
+      }
+    },
+    "Quitar candado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove lock"
+          }
+        }
+      }
+    },
+    "Poner candado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock"
+          }
+        }
+      }
+    },
+    "Izq." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left"
+          }
+        }
+      }
+    },
+    "Dcha." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right"
+          }
+        }
+      }
+    },
+    "Elige una plantilla de collage para el pliego entero con este número de fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a collage template for the whole spread with this number of photos"
+          }
+        }
+      }
+    },
+    "Elige una plantilla de collage para esta página con este número de fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a collage template for this page with this number of photos"
+          }
+        }
+      }
+    },
+    "Pulsa una foto para meterla o ir a su casilla; arrástrala a una casilla para ponerla ahí o a un pliego para añadírsela" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click a photo to add it or go to its cell; drag it onto a cell to place it there or onto a spread to add it"
+          }
+        }
+      }
+    },
+    "Reglas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rulers"
+          }
+        }
+      }
+    },
+    "Zona de corte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trim area"
+          }
+        }
+      }
+    },
+    "Enseña u oculta las reglas en cm alrededor del pliego (el 0 es la línea de corte)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows or hides the cm rulers around the spread (0 is the trim line)."
+          }
+        }
+      }
+    },
+    "Enseña u oculta el rayado del sangrado y las líneas del margen de seguridad" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows or hides the bleed hatching and the safety margin lines"
+          }
+        }
+      }
+    },
+    "Cómo se ordena la lista: por nombre o por fecha de disparo (no cambia el orden del álbum)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How the list is sorted: by name or by capture date (it doesn't change the album order)"
+          }
+        }
+      }
+    },
+    "El círculo mete o saca la foto; arrástrala a una casilla para ponerla ahí o a un pliego para añadírsela" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The circle adds or removes the photo; drag it onto a cell to place it there or onto a spread to add it"
+          }
+        }
+      }
+    },
+    "Ajustar a las fotos (A)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fit to photos (A)"
+          }
+        }
+      }
+    },
+    "Al azar (R)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At random (R)"
+          }
+        }
+      }
+    },
+    "Alineación del texto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text alignment"
+          }
+        }
+      }
+    },
+    "Aplica un estilo guardado o guarda este (fuente, tamaño, color…) para otros textos y álbumes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applies a saved style or saves this one (font, size, color…) for other texts and albums"
+          }
+        }
+      }
+    },
+    "Aplicar estilo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply style"
+          }
+        }
+      }
+    },
+    "Arrastra para moverlo · tiradores para estirarlo (⌘: sin imán) · doble clic para escribir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag to move it · handles to stretch it (⌘: no snapping) · double-click to type"
+          }
+        }
+      }
+    },
+    "Añade {sesion} o {fecha_sesion}: se cambian por el nombre y la fecha de la sesión" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adds {sesion} or {fecha_sesion}: they're replaced by the session's name and date"
+          }
+        }
+      }
+    },
+    "Añadir texto aquí" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add text here"
+          }
+        }
+      }
+    },
+    "Borrar texto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete text"
+          }
+        }
+      }
+    },
+    "Color del texto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text color"
+          }
+        }
+      }
+    },
+    "Composición anterior ([)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous layout ([)"
+          }
+        }
+      }
+    },
+    "Composición siguiente (])" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next layout (])"
+          }
+        }
+      }
+    },
+    "Cualquier fuente instalada en el Mac, con buscador" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any font installed on the Mac, with search"
+          }
+        }
+      }
+    },
+    "Cursiva" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Italic"
+          }
+        }
+      }
+    },
+    "Datos de la sesión" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session data"
+          }
+        }
+      }
+    },
+    "Duplicar texto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate text"
+          }
+        }
+      }
+    },
+    "Editar texto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit text"
+          }
+        }
+      }
+    },
+    "En puntos de imprenta: lo que medirá impreso (72 pt son 2,54 cm)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In print points: how big it will be printed (72 pt is 2.54 cm)"
+          }
+        }
+      }
+    },
+    "Escribir texto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type text"
+          }
+        }
+      }
+    },
+    "Estilos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Styles"
+          }
+        }
+      }
+    },
+    "Estilos de texto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text styles"
+          }
+        }
+      }
+    },
+    "Estirar texto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stretch text"
+          }
+        }
+      }
+    },
+    "Están fuera del margen de seguridad (la guillotina puede cortarlos) o en la franja del lomo (se pierden en el pliegue)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They're outside the safety margin (the trim may cut them) or on the spine strip (lost in the fold)."
+          }
+        }
+      }
+    },
+    "Fecha de la sesión: {fecha_sesion}" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session date: {fecha_sesion}"
+          }
+        }
+      }
+    },
+    "Fotos de la página (+ −)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page photos (+ −)"
+          }
+        }
+      }
+    },
+    "Fotos del pliego (+ −)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spread photos (+ −)"
+          }
+        }
+      }
+    },
+    "Fuente, tamaño, color, alineación, negrita, cursiva e interlineado, para usarlo en otros textos y álbumes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Font, size, color, alignment, bold, italic and line spacing, to use in other texts and albums."
+          }
+        }
+      }
+    },
+    "Girar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotate"
+          }
+        }
+      }
+    },
+    "Girar texto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotate text"
+          }
+        }
+      }
+    },
+    "Guardar este estilo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save this style"
+          }
+        }
+      }
+    },
+    "Guardar este estilo…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save this style…"
+          }
+        }
+      }
+    },
+    "Horizontal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horizontal"
+          }
+        }
+      }
+    },
+    "Horizontal, o vertical como en los lomos de los libros" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horizontal, or vertical like on book spines"
+          }
+        }
+      }
+    },
+    "Interlineado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Line spacing"
+          }
+        }
+      }
+    },
+    "Mover texto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move text"
+          }
+        }
+      }
+    },
+    "Negro, blanco u otro con el selector de macOS" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Black, white or any other with the macOS picker"
+          }
+        }
+      }
+    },
+    "Nombre de la sesión: {sesion}" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session name: {sesion}"
+          }
+        }
+      }
+    },
+    "Plantilla… (T)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Template… (T)"
+          }
+        }
+      }
+    },
+    "Separación entre las líneas, en veces la normal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space between lines, in times the normal one"
+          }
+        }
+      }
+    },
+    "Si la fuente la tiene" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the font has it"
+          }
+        }
+      }
+    },
+    "Tamaño del texto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text size"
+          }
+        }
+      }
+    },
+    "Texto fuera del margen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text outside the margin"
+          }
+        }
+      }
+    },
+    "Textos en el corte o en el lomo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texts at the trim or on the spine"
+          }
+        }
+      }
+    },
+    "Tipo de letra" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typeface"
+          }
+        }
+      }
+    },
+    "Una caja de texto en el centro del pliego: doble clic para escribir, arrastra para moverla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A text box in the middle of the spread: double-click to type, drag to move it"
+          }
+        }
+      }
+    },
+    "Vertical, de abajo arriba" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vertical, bottom to top"
+          }
+        }
+      }
+    },
+    "Vertical, de arriba abajo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vertical, top to bottom"
+          }
+        }
+      }
+    },
     "Pastillas" : {
       "localizations" : {
         "en" : {

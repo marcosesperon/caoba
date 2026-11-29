@@ -101,7 +101,12 @@ extension AlbumSpreadLayout {
     /// El marco movido a `rect`, pegado a la línea más cercana (a menos de `threshold` mm) por su
     /// borde o su centro, en cada sentido.
     public func snappingMove(_ id: UUID, rect: CGRect, spec: AlbumSpec, threshold: Double) -> (rect: CGRect, snap: AlbumFreeSnap) {
-        let lines = freeSnapLines(excluding: id, spec: spec)
+        Self.snapping(rect, lines: freeSnapLines(excluding: id, spec: spec), threshold: threshold)
+    }
+
+    /// Un rectángulo movido a `rect`, pegado a la línea más cercana de `lines` (a menos de
+    /// `threshold` mm) por su borde o su centro, en cada sentido. Vale para marcos y textos.
+    public static func snapping(_ rect: CGRect, lines: (x: [Double], y: [Double]), threshold: Double) -> (rect: CGRect, snap: AlbumFreeSnap) {
         let dx = Self.nearest([rect.minX, rect.midX, rect.maxX], to: lines.x, threshold: threshold)
         let dy = Self.nearest([rect.minY, rect.midY, rect.maxY], to: lines.y, threshold: threshold)
         let moved = rect.offsetBy(dx: dx?.delta ?? 0, dy: dy?.delta ?? 0)
@@ -130,7 +135,14 @@ extension AlbumSpreadLayout {
     /// el tamaño se ajusta para que caiga justo en ella.
     public func resizingFree(_ id: UUID, from original: CGRect, handle: AlbumFreeHandle, to point: CGPoint,
                              keepAspect: Bool, spec: AlbumSpec, threshold: Double) -> (rect: CGRect, snap: AlbumFreeSnap) {
-        let lines = threshold > 0 ? freeSnapLines(excluding: id, spec: spec) : (x: [], y: [])
+        Self.resizing(original, handle: handle, to: point, keepAspect: keepAspect,
+                      lines: threshold > 0 ? freeSnapLines(excluding: id, spec: spec) : (x: [], y: []), threshold: threshold)
+    }
+
+    /// Estirar un rectángulo desde un tirador con el imán de `lines` (ver `resizingFree`). Vale
+    /// para marcos y textos.
+    public static func resizing(_ original: CGRect, handle: AlbumFreeHandle, to point: CGPoint, keepAspect: Bool,
+                                lines: (x: [Double], y: [Double]), threshold: Double) -> (rect: CGRect, snap: AlbumFreeSnap) {
         let raw = Self.resized(original, handle: handle, to: point, keepAspect: keepAspect)
         guard threshold > 0 else { return (raw, AlbumFreeSnap()) }
         // Los bordes que se mueven, tal como han quedado.
@@ -189,5 +201,24 @@ extension AlbumSpreadLayout {
             let width = rect.height * aspect
             return CGRect(x: original.midX - width / 2, y: rect.minY, width: width, height: rect.height)
         }
+    }
+}
+
+extension AlbumSpread {
+    /// Líneas a las que se pegan los textos: corte, sangrado, margen de seguridad, lomo, centros de
+    /// página, los bordes y centros de las casillas y los de los demás textos.
+    public func textSnapLines(excluding id: UUID, spec: AlbumSpec) -> (x: [Double], y: [Double]) {
+        let size = spec.spreadSize
+        let bleed = spec.bleedMM, safety = spec.safetyMM
+        var xs = [-bleed, 0, safety, size.width / 2, size.width - safety, size.width, size.width + bleed,
+                  spec.spineStart, spec.spineEnd, spec.spineStart - safety, spec.spineEnd + safety,
+                  spec.pageRect(.left).midX, spec.pageRect(.right).midX]
+        var ys = [-bleed, 0, safety, size.height / 2, size.height - safety, size.height, size.height + bleed]
+        let rects = layout.drawRects(spec).map(\.rect) + texts.filter { $0.id != id }.map(\.rect)
+        for rect in rects {
+            xs += [rect.minX, rect.midX, rect.maxX]
+            ys += [rect.minY, rect.midY, rect.maxY]
+        }
+        return (xs, ys)
     }
 }

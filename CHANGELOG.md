@@ -2,6 +2,16 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.39.0 — 2026-11-29
+
+- **Fila del pliego nueva**: las pastillas ya no salen sobre el pliego. Debajo de cada página van sus acciones (fotos que lleva, otras composiciones, al azar, ajustar y plantilla), centradas bajo ella; si el pliego va entero, las del pliego. Tras «Pliego», añadir texto y la división (con el icono de cómo está el pliego); a la derecha, la plantilla del pliego entero. Con poco sitio, la fila se acorta sola.
+- **Barra de arriba**: «Todo el álbum» va junto a «Ajustes del álbum», y «Reglas» y «Zona de corte» se enseñan u ocultan con dos casillas (sin la zona de corte, el pliego se ve recortado como quedará). «Repartir» abre «Otra distribución».
+- **Textos en el pliego**: cajas de texto con su fuente, tamaño en puntos, color, alineación, negrita, cursiva, interlineado y giro, con estilos guardados y `{sesion}` / `{fecha_sesion}`. Se mueven con imán, se exportan igual que se ven y la revisión avisa si alguno queda fuera del margen.
+- **Atajos de teclado**: + / −, [ / ], R, A y T sobre la página de la casilla elegida o el pliego entero; Borrar saca la foto de la casilla elegida (o quita la casilla si está vacía); en el encuadre, Intro guarda y Esc cancela.
+- **Lista de fotos siempre ordenada** por nombre o por fecha: el orden del álbum es el de los pliegos. Las fotos del álbum llevan un check verde; pulsar una de fuera la mete (en una casilla vacía, la que mejor encaja con su forma, o en el pliego que ves) y pulsar una del álbum lleva a su casilla. La lista se ensancha más y las miniaturas crecen hasta 300 pt.
+- **Una foto o está en el álbum o no**: ya no hay fotos «sin colocar». Al quitar una casilla, soltar otra foto encima o restar fotos, la que sobra sale del álbum.
+- **Candado desde el clic derecho** de cada pliego, y el «+» de añadir pliego del tamaño de una miniatura.
+
 ## 3.38.0 — 2026-11-29
 
 - **Cortes alineados**: al repartir y al cambiar de composición, dos separaciones entre fotos que quedaban casi a la misma altura (o en la misma vertical), también de una página a la otra, se alinean; si no se puede sin estropear una foto, se separan claramente. La medida está en el tipo de álbum y en «Ajustes del álbum» («Alinear cortes»; por defecto, un 4 % del alto de la página).

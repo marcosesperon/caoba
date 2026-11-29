@@ -1,7 +1,7 @@
 import SwiftUI
 import CaobaCore
 
-/// Dónde está el ratón sobre el pliego, para saber qué pastilla enseñar.
+/// Una parte del pliego con sus acciones en la fila: una página (o parte de un ⅓-⅔) o el pliego entero.
 enum AlbumPillZone: Hashable {
     /// Una página (sus fotos y sus composiciones).
     case page(AlbumPageSide)
@@ -9,30 +9,57 @@ enum AlbumPillZone: Hashable {
     case spine
 }
 
-/// Las pastillas que salen sobre el pliego al pasar el ratón: una por página y otra en el lomo.
-/// Cada una con lo que toca a esa parte: cuántas fotos lleva, otras composiciones (‹ › en orden y
-/// al azar), «Ajustar a las fotos» y «Plantilla…». Así la fila de abajo no tiene que hacerlo todo.
-struct AlbumPagePills: View {
+/// Un atajo de teclado de composición (lo hace la parte activa, como su botón).
+struct AlbumPillCommand: Equatable {
+    enum Action: Equatable {
+        case more, fewer, previous, next, shuffle, fit, templates
+    }
+
+    let action: Action
+    /// Para que dos pulsaciones seguidas de la misma tecla cuenten como dos.
+    let id = UUID()
+
+    /// La orden de una tecla: + / − (también =), [ / ], R, A, T. `nil` si no es ninguna.
+    init?(key: String) {
+        switch key.lowercased() {
+        case "+", "=": action = .more
+        case "-", "−": action = .fewer
+        case "[": action = .previous
+        case "]": action = .next
+        case "r": action = .shuffle
+        case "a": action = .fit
+        case "t": action = .templates
+        default: return nil
+        }
+    }
+}
+
+/// Las acciones del pliego en su fila, debajo del pliego (antes iban en pastillas encima):
+/// - tras el botón «Pliego»: Añadir texto y el menú División; al final, Plantilla… del pliego entero;
+/// - en el centro, en modo pliego (cruza el lomo, hoja entera o libre): cuántas fotos lleva, otras
+///   composiciones (‹ › en orden y al azar) y «Ajustar a las fotos»;
+/// - en modo páginas (o ⅓-⅔): lo mismo, en una sección por página o parte, cada una con su Plantilla….
+/// También hace los atajos de teclado, sobre la página de la casilla elegida o el pliego entero.
+struct AlbumSpreadActions: View {
     @Environment(AppState.self) private var appState
-    let geometry: SpreadGeometry
     let spreadIndex: Int
     let spread: AlbumSpread
     let spec: AlbumSpec
-    /// Página pegada a la tapa en un pliego de una página (no tiene pastilla).
+    /// Página pegada a la tapa en un pliego de una página (no tiene acciones).
     let glued: AlbumPageSide?
-    /// Dónde está el ratón (en puntos del lienzo); `nil` si está fuera.
-    let hover: CGPoint?
+    /// Cuánto texto cabe: nombres de las páginas enteros o cortos, «2 fotos» o «2»…
+    var density: AlbumRowDensity = .full
 
     /// Las otras composiciones que se están recorriendo, de qué parte y del pliego cómo estaba.
     @State private var optionsKey = ""
     @State private var options: [Option] = []
     @State private var optionIndex = -1
-    /// Plantillas abiertas desde una pastilla (la pastilla se queda a la vista mientras).
+    /// Parte de la que están abiertas las plantillas (el pliego entero o una página).
     @State private var templatesFor: AlbumPillZone?
-    /// La pastilla que se ve y lo que mide: mientras el ratón esté encima de ella, se queda,
-    /// aunque por debajo pase a otra página (la del pliego entero es ancha y pisa las dos).
-    @State private var shownZone: AlbumPillZone?
-    @State private var pillSize: CGSize = .zero
+    /// Lo que miden las herramientas de la izquierda y cada sección, para que no se pisen.
+    @State private var toolsWidth: CGFloat = 0
+    @State private var trailingWidth: CGFloat = 0
+    @State private var sectionWidths: [AlbumPillZone: CGFloat] = [:]
 
     enum Option {
         case page(AlbumBlock)
@@ -41,160 +68,200 @@ struct AlbumPagePills: View {
 
     private var album: AlbumWorkspace { appState.album }
     private var layout: AlbumSpreadLayout { spread.layout }
-    /// Pliego en dos partes de distinto ancho (⅓-⅔ o ⅔-⅓): cada parte tiene su pastilla.
+    /// Pliego en dos partes de distinto ancho (⅓-⅔ o ⅔-⅓): cada parte tiene su sección.
     private var asymmetric: AlbumSpreadDivision? {
         spread.division?.isAsymmetric == true && layout.divisionParts != nil ? spread.division : nil
     }
 
-    private var crossesSpine: Bool {
-        if asymmetric != nil { return false }
-        if case .full = layout { return true }
-        return layout.isFree
-    }
-
     var body: some View {
-        // Para capturas: `album.pills=left|right|spine` deja esa pastilla a la vista.
-        let forced: AlbumPillZone? = switch appState.launchState["album.pills"] {
-        case "left": .page(.left)
-        case "right": .page(.right)
-        case "spine": .spine
-        default: nil
+        HStack(spacing: 10) {
+            tools
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { toolsWidth = $0 }
+            Spacer(minLength: 0)
+            // A la derecha, la plantilla del pliego entero.
+            templatesButton(for: .spine)
+                .buttonStyle(AlbumRowButtonStyle())
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { trailingWidth = $0 }
         }
-        // La fijada desde la fila del pliego manda (si esa parte existe en el pliego); si no, la del ratón.
-        let pinned = album.pinnedPill.flatMap { Self.zones(of: spread, glued: glued).contains($0) ? $0 : nil }
-        if let zone = templatesFor ?? forced ?? pinned ?? hoveredZone {
-            // La parte a la que afecta, marcada: un marco rojo fino y un velo muy suave.
-            let area = area(of: zone)
-            Rectangle()
-                .fill(Color.accentColor.opacity(0.08))
-                .overlay(Rectangle().strokeBorder(Color.accentColor, lineWidth: 2))
-                .frame(width: area.width, height: area.height)
-                .position(x: area.midX, y: area.midY)
-                .allowsHitTesting(false)
-            pill(for: zone)
-                .fixedSize()
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { pillSize = $0 }
-                .position(position(of: zone))
-                .onChange(of: hover) { shownZone = hoveredZone }
+        .frame(maxWidth: .infinity, minHeight: 26)
+        // Cada sección, centrada bajo su página (o bajo el pliego), sin pisar las herramientas
+        // ni salirse de la fila.
+        .overlay {
+            GeometryReader { row in
+                let frame = row.frame(in: .global)
+                ForEach(Self.zones(of: spread, glued: glued), id: \.self) { zone in
+                    section(for: zone)
+                        .fixedSize()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sectionWidths[zone] = $0 }
+                        .position(x: centerX(of: zone, rowFrame: frame), y: row.size.height / 2)
+                }
+            }
+        }
+        .disabled(album.isRelayouting)
+        // Un atajo de teclado: lo hace la parte activa.
+        .onChange(of: album.pillCommand) {
+            guard let command = album.pillCommand else { return }
+            album.pillCommand = nil
+            perform(command.action, on: activeZone)
         }
     }
 
-    /// Las partes con pastilla de un pliego: sus dos páginas (o partes de un ⅓-⅔) y el pliego
-    /// entero; si cruza el lomo o es libre, solo el pliego entero; si es de una página, solo esa.
+    /// Las partes con sección en el centro: el pliego entero si cruza el lomo (o es libre o de hoja
+    /// entera); si no, sus dos páginas (o partes de un ⅓-⅔); en un pliego de una página, solo esa.
     static func zones(of spread: AlbumSpread, glued: AlbumPageSide?) -> [AlbumPillZone] {
         if let glued { return [.page(glued == .left ? .right : .left)] }
         let asymmetric = spread.division?.isAsymmetric == true && spread.layout.divisionParts != nil
-        if case .pages = spread.layout { return [.page(.left), .spine, .page(.right)] }
-        return asymmetric ? [.page(.left), .spine, .page(.right)] : [.spine]
+        if case .pages = spread.layout { return [.page(.left), .page(.right)] }
+        return asymmetric ? [.page(.left), .page(.right)] : [.spine]
     }
 
-    /// La pastilla que toca con el ratón donde está: la que ya se ve si está encima de ella; si no,
-    /// la de la parte que hay debajo.
-    private var hoveredZone: AlbumPillZone? {
-        guard let hover else { return nil }
-        if let shownZone {
-            let center = position(of: shownZone)
-            let rect = CGRect(x: center.x - pillSize.width / 2, y: center.y - pillSize.height / 2,
-                              width: pillSize.width, height: pillSize.height).insetBy(dx: -10, dy: -10)
-            if rect.contains(hover) { return shownZone }
-        }
-        return zone(at: hover)
-    }
-
-    // MARK: - Dónde
-
-    /// La parte del pliego que hay bajo el ratón. Si el pliego cruza el lomo (o es libre), todo es
-    /// «lomo»; en uno de una página, la pegada a la tapa no tiene pastilla.
-    private func zone(at point: CGPoint) -> AlbumPillZone? {
-        let trim = geometry.trim
-        guard trim.insetBy(dx: -8, dy: -8).contains(point) else { return nil }
-        if crossesSpine { return glued == nil ? .spine : nil }
-        // El lomo, con margen a cada lado: la franja del lomo es estrecha (unos 2 cm) y costaba
-        // acertar. Así la pastilla del pliego entero sale en el centro, de una mano de ancho.
-        let strip = geometry.rect(spec.spineStrip).insetBy(dx: -max(30, trim.width * 0.05), dy: 0)
-        if let asymmetric {
-            // ⅓-⅔: el lomo (dentro de la parte grande) es del pliego entero; lo demás, de cada parte.
-            if strip.contains(CGPoint(x: point.x, y: strip.midY)) { return .spine }
-            let boundary = geometry.x(spec.partRects(asymmetric).left.maxX + spec.gapMM / 2)
-            return point.x < boundary ? .page(.left) : .page(.right)
-        }
-        let zone: AlbumPillZone = point.x < strip.minX ? .page(.left) : (point.x > strip.maxX ? .page(.right) : .spine)
-        if let glued {
-            // Pliego de una página: solo la suya (el lomo no se cruza).
-            return zone == .page(glued) || zone == .spine ? .page(glued == .left ? .right : .left) : zone
-        }
-        return zone
-    }
-
-    /// La parte del pliego a la que afecta la pastilla (en puntos del lienzo): su página o el pliego entero.
-    private func area(of zone: AlbumPillZone) -> CGRect {
-        switch zone {
-        case .page(let side):
-            if let asymmetric {
-                let parts = spec.partRects(asymmetric)
-                return geometry.rect(side == .left ? parts.left : parts.right)
-            }
-            return geometry.rect(spec.pageRect(side))
-        case .spine: return geometry.trim
-        }
-    }
-
-    /// Abajo, en el centro de su página (o del pliego, la del lomo), por dentro del corte.
-    private func position(of zone: AlbumPillZone) -> CGPoint {
-        let trim = geometry.trim
-        switch zone {
-        case .page: return CGPoint(x: area(of: zone).midX, y: trim.maxY - 24)
-        case .spine: return CGPoint(x: trim.midX, y: trim.maxY - 24)
-        }
-    }
-
-    // MARK: - La pastilla
-
-    @ViewBuilder
-    private func pill(for zone: AlbumPillZone) -> some View {
-        HStack(spacing: 8) {
-            // Su nombre, para que quede claro a qué afecta.
-            Group {
-                switch zone {
-                case .page(.left): asymmetric == nil ? Text("Página izquierda") : Text("Parte izquierda")
-                case .page(.right): asymmetric == nil ? Text("Página derecha") : Text("Parte derecha")
-                default: Text("Pliego entero")
+    /// Dónde va el centro de la sección de esa parte (en la fila): bajo el centro de su página o del
+    /// pliego en el lienzo de arriba, apartada si pisaría las herramientas o se saldría por la derecha.
+    private func centerX(of zone: AlbumPillZone, rowFrame: CGRect) -> CGFloat {
+        let width = sectionWidths[zone] ?? 200
+        let canvas = album.canvasFrame
+        var center = rowFrame.width / 2
+        if canvas.width > 0 {
+            let g = SpreadGeometry(spec: spec, size: canvas.size)
+            let rect: CGRect
+            switch zone {
+            case .page(let side):
+                if let asymmetric {
+                    let parts = spec.partRects(asymmetric)
+                    rect = g.rect(side == .left ? parts.left : parts.right)
+                } else {
+                    rect = g.rect(spec.pageRect(side))
                 }
+            case .spine: rect = g.trim
             }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.white.opacity(0.75))
-            AlbumPillDivider()
+            center = canvas.minX + rect.midX - rowFrame.minX
+        }
+        let lowest = toolsWidth + 10 + width / 2
+        let highest = rowFrame.width - trailingWidth - 10 - width / 2
+        return max(lowest, min(center, highest))
+    }
+
+    /// La parte sobre la que actúan los atajos: la página de la casilla elegida y, si no hay, el
+    /// pliego entero.
+    private var activeZone: AlbumPillZone {
+        if let id = album.selectedCell {
+            for side in [AlbumPageSide.left, .right] {
+                let cells: [AlbumCell] = {
+                    if let parts = layout.divisionParts, asymmetric != nil { return (side == .left ? parts.left : parts.right).cells }
+                    if case .pages(let left, let right) = layout { return (side == .left ? left : right)?.cells ?? [] }
+                    return []
+                }()
+                if cells.contains(where: { $0.id == id }) { return .page(side) }
+            }
+        }
+        if let glued { return .page(glued == .left ? .right : .left) }
+        return .spine
+    }
+
+    /// Lo que hace un atajo en una parte (lo mismo que su botón).
+    private func perform(_ action: AlbumPillCommand.Action, on zone: AlbumPillZone) {
+        guard !album.isRelayouting else { return }
+        switch action {
+        case .more: changeCount(zone, by: 1)
+        case .fewer: changeCount(zone, by: -1)
+        case .previous: browse(-1, zone: zone)
+        case .next: browse(1, zone: zone)
+        case .shuffle: shuffle(zone: zone)
+        case .fit: if !layout.isFree { album.fitToPhotos(forSpread: spreadIndex, place: place(of: zone)) }
+        case .templates: if !layout.cells.isEmpty { templatesFor = zone }
+        }
+    }
+
+    /// Cuántas fotos puede llevar esa parte.
+    private func countRange(_ zone: AlbumPillZone) -> ClosedRange<Int> {
+        switch zone {
+        case .page: return (glued != nil ? 1 : 0)...AlbumAutoLayout.maxPerPage
+        case .spine: return 1...12
+        }
+    }
+
+    /// Una foto más o menos en esa parte (sin salirse de lo que puede llevar).
+    private func changeCount(_ zone: AlbumPillZone, by step: Int) {
+        guard !layout.isFree else { return }
+        let value = cells(of: zone) + step
+        guard countRange(zone).contains(value) else { return }
+        switch zone {
+        case .page(let side): album.setPageCount(value, side: side, forSpread: spreadIndex)
+        case .spine: album.setPhotoCount(value, forSpread: spreadIndex)
+        }
+    }
+
+    // MARK: - Lo de la fila
+
+    /// Tras el botón «Pliego»: Añadir texto y División (la plantilla del pliego va a la derecha).
+    private var tools: some View {
+        HStack(spacing: 4) {
+            Button { album.addText(toPiece: spreadIndex) } label: { Image(systemName: "textformat") }
+                .caobaTip(pillTip("Añadir texto", "Una caja de texto en el centro del pliego: doble clic para escribir, arrastra para moverla"))
+            if !layout.isFree, glued == nil {
+                divisionMenu
+            }
+        }
+        .buttonStyle(AlbumRowButtonStyle())
+        .fixedSize()
+    }
+
+    /// La sección de una parte: su nombre (si hay dos), − N +, composiciones, ajustar y, en una
+    /// página, su Plantilla….
+    private func section(for zone: AlbumPillZone) -> some View {
+        HStack(spacing: 6) {
+            if case .page(let side) = zone {
+                Group {
+                    switch density {
+                    case .full:
+                        if side == .left { asymmetric == nil ? Text("Página izquierda") : Text("Parte izquierda") }
+                        else { asymmetric == nil ? Text("Página derecha") : Text("Parte derecha") }
+                    case .compact:
+                        side == .left ? Text("Izq.") : Text("Dcha.")
+                    case .minimal:
+                        Image(systemName: side == .left ? "rectangle.lefthalf.filled" : "rectangle.righthalf.filled")
+                    }
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .help(side == .left ? (asymmetric == nil ? "Página izquierda" : "Parte izquierda")
+                                    : (asymmetric == nil ? "Página derecha" : "Parte derecha"))
+            }
             if !layout.isFree {
                 counter(for: zone)
-                AlbumPillDivider()
+                if density != .minimal { AlbumRowDivider() }
             }
             browser(for: zone)
             if !layout.isFree {
-                AlbumPillDivider()
+                if density != .minimal { AlbumRowDivider() }
                 Button { album.fitToPhotos(forSpread: spreadIndex, place: place(of: zone)) } label: {
                     Image(systemName: "rectangle.arrowtriangle.2.inward")
                 }
                 .disabled(cells(of: zone) == 0)
-                .caobaTip(pillTip("Ajustar a las fotos", spec.keepPrintRatios
+                .caobaTip(pillTip("Ajustar a las fotos (A)", spec.keepPrintRatios
                     ? "Coloca las guías para que cada casilla tenga una proporción de copia (2:3, 3:4, 4:5, 5:7 o 1:1) y una foto se adapte para llenar, sin cambiar la rejilla"
                     : "Coloca las guías para que cada casilla tenga la proporción de su foto, sin cambiar la rejilla"))
             }
-            Button { templatesFor = zone } label: { Image(systemName: "square.grid.3x2") }
-                .disabled(layout.cells.isEmpty)
-                .caobaTip(pillTip("Plantilla…", "Elige una plantilla de collage con este número de fotos"))
-                .popover(isPresented: Binding(get: { templatesFor == zone }, set: { if !$0 { templatesFor = nil } }), arrowEdge: .top) {
-                    AlbumTemplatePicker(spread: spread, index: spreadIndex, spec: spec,
-                                        single: glued.map { $0 == .left ? .right : .left },
-                                        initialPlace: place(of: zone)) { templatesFor = nil }
-                }
-            // La división del pliego: automática, hoja entera, dos páginas, ⅓-⅔ o ⅔-⅓.
-            if case .spine = zone, !layout.isFree, glued == nil {
-                AlbumPillDivider()
-                divisionMenu
-            }
+            if case .page = zone { templatesButton(for: zone) }
         }
-        .albumPillStyle()
-        .disabled(album.isRelayouting)
+        .buttonStyle(AlbumRowButtonStyle())
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2)
+        .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.06)))
+    }
+
+    /// «Plantilla…» de esa parte, con su selector en un globo.
+    private func templatesButton(for zone: AlbumPillZone) -> some View {
+        Button { templatesFor = zone } label: { Image(systemName: "square.grid.3x2") }
+            .disabled(layout.cells.isEmpty)
+            .caobaTip(pillTip("Plantilla… (T)", zone == .spine
+                ? "Elige una plantilla de collage para el pliego entero con este número de fotos"
+                : "Elige una plantilla de collage para esta página con este número de fotos"))
+            .popover(isPresented: Binding(get: { templatesFor == zone }, set: { if !$0 { templatesFor = nil } }), arrowEdge: .top) {
+                AlbumTemplatePicker(spread: spread, index: spreadIndex, spec: spec,
+                                    single: glued.map { $0 == .left ? .right : .left },
+                                    initialPlace: place(of: zone)) { templatesFor = nil }
+            }
     }
 
     /// Menú «División»: cada opción con su icono y una marca en la que tiene el pliego.
@@ -206,7 +273,13 @@ struct AlbumPagePills: View {
             (.oneThird, "⅓ a la izquierda, ⅔ a la derecha", "rectangle.leadingthird.inset.filled"),
             (.twoThirds, "⅔ a la izquierda, ⅓ a la derecha", "rectangle.trailingthird.inset.filled"),
         ]
-        let current = options.first { $0.0 == spread.division } ?? options[0]
+        // El icono del botón es la forma que tiene el pliego: la división elegida o, en automática,
+        // la que ha salido (hoja entera si cruza el lomo, dos páginas si no).
+        let shown: AlbumSpreadDivision = spread.division ?? {
+            if case .pages = layout { return .pages }
+            return .whole
+        }()
+        let icon = options.first { $0.0 == shown }?.2 ?? "rectangle"
         return Menu {
             ForEach(Array(options.enumerated()), id: \.offset) { _, option in
                 Button { album.setDivision(option.0, forSpread: spreadIndex) } label: {
@@ -214,15 +287,10 @@ struct AlbumPagePills: View {
                 }
             }
         } label: {
-            Image(systemName: current.2)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(minWidth: 22, minHeight: 22)
-                .contentShape(Rectangle())
+            Image(systemName: icon)
         }
         .menuIndicator(.hidden)
-        .menuStyle(.button)
-        .buttonStyle(AlbumPillButtonStyle())
+        .menuStyle(.borderlessButton)
         .fixedSize()
         .disabled(layout.cells.isEmpty)
         .caobaTip(pillTip("División", "Cómo se divide el pliego: automática, hoja entera, dos páginas, o un tercio y dos tercios. Se conserva la composición de ahora si se puede"))
@@ -231,30 +299,25 @@ struct AlbumPagePills: View {
     /// «− N +»: cuántas fotos lleva la página (o el pliego entero, si cruza el lomo).
     private func counter(for zone: AlbumPillZone) -> some View {
         let count = cells(of: zone)
-        let single = glued != nil
-        let range: ClosedRange<Int> = {
-            switch zone {
-            case .page: return (single ? 1 : 0)...AlbumAutoLayout.maxPerPage
-            case .spine: return 1...12
-            }
-        }()
-        let set: (Int) -> Void = { value in
-            switch zone {
-            case .page(let side): album.setPageCount(value, side: side, forSpread: spreadIndex)
-            case .spine: album.setPhotoCount(value, forSpread: spreadIndex)
-            }
-        }
+        let range = countRange(zone)
         return HStack(spacing: 4) {
-            Button { set(count - 1) } label: { Image(systemName: "minus") }
+            Button { changeCount(zone, by: -1) } label: { Image(systemName: "minus") }
                 .disabled(count <= range.lowerBound)
-            Text(count == 1 ? LocalizedStringKey("1 foto") : LocalizedStringKey("\(count) fotos"))
-                .font(.caption).monospacedDigit()
-                // Siempre el ancho del más largo: los botones no se mueven al ir pulsando.
-                .fixedWidth(like: Text("\(12) fotos").font(.caption).monospacedDigit())
-            Button { set(count + 1) } label: { Image(systemName: "plus") }
+            // Con poco sitio, solo el número. Siempre el ancho del más largo: los botones no se
+            // mueven al ir pulsando.
+            if density == .full {
+                Text(count == 1 ? LocalizedStringKey("1 foto") : LocalizedStringKey("\(count) fotos"))
+                    .font(.caption).monospacedDigit()
+                    .fixedWidth(like: Text("\(12) fotos").font(.caption).monospacedDigit())
+            } else {
+                Text(verbatim: "\(count)")
+                    .font(.caption).monospacedDigit()
+                    .fixedWidth(like: Text(verbatim: "12").font(.caption).monospacedDigit())
+            }
+            Button { changeCount(zone, by: 1) } label: { Image(systemName: "plus") }
                 .disabled(count >= range.upperBound)
         }
-        .caobaTip(pillTip(zone == .spine ? "Fotos del pliego" : "Fotos de la página", document.autoLayout
+        .caobaTip(pillTip(zone == .spine ? "Fotos del pliego (+ −)" : "Fotos de la página (+ −)", document.autoLayout
               ? "Cuántas fotos lleva: el pliego gana o pierde una (de los siguientes o hacia ellos)"
               : "Cuántas fotos lleva: el pliego gana o pierde una casilla"))
     }
@@ -266,24 +329,24 @@ struct AlbumPagePills: View {
         let noOptions = cells(of: zone) == 0 && !layout.isFree
         return HStack(spacing: 4) {
             Button { browse(-1, zone: zone) } label: { Image(systemName: "chevron.backward") }
-                .caobaTip(pillTip("Composición anterior", zone == .spine
+                .caobaTip(pillTip("Composición anterior ([)", zone == .spine
                     ? "Otras formas de componer este pliego con las mismas fotos, de mejor a peor"
                     : "Otras formas de componer esta página con las mismas fotos, de mejor a peor"))
             Group {
                 if browsing {
                     Text(verbatim: "\(optionIndex + 1)/\(options.count)")
                 } else {
-                    Image(systemName: "square.on.square").foregroundStyle(.white.opacity(0.7))
+                    Image(systemName: "square.on.square").foregroundStyle(.secondary)
                 }
             }
             .font(.caption).monospacedDigit()
             .fixedWidth(like: Text(verbatim: "24/24").font(.caption).monospacedDigit())
             Button { browse(1, zone: zone) } label: { Image(systemName: "chevron.forward") }
-                .caobaTip(pillTip("Composición siguiente", zone == .spine
+                .caobaTip(pillTip("Composición siguiente (])", zone == .spine
                     ? "Otras formas de componer este pliego con las mismas fotos, de mejor a peor"
                     : "Otras formas de componer esta página con las mismas fotos, de mejor a peor"))
             Button { shuffle(zone: zone) } label: { Image(systemName: "shuffle") }
-                .caobaTip(pillTip("Al azar", zone == .spine ? "Otra composición del pliego entero, al azar" : "Otra composición de esta página, al azar"))
+                .caobaTip(pillTip("Al azar (R)", zone == .spine ? "Otra composición del pliego entero, al azar" : "Otra composición de esta página, al azar"))
         }
         .disabled(noOptions)
     }
@@ -381,12 +444,14 @@ struct AlbumPagePills: View {
 }
 
 /// La barra de la casilla elegida: «Igualar», el menú «Casilla» (dividir, fusionar, mover, quitar)
-/// y «Encuadrar». Sale encima de la casilla (o debajo, si no cabe).
+/// y «Encuadrar». Sale encima de la casilla (o debajo, o dentro arriba, si no cabe).
 struct AlbumCellToolbar: View {
     @Environment(AppState.self) private var appState
     let cell: UUID
     /// Dónde está la casilla en el lienzo (puntos).
     let rect: CGRect
+    /// Alto del lienzo, para no ponerla fuera.
+    let canvasHeight: CGFloat
     let spreadIndex: Int
     let layout: AlbumSpreadLayout
     let spec: AlbumSpec
@@ -394,7 +459,9 @@ struct AlbumCellToolbar: View {
 
     var body: some View {
         let album = appState.album
-        let y = rect.minY > 34 ? rect.minY - 18 : rect.maxY + 18
+        // Encima de la casilla; si no cabe, debajo; y si tampoco (una casilla de todo el alto),
+        // dentro de ella, arriba.
+        let y = rect.minY > 34 ? rect.minY - 18 : (rect.maxY + 34 < canvasHeight ? rect.maxY + 18 : rect.minY + 22)
         HStack(spacing: 8) {
             Button {
                 album.setLayout(layout.equalizing(around: cell, spec: spec), forSpread: spreadIndex, action: L("Igualar"))
@@ -464,6 +531,28 @@ struct AlbumPillButtonStyle: ButtonStyle {
             .contentShape(Rectangle())
             .background(RoundedRectangle(cornerRadius: 5).fill(.white.opacity(configuration.isPressed ? 0.25 : 0)))
             .opacity(isEnabled ? 1 : 0.35)
+    }
+}
+
+/// Un botón de icono de la fila del pliego: sin borde, con el color del texto y un fondo suave al pulsar.
+struct AlbumRowButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.primary)
+            .frame(minWidth: 20, minHeight: 20)
+            .contentShape(Rectangle())
+            .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(configuration.isPressed ? 0.15 : 0)))
+            .opacity(isEnabled ? 1 : 0.35)
+    }
+}
+
+/// Separador fino entre grupos de una sección de la fila.
+struct AlbumRowDivider: View {
+    var body: some View {
+        Rectangle().fill(Color.primary.opacity(0.2)).frame(width: 1, height: 12)
     }
 }
 
