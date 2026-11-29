@@ -211,6 +211,39 @@ public enum AlbumAutoLayout {
         }
     }
 
+    /// «Mantener las proporciones» al ajustar o al aplicar una plantilla: el bloque (una página, o
+    /// el pliego entero si `full`) con cada casilla en la proporción de copia de su foto y una sola
+    /// adaptándose para llenar la zona, la que menos pierde. No cambia la rejilla (columnas, filas
+    /// y orden) ni los encuadres. Las casillas vacías cuentan como fotos 3:2. `nil` si la opción
+    /// está quitada o si no cabe (alguna casilla quedaría demasiado pequeña, o la que se adapta
+    /// quedaría girada o hecha una tira).
+    public static func printFitted(_ block: AlbumBlock, full: Bool, document: AlbumDocument, spec: AlbumSpec) -> AlbumBlock? {
+        guard spec.keepPrintRatios, !block.cells.isEmpty else { return nil }
+        let photos = block.cells.enumerated().map { i, cell in
+            cell.photo.map { Photo(name: $0, info: document.info[$0] ?? AlbumPhotoInfo(aspect: 1.5, captureDate: .distantPast)) }
+                ?? Photo(name: "·\(i)", info: AlbumPhotoInfo(aspect: 1.5, captureDate: .distantPast))
+        }
+        return Planner(photos: photos, spec: spec).bestPrintFit(block, full: full)
+    }
+
+    /// Lo mismo para un pliego entero: cada página por su cuenta (o el bloque que cruza el lomo).
+    /// `nil` si alguna parte no cabe; los pliegos libres no se ajustan.
+    public static func printFitted(_ layout: AlbumSpreadLayout, document: AlbumDocument, spec: AlbumSpec) -> AlbumSpreadLayout? {
+        func fit(_ block: AlbumBlock?) -> AlbumBlock?? {
+            guard let block else { return .some(nil) }
+            return printFitted(block, full: false, document: document, spec: spec).map { .some($0) }
+        }
+        switch layout {
+        case .full(let block):
+            return printFitted(block, full: true, document: document, spec: spec).map { .full($0) }
+        case .pages(let left, let right):
+            guard let l = fit(left), let r = fit(right), l != nil || r != nil else { return nil }
+            return .pages(left: l, right: r)
+        case .free:
+            return nil
+        }
+    }
+
     /// El pliego con una foto más, con su mejor composición. Las fotos van en el orden de la tira
     /// (la nueva, si no está en ella, al final) y las fijadas se quedan donde estaban.
     public static func recomposed(_ spread: AlbumSpread, adding photo: String, document: AlbumDocument,
@@ -691,15 +724,9 @@ public enum AlbumAutoLayout {
             if count <= maxFullSpread {
                 let items = Array(photos[start..<start + count])
                 let content = spec.spreadContent
-                let pageHeight = spec.pageContent(.left).height
                 for candidate in AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true) {
                     for (block, extra) in printFitted(candidate, items: items, content: content) {
-                        var cost = whiteSpace(block) + extra + (count > 1 ? fullSpreadBias : 0)
-                        for (i, entry) in block.cellRects(in: content, gap: spec.gapMM).enumerated() {
-                            cost += cellCost(items[i].info, rect: entry.rect, pageHeight: pageHeight, spreadWidth: content.width)
-                                + spineCost(items[i].info, rect: entry.rect)
-                                + edgeCost(items[i].info, rect: entry.rect, zone: spec.spreadSafeZone)
-                        }
+                        let cost = placementCost(block, items: items, full: true) + extra + (count > 1 ? fullSpreadBias : 0)
                         options.append((.full(block), cost))
                     }
                 }
@@ -812,6 +839,39 @@ public enum AlbumAutoLayout {
             return variants.map { (AlbumBlock(node: $0.node), $0.extra) }
         }
 
+        /// Lo que cuesta colocar `items` (en orden de lectura) en las casillas de `block`: el blanco
+        /// que deja, el recorte y el tamaño de cada foto, las caras en el margen y, si es el pliego
+        /// entero (`full`), el lomo. Una página se calcula en la izquierda y vale para las dos: su
+        /// margen va por los cuatro lados (también junto al lomo), así que es simétrico.
+        func placementCost(_ block: AlbumBlock, items: [Photo], full: Bool) -> Double {
+            let content = full ? spec.spreadContent : spec.pageContent(.left)
+            let zone = full ? spec.spreadSafeZone : spec.safeZone(.left)
+            let pageHeight = spec.pageContent(.left).height
+            var cost = whiteSpace(block)
+            for (i, entry) in block.cellRects(in: content, gap: spec.gapMM).enumerated() where i < items.count {
+                cost += cellCost(items[i].info, rect: entry.rect, pageHeight: pageHeight, spreadWidth: spec.spreadContent.width)
+                    + edgeCost(items[i].info, rect: entry.rect, zone: zone)
+                if full { cost += spineCost(items[i].info, rect: entry.rect) }
+            }
+            return cost
+        }
+
+        /// La mejor forma de dejar `block` con las proporciones de copia de sus fotos llenando su
+        /// zona: la que menos pierde según lo de arriba. `nil` si no hay ninguna que quepa. No valen
+        /// las que dejan alguna foto girada o hecha una tira (`AlbumPrintRatios.isReasonable`):
+        /// «caben», pero quedan peor que no ajustar.
+        func bestPrintFit(_ block: AlbumBlock, full: Bool) -> AlbumBlock? {
+            let content = full ? spec.spreadContent : spec.pageContent(.left)
+            return printFitted(block, items: photos, content: content)
+                .filter { variant in
+                    zip(variant.block.cellRects(in: content, gap: spec.gapMM), photos).allSatisfy { entry, photo in
+                        AlbumPrintRatios.isReasonable(cell: entry.rect.width / max(entry.rect.height, 0.0001), photo: photo.info.aspect)
+                    }
+                }
+                .min { placementCost($0.block, items: photos, full: full) + $0.extra < placementCost($1.block, items: photos, full: full) + $1.extra }?
+                .block
+        }
+
         /// Las mejores composiciones de una página con `count` fotos desde `start`, de mejor a peor.
         func pages(start: Int, count: Int) -> [(block: AlbumBlock, cost: Double)] {
             guard count > 0 else { return [] }
@@ -822,14 +882,7 @@ public enum AlbumAutoLayout {
             var all: [(block: AlbumBlock, cost: Double)] = []
             for candidate in AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true) {
                 for (block, extra) in printFitted(candidate, items: items, content: content) {
-                    var cost = whiteSpace(block) + extra
-                    for (i, entry) in block.cellRects(in: content, gap: spec.gapMM).enumerated() {
-                        // Se calcula en la página izquierda y vale para las dos: su margen va por los
-                        // cuatro lados (también junto al lomo), así que es simétrico.
-                        cost += cellCost(items[i].info, rect: entry.rect, pageHeight: content.height, spreadWidth: spec.spreadContent.width)
-                            + edgeCost(items[i].info, rect: entry.rect, zone: spec.safeZone(.left))
-                    }
-                    all.append((block, cost))
+                    all.append((block, placementCost(block, items: items, full: false) + extra))
                 }
             }
             all.sort { $0.cost < $1.cost }

@@ -42,6 +42,10 @@ public struct AlbumDocument: Codable, Sendable, Equatable {
     public var spec: AlbumSpec
     /// La tira: nombres de fichero en el orden del álbum.
     public var photos: [String]
+    /// La lista del panel de fotos: todas las fotos de la carpeta en su orden, estén o no en el
+    /// álbum (la tira es esta lista sin las que no están). Vacía en los álbumes de antes: se rehace
+    /// con `AlbumOrder.list`.
+    public var order: [String]
     public var spreads: [AlbumSpread]
     /// Análisis de cada foto de la tira (y de la portada), por nombre.
     public var info: [String: AlbumPhotoInfo]
@@ -60,6 +64,7 @@ public struct AlbumDocument: Codable, Sendable, Equatable {
         self.typeName = typeName
         self.spec = spec
         self.photos = photos
+        self.order = []
         self.spreads = spreads
         self.info = info
         // Un álbum nuevo se reparte solo mientras se eligen fotos (se ve cómo va quedando). Los
@@ -74,6 +79,7 @@ public struct AlbumDocument: Codable, Sendable, Equatable {
         typeName = try c.decodeIfPresent(String.self, forKey: .typeName) ?? ""
         spec = try c.decodeIfPresent(AlbumSpec.self, forKey: .spec) ?? AlbumSpec()
         photos = try c.decodeIfPresent([String].self, forKey: .photos) ?? []
+        order = try c.decodeIfPresent([String].self, forKey: .order) ?? []
         spreads = try c.decodeIfPresent([AlbumSpread].self, forKey: .spreads) ?? []
         info = try c.decodeIfPresent([String: AlbumPhotoInfo].self, forKey: .info) ?? [:]
         cover = try c.decodeIfPresent(AlbumSpread.self, forKey: .cover)

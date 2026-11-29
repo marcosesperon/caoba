@@ -2,6 +2,13 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.35.0 — 2026-11-29
+
+- **Fotos de la carpeta y tira del álbum, en una sola lista**: el panel de la izquierda enseña todas las fotos de la carpeta en el orden del álbum. Las que no están en él se ven atenuadas en su sitio. El círculo mete o saca la foto, y pulsar en ella lleva a su pliego. Arrastrando entre dos fotos, entra en ese pliego; encima de otra, se cambian el sitio. Un álbum nuevo empieza por nombre, y el menú de las flechas lo ordena por nombre o por fecha. La tira de abajo desaparece y el pliego gana alto.
+- **La foto de la casilla seleccionada, marcada**: en la lista lleva un borde rojo, y las del pliego que ves, un fondo de color.
+- **Tamaño de las miniaturas**: un control abajo a la derecha de la lista, como el de Finder, las agranda o las achica.
+- **Mantener las proporciones también al ajustar y con plantillas**: con la opción activa, «Ajustar a las fotos» y las plantillas dejan cada casilla en la proporción de copia de su foto y recortan solo una para llenar. Si no cabe sin dejar una foto hecha una tira, se quedan como antes.
+
 ## 3.34.0 — 2026-11-28
 
 - **Mantener las proporciones de las fotos**: nueva opción del tipo de álbum, de «Ajustes del álbum» y de cada pliego. El reparto busca que cada casilla tenga la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1) y recorta solo la foto que haga falta para llenar el pliego.

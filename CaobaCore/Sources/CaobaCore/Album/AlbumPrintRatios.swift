@@ -14,6 +14,17 @@ public enum AlbumPrintRatios {
     /// Coste de la foto que se adapta si no cae en ninguna proporción de la lista.
     static let offRatioCost = 1.0
 
+    /// Lo más que se puede alejar de su foto la casilla que se adapta (2,5 veces más ancha o más alta).
+    static let maxAdaptFactor = 2.5
+
+    /// Si una casilla vale para su foto al ajustar: que no la gire (vertical en apaisada o al revés)
+    /// ni la deje hecha una tira (más de `maxAdaptFactor` de diferencia entre las dos proporciones).
+    public static func isReasonable(cell: Double, photo: Double) -> Bool {
+        let flipped = AlbumAutoLayout.isVertical(photo) && AlbumAutoLayout.isHorizontal(cell)
+            || AlbumAutoLayout.isHorizontal(photo) && AlbumAutoLayout.isVertical(cell)
+        return !flipped && abs(log(cell / max(photo, 0.0001))) <= log(maxAdaptFactor)
+    }
+
     /// La lista para una foto, sin cambiar su orientación: primero la más cercana a la suya y
     /// luego las demás en su orden. Una 2:3 empieza por 2:3; una 16:9 (que no está), por 3:2.
     public static func ladder(for aspect: Double) -> [Double] {

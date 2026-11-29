@@ -1,6 +1,116 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Tamaño de las miniaturas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thumbnail size"
+          }
+        }
+      }
+    },
+    "%lld de %lld en el álbum · el círculo mete o saca la foto; arrástrala entre dos para llevarla a ese pliego, encima de otra para cambiarles el sitio, o a una casilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld in the album · the circle adds or removes the photo; drag it between two to move it into that spread, onto another to swap places, or onto a cell"
+          }
+        }
+      }
+    },
+    "Ordenar por nombre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort by name"
+          }
+        }
+      }
+    },
+    "Ordenar por fecha de disparo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort by capture date"
+          }
+        }
+      }
+    },
+    "Ordenar toda la lista (las fotos de pliegos con candado no se mueven)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort the whole list (photos in locked spreads stay put)"
+          }
+        }
+      }
+    },
+    "Sacar del álbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from album"
+          }
+        }
+      }
+    },
+    "Meter en el álbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to album"
+          }
+        }
+      }
+    },
+    "Ordenar la lista" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reorder the list"
+          }
+        }
+      }
+    },
+    "Sustituir foto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace photo"
+          }
+        }
+      }
+    },
+    "Ordenar por fecha" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort by date"
+          }
+        }
+      }
+    },
+    "Coloca las guías para que cada casilla tenga una proporción de copia (2:3, 3:4, 4:5, 5:7 o 1:1) y una foto se adapte para llenar, sin cambiar la rejilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moves the guides so each cell has a print ratio (2:3, 3:4, 4:5, 5:7 or 1:1) and one photo adapts to fill, without changing the grid"
+          }
+        }
+      }
+    },
     "¿A qué pliego va la foto?" : {
       "localizations" : {
         "en" : {

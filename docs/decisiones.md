@@ -6503,3 +6503,180 @@ En un pliego a sangre compuesto página a página, las fotos de las dos páginas
 
 ### 6. Pendiente de comprobar
 - Nada.
+
+## 2026-11-29 — Mantener las proporciones también al ajustar y con plantillas
+
+### 1. La petición tal como se ha entendido
+Con «Mantener las proporciones de las fotos» activa (en el álbum o en ese pliego):
+- **«Ajustar a las fotos»** deja cada casilla en la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1, girada si es apaisada) y una sola foto se adapta, recortándose, para llenar la página o el pliego. No cambia la rejilla: mismas columnas, filas y orden; solo se mueven las guías.
+- **Al elegir una plantilla**, se aplica y sus medidas se reajustan igual, sin cambiar su forma.
+- La foto que se adapta es la que menos pierde, con el mismo criterio que el reparto: que no corte caras ni las meta en el lomo o en el margen, y que su forma caiga lo más arriba posible en la lista.
+- Las casillas vacías cuentan como fotos 3:2.
+- Si no hay forma de que quepa (alguna casilla quedaría demasiado pequeña), se hace lo de ahora: «Ajustar» con la proporción exacta de cada foto, y la plantilla con sus medidas.
+- Con la opción desactivada, todo sigue como ahora.
+
+Confirmado: «si».
+
+### 2. Preguntas y respuestas
+- **¿Se aplica «Mantener las proporciones» al aumentar/disminuir fotos, a «Ajustar a las fotos» y al elegir una plantilla?** Se miró en el código: al aumentar/disminuir sí (también en «Otras composiciones» y «Otra distribución»); «Ajustar a las fotos» pone la proporción exacta de cada foto y la plantilla se aplica con sus medidas. Se propone que esas dos también la respeten con la opción activa. Respuesta: «si».
+- **¿Qué foto se adapta (recortándose) para llenar?** La que menos pierda, con el mismo criterio que el reparto (caras, lomo, margen y puesto en la lista). Descartadas: la más grande siempre, o la de la casilla seleccionada.
+- **¿Qué forma tienen las casillas vacías?** Como si fueran fotos 3:2, igual que al aumentar fotos o en un pliego vacío. Descartadas: que se adapten ellas para llenar, o no ajustar nada si hay alguna vacía.
+
+### 3. Fuentes analizadas
+- `AlbumAutoLayout.Planner.printFitted` / `pages` / `ranked`, `AlbumPrintRatios.variants`.
+- `AlbumSpreadLayout.fittedToPhotos` (AlbumEditing.swift) y el botón «Ajustar a las fotos» de `AlbumView`.
+- `AlbumWorkspace.apply(_:to:inSpread:)`, `setPhotoCount`, `AlbumAutoLayout.composed` / `emptyLayouts`.
+
+### 4. Decisiones
+- **Un solo ajuste para los dos casos**: `AlbumAutoLayout.printFitted(_:full:document:spec:)` (un bloque) y `printFitted(_:document:spec:)` (un pliego, cada página por su cuenta). Prueba las variantes de `AlbumPrintRatios.variants`, una por cada casilla que se adapta, y gana la de menor coste.
+- **La puntuación es la del reparto**: se saca a `Planner.placementCost` (blanco, recorte, tamaño, caras en el margen y lomo), que ahora usan también `pages` y `ranked`. Así no hay dos criterios. Los tests de siempre siguen igual.
+- **Las vacías como 3:2**: fotos de relleno, igual que en `composedOptions`.
+- **Límite para la foto que se adapta** (`AlbumPrintRatios.isReasonable`): no puede quedar girada (una vertical en una casilla apaisada o al revés) ni con más de 2,5 veces de diferencia de proporción. Salió al probar la plantilla «1 arriba + 2 abajo» con dos apaisadas y una vertical en un 30 × 30: la de arriba «cabía», pero como una tira de 38:1, más de 10 mm de alto y muy por encima del mínimo de casilla. Con el límite, la plantilla se queda tal cual. Con «1 a la izquierda + 2 a la derecha» se ajusta: las dos apaisadas en 3:2 exacto y la vertical se adapta a 0,91. Comprobado con captura y con el JSON guardado.
+- **En la app**: `AlbumWorkspace.fitToPhotos(forSpread:)` para el botón (si no cabe, `fittedToPhotos` de siempre) y `apply` reajusta el bloque de la plantilla. El texto de ayuda del botón cambia con la opción y tiene su traducción al inglés. Para capturas, los ganchos `album.template=N` y `album.fit=1`.
+
+### 5. Alternativas descartadas
+- **Aceptar el ajuste solo si puntúa mejor que el bloque tal cual**: la puntuación castiga el recorte de la que se adapta y descartaba casi siempre ajustes razonables, como dos verticales en columnas.
+- **Subir el mínimo de casilla** para quitar las tiras: no distingue una tira de una casilla pequeña pero bien proporcionada.
+- **Ajustar el pliego entero al aplicar una plantilla en una página**: tocaría la otra página, que no se ha elegido.
+
+### 6. Pendiente de comprobar
+- Probar a mano el botón «Ajustar a las fotos» y el selector de plantillas. Con capturas solo se ha visto la plantilla aplicada por el gancho.
+- Con este límite, en pliegos con mezcla de orientaciones muchas plantillas se quedan tal cual. Si se ve que pasa demasiado, se puede subir el 2,5.
+
+## 2026-11-29 — Unificar «Fotos de la carpeta» y la «Tira del álbum» (análisis)
+
+### 1. La petición tal como se ha entendido
+Juntar «Fotos de la carpeta» y la «Tira del álbum» en el panel de la izquierda:
+- **Una sola lista** con todas las fotos de la carpeta en un orden. Las del álbum van marcadas y su orden es el del álbum (el que usa el reparto). Las que no están se ven atenuadas en su sitio; al marcarlas, entran en el álbum justo ahí.
+- **Orden**: por nombre de fichero al crear el álbum. Un menú «Ordenar por nombre / por fecha de disparo» reordena toda la lista y reparte de nuevo; las fotos de pliegos con candado no se mueven.
+- **Pulsar**: el círculo de la esquina mete o saca la foto. Pulsar en la foto, si está en el álbum, selecciona su pliego; si no está, no hace nada.
+- **Arrastrar**, con las mismas funciones que la tira:
+  - entre dos fotos (franja fina entre miniaturas), la foto entra en ese pliego: una más allí y una menos en el suyo. En el límite entre dos pliegos, pregunta a cuál;
+  - encima de otra, se intercambian;
+  - si la foto arrastrada no estaba en el álbum, entra: entre dos, en ese pliego; encima de una del álbum, la sustituye y la otra sale, atenuada en el sitio de la nueva;
+  - entre fotos que no están en el álbum, solo cambia el sitio;
+  - se sigue pudiendo arrastrar a una casilla o a un pliego.
+- **Pliego seleccionado**: sus fotos llevan detrás un fondo del color de la app y la lista se desplaza hasta ellas al cambiar de pliego.
+- **La lupa** para verla en grande pasa a la esquina inferior derecha de la miniatura (sale al pasar el ratón por encima, para no tapar las fotos). El candado de las fijadas va a la esquina inferior izquierda; el círculo sigue arriba a la derecha y la marca de «sin colocar», arriba a la izquierda.
+- **Se mantiene** de la tira y del panel: el candado de las fijadas, la marca de «sin colocar», el menú «Quitar del álbum» y el botón «Todas / Ninguna».
+- **La tira de abajo desaparece**: abajo queda solo la fila de pliegos y el pliego en grande gana ese alto.
+- **Álbumes que ya existen**: conservan el orden de su tira. Las fotos de la carpeta que no están en el álbum, y las que se añadan después a la carpeta, se colocan por nombre entre las demás.
+
+Confirmado: «ok» (tras añadir la lupa).
+
+### 2. Preguntas y respuestas
+- **Petición**: «¿se podría unificar en la sección de Fotos de la Carpeta la Tira del álbum? Las fotos del álbum comenzarían ordenadas por nombre; ahí puedo reorganizar con drag&drop igual que en la tira, con las mismas funcionalidades (soltar sobre una foto o soltar entre dos fotos); con un pliego seleccionado se sombrearían las fotos que están incluidas; etc.»
+- **¿Dónde van las fotos que no están en el álbum?** Mezcladas, en su sitio: una sola lista con todas las fotos en un orden; las del álbum son las marcadas y su orden es el del álbum; las otras, atenuadas en su sitio, y al marcarlas entran justo ahí. Descartadas: al final de la lista, o dos apartados en el mismo panel.
+- **¿Se puede volver a ordenar toda la lista?** Sí: por nombre al crear el álbum y un menú «Ordenar por nombre / por fecha de disparo» que reordena toda la lista y reparte de nuevo (las fotos de pliegos con candado no se mueven). Descartado: solo por nombre al crear.
+- **¿Qué pasa con la tira de abajo?** Desaparece: abajo queda solo la fila de pliegos y el pliego en grande gana ese alto. Descartadas: dejar las dos sincronizadas, o poder ocultarla.
+- **¿Qué hace pulsar en una miniatura?** El círculo de la esquina mete o saca la foto. Pulsar en la foto, si está en el álbum, selecciona su pliego (y se sombrean las de ese pliego); si no está, no la mete: eso solo el círculo («pero no la mete si no esta... eso solo el circulo»). Descartado: que pulsar en cualquier sitio meta o saque, como ahora.
+- **¿Y si se arrastra una foto que no está en el álbum?** Entra en el álbum: entre dos fotos, en ese pliego (+1, como en la tira; en el límite entre dos pliegos, pregunta); encima de una del álbum, la sustituye y la otra sale del álbum, atenuada en el sitio de la nueva. Descartado: que solo cambie de sitio y siga fuera.
+- **¿Cómo se marcan las fotos del pliego seleccionado?** Con un fondo del color de la app detrás (como un bloque), y al cambiar de pliego la lista se desplaza hasta ellas. Descartadas: el fondo sin desplazar, o atenuar las demás (se confundiría con las que no están en el álbum).
+- **¿Cómo se distingue «soltar entre dos» de «soltar encima» en la cuadrícula?** Con franjas entre fotos, como en la tira; encima de la miniatura, intercambiar. Descartado: por zonas de la miniatura (cuartos izquierdo/derecho = entre dos, centro = encima).
+- **Corrección a lo entendido**: «hay que mantener también la opción de la lupa... a lo mejor en la esquina inferior derecha de la miniatura». Se pone ahí, al pasar el ratón, y el candado pasa a la esquina inferior izquierda.
+- **Al presentar el plan: ¿se mantiene que una foto que entra vaya a una casilla vacía si la hay?** Se propuso mantenerlo (la foto se mueve en la lista al sitio de ese pliego). Respuesta: «dale».
+
+### 3. Fuentes analizadas
+- `AlbumView.swift`: `AlbumPhotoPicker` (fotos de la carpeta: pulsar mete o saca, arrastrar a una casilla, lupa), `AlbumBottomBlock` (fila de pliegos + tira) y `AlbumStrip` (huecos, soltar encima, menú del límite).
+- `AlbumWorkspace.swift`: `toggle` (la foto nueva va al final, o a una casilla vacía), `toggleAll` (las que faltan, por fecha de disparo), `movePhotos`, `insertFromStrip`, `swapPhotos`.
+
+### 4. Decisiones
+- **Un campo nuevo `order` en el documento** con la lista entera; `photos` (la tira) no cambia de significado, así el reparto, la exportación y todo lo demás siguen igual. Los álbumes de antes se leen con `order` vacío y la lista se rehace sola.
+- **La lista se calcula, no se mantiene a mano** (`AlbumOrder.list`): las fotos del álbum mandan con el orden de la tira y las de fuera se pegan a la foto que tenían delante. Así, cualquier función que toque la tira (reparto, intercambios, soltar en casillas…) deja la lista bien sin tocarla una por una.
+- **Para soltar entre dos se reutiliza lo de la tira**: se traduce el hueco de la lista al de la tira y se llama a `stripGapSpreads` / `insertFromStrip`. Solo se cambió que `insertFromStrip` acepte una foto que no estaba en el álbum.
+- **Soltar encima** cambia el sitio de las dos. La que cae en un sitio del álbum queda en el álbum: es la misma regla para una de fuera encima de una del álbum, y al revés.
+- **«Todas»** mete las que faltan en su sitio de la lista y no al final por fecha. Al meter una foto se mantiene la casilla vacía si la hay, como se decidió en el plan.
+- **Comprobado con ganchos y el JSON guardado**: con dos fotos sacadas, se quedan atenuadas en su sitio; al soltar una de fuera encima de la 05, la sustituye en su casilla y la 05 queda fuera en su sitio; al soltar una de fuera entre la 05 y la 06, entra en ese pliego (+1). En los dos casos, los demás pliegos no cambian.
+
+### 5. Alternativas descartadas
+- **Guardar la lista y mantenerla en cada función** que cambia la tira: muchas funciones y fácil dejarse una.
+- **Cambiar `photos` para que incluya las de fuera** con una marca: habría que tocar el reparto, la cascada y la exportación.
+- **Zonas de la miniatura para soltar entre dos**: descartado por el usuario; se usan franjas como en la tira.
+
+### 6. Pendiente de comprobar
+- El arrastre real con el ratón (franjas, encima, el menú del límite entre dos pliegos) y el menú «Ordenar»: con capturas solo se han visto las funciones por ganchos.
+- Con muchas fotos (cientos), que la lista no vaya lenta: se rehace en cada dibujo.
+
+## 2026-11-29 — Lista de fotos de arriba abajo y pliegos bajo el pliego en grande
+
+### 1. La petición tal como se ha entendido
+Con la tira quitada, cambiar la distribución del módulo, según la captura del usuario: la lista de fotos ocupa toda la columna izquierda de arriba abajo, y la fila de pliegos va solo debajo del pliego en grande. *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna: la captura marcaba las dos zonas.
+
+### 3. Fuentes analizadas
+- `AlbumView.body` (el `GeometryReader` con el `HSplitView` y el bloque de abajo).
+
+### 4. Decisiones
+- El `HSplitView` ocupa todo el alto. A la izquierda va la lista; a la derecha, un `VStack` con el pliego (alto fijo: el total menos lo que mide la fila de pliegos) y la fila de pliegos con su alto justo, medida con `onGeometryChange` como antes. Comprobado con captura.
+
+### 5. Alternativas descartadas
+- Ninguna.
+
+### 6. Pendiente de comprobar
+- Nada.
+
+## 2026-11-29 — Marcar en la lista la foto de la casilla seleccionada
+
+### 1. La petición tal como se ha entendido
+Al tener una casilla seleccionada en el pliego en grande, la foto correspondiente de la lista se marca con un borde que la identifique. *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumSpreadEditor.selectedCell` (estado del editor) y `AlbumPhotoPicker.thumbnail`.
+
+### 4. Decisiones
+- La casilla seleccionada se copia a `AlbumWorkspace.selectedCell` (con `onChange(initial:)` en el editor), y la lista busca su foto en el pliego que se ve. Esa miniatura lleva un borde de 3 pt del color de la app, el mismo que al soltar encima, sobre el fondo del pliego. Comprobado con captura (`album.crop=1`).
+
+### 5. Alternativas descartadas
+- Mover la selección del editor entera al workspace: más cambios para lo mismo.
+
+### 6. Pendiente de comprobar
+- Nada.
+
+## 2026-11-29 — Tamaño de las miniaturas de la lista de fotos
+
+### 1. La petición tal como se ha entendido
+Un control deslizante en la parte de abajo de la lista de fotos para agrandar o achicar las miniaturas, como el de Finder. *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumPhotoPicker` (`AlbumView.swift`) y `ThumbnailView`.
+
+### 4. Decisiones
+- Abajo a la derecha de la lista: un icono de foto pequeño, el control y un icono grande, como en Finder. Va de 50 a 160 pt; por defecto 70, el tamaño de antes. Se recuerda en `album.thumbSize`.
+- Con el tamaño cambian la columna de la cuadrícula y la altura de las franjas para soltar. Por encima de 100 pt, la miniatura se pide a 400 px para que no salga borrosa; por debajo, a 200 px. Comprobado con captura a 120 pt.
+
+### 5. Alternativas descartadas
+- Pasos fijos (pequeño, mediano, grande): Finder usa un control continuo y era lo pedido.
+
+### 6. Pendiente de comprobar
+- Nada.
+
+## 2026-11-29 — Publicar la versión 3.35.0, con la web y la captura del Álbum
+
+### 1. La petición tal como se ha entendido
+«commit, push y release... actualiza md e index con capturas»: publicar la 3.35.0 (lista unificada, marca de la casilla seleccionada, tamaño de miniaturas y proporciones al ajustar y con plantillas). Además, poner al día el README, el CHANGELOG y la web (`index.html`) con capturas.
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `CHANGELOG.md`, `README.md`, `index.html`, `assets/screenshots/`, `project.yml` y `CaobaCore.swift`.
+
+### 4. Decisiones
+- **Versión 3.35.0**, una menor (funciones nuevas), con cuatro puntos en el CHANGELOG.
+- **La web no tenía el módulo Álbum**: se añade su paso (03) detrás de Collage con captura nueva y textos en español e inglés. Los siguientes se renumeran (04 a 12), «once módulos» pasa a «doce» y las descripciones mencionan los álbumes. Las demás capturas no cambian, porque esos módulos no han cambiado.
+- **La captura** sigue el estilo de las anteriores: ventana de 1440 × 900 (2880 × 1800 px), sesión de muestra «2026-11-15 Alex & Sofía» en `~/Pictures/Estudio/2026` con las fotos de prueba, PNG con paleta (pngquant) y WebP. La sesión de muestra se creó solo para la captura; el borrado automático lo bloqueó el modo automático y queda para el usuario.
+- **README**: punto nuevo de la lista unificada y «Mantener las proporciones» también al ajustar y con plantillas.
+
+### 5. Alternativas descartadas
+- Capturar desde la carpeta temporal de pruebas: en la barra de ruta salía `/private/tmp/claude-501/…`.
+
+### 6. Pendiente de comprobar
+- Borrar la sesión de muestra `~/Pictures/Estudio` (no existía antes de la captura).

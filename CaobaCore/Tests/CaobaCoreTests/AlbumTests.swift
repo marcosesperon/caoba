@@ -1203,4 +1203,171 @@ final class AlbumTests: XCTestCase {
         XCTAssertEqual(rects[1].maxX, 100, accuracy: 0.001)
         XCTAssertEqual(rects[1].minX - rects[0].maxX, 4, accuracy: 0.001)
     }
+
+    // MARK: - Mantener las proporciones al ajustar y con plantillas
+
+    /// Un álbum de 20 × 20 con «mantener las proporciones» y estas fotos analizadas.
+    private func printRatioDocument(_ photos: [AlbumAutoLayout.Photo]) -> (doc: AlbumDocument, spec: AlbumSpec) {
+        var spec = AlbumSpec(pageWidthMM: 200, pageHeightMM: 200, bleedMM: 3, safetyMM: 5, spineMM: 10)
+        spec.keepPrintRatios = true
+        var doc = AlbumDocument(typeName: "Prueba", spec: spec, photos: photos.map(\.name))
+        for p in photos { doc.info[p.name] = p.info }
+        return (doc, spec)
+    }
+
+    private func aspect(_ rect: CGRect) -> Double { rect.width / rect.height }
+
+    func testPrintFitKeepsTheGridAndFillsThePage() {
+        // Una vertical 2:3 a la izquierda y dos 4:5 una encima de otra a la derecha.
+        let (doc, spec) = printRatioDocument([photo("a", 2.0 / 3, at: 0), photo("b", 0.8, at: 10), photo("c", 0.8, at: 20)])
+        let a = AlbumCell(photo: "a"), b = AlbumCell(photo: "b"), c = AlbumCell(photo: "c")
+        let block = AlbumBlock(node: .split(axis: .columns, fractions: [1, 1],
+                                            children: [.cell(a), .split(axis: .rows, fractions: [1, 1], children: [.cell(b), .cell(c)])]))
+        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(block, full: false, document: doc, spec: spec))
+        // Misma rejilla: mismas casillas en el mismo orden, la derecha sigue en filas.
+        XCTAssertEqual(fitted.cells.map(\.id), [a.id, b.id, c.id])
+        guard case .split(.columns, _, let children) = fitted.node, case .split(.rows, _, _) = children[1] else {
+            return XCTFail("ha cambiado la forma de la rejilla")
+        }
+        // Todas menos una en su proporción de copia, y la página llena.
+        let content = spec.pageContent(.left)
+        let rects = fitted.cellRects(in: content, gap: spec.gapMM)
+        let exact = rects.filter { entry in
+            let photo = doc.info[entry.cell.photo!]!.aspect
+            return abs(log(aspect(entry.rect) / AlbumPrintRatios.ladder(for: photo)[0])) < 0.001
+        }
+        XCTAssertGreaterThanOrEqual(exact.count, 2)
+        let bounds = rects.map(\.rect).reduce(CGRect.null) { $0.union($1) }
+        XCTAssertEqual(bounds.width, content.width, accuracy: 0.01)
+        XCTAssertEqual(bounds.height, content.height, accuracy: 0.01)
+    }
+
+    func testPrintFitAdaptsThePhotoThatLosesLeast() {
+        // Dos verticales en columnas: no caben las dos en 2:3, una se estrecha. La de la cara
+        // grande perdería parte de ella; la otra no tiene caras, así que se adapta esa.
+        let (doc, spec) = printRatioDocument([photo("a", 2.0 / 3, at: 0, faces: [0.7]), photo("b", 2.0 / 3, at: 10)])
+        let a = AlbumCell(photo: "a"), b = AlbumCell(photo: "b")
+        let block = AlbumBlock(node: .split(axis: .columns, fractions: [1, 1], children: [.cell(a), .cell(b)]))
+        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(block, full: false, document: doc, spec: spec))
+        let rects = fitted.cellRects(in: spec.pageContent(.left), gap: spec.gapMM)
+        XCTAssertEqual(aspect(rects[0].rect), 2.0 / 3, accuracy: 0.001, "la de la cara, entera")
+        XCTAssertLessThan(aspect(rects[1].rect), 0.6)
+    }
+
+    func testPrintFitTreatsEmptyCellsAsLandscape() {
+        // Dos casillas vacías una encima de otra: una queda 3:2 y la otra llena lo que sobra.
+        let (doc, spec) = printRatioDocument([])
+        let block = AlbumBlock(node: .split(axis: .rows, fractions: [1, 1], children: [.cell(AlbumCell(photo: nil)), .cell(AlbumCell(photo: nil))]))
+        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(block, full: false, document: doc, spec: spec))
+        let rects = fitted.cellRects(in: spec.pageContent(.left), gap: spec.gapMM)
+        XCTAssertEqual(rects.filter { abs(aspect($0.rect) - 1.5) < 0.001 }.count, 1)
+        XCTAssertTrue(fitted.cells.allSatisfy { $0.photo == nil })
+    }
+
+    func testPrintFitGivesUpWhenItDoesNotFitOrIsOff() {
+        // Seis verticales en una fila: con 2:3 ya no queda sitio para la que se adapta.
+        var (doc, spec) = printRatioDocument((0..<6).map { photo("p\($0)", 2.0 / 3, at: Double($0) * 10) })
+        let cells = (0..<6).map { AlbumCell(photo: "p\($0)") }
+        let block = AlbumBlock(node: .split(axis: .columns, fractions: Array(repeating: 1, count: 6), children: cells.map { .cell($0) }))
+        XCTAssertNil(AlbumAutoLayout.printFitted(block, full: false, document: doc, spec: spec))
+        // Sin la opción, nunca.
+        let pair = AlbumBlock(node: .split(axis: .columns, fractions: [1, 1], children: [.cell(cells[0]), .cell(cells[1])]))
+        XCTAssertNotNil(AlbumAutoLayout.printFitted(pair, full: false, document: doc, spec: spec))
+        spec.keepPrintRatios = false
+        doc.spec = spec
+        XCTAssertNil(AlbumAutoLayout.printFitted(pair, full: false, document: doc, spec: spec))
+    }
+
+    func testPrintFitWholeSpreadPageByPage() {
+        // Página a página: cada una por su cuenta; la página en blanco se queda en blanco.
+        let (doc, spec) = printRatioDocument([photo("a", 1.5, at: 0), photo("b", 1.5, at: 10)])
+        let left = AlbumBlock(node: .split(axis: .rows, fractions: [1, 1], children: [.cell(AlbumCell(photo: "a")), .cell(AlbumCell(photo: "b"))]))
+        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(.pages(left: left, right: nil), document: doc, spec: spec))
+        guard case .pages(let l, let r) = fitted else { return XCTFail("ya no va página a página") }
+        XCTAssertNotNil(l)
+        XCTAssertNil(r)
+        let rects = fitted.cellRects(spec)
+        XCTAssertEqual(rects.filter { abs(aspect($0.rect) - 1.5) < 0.001 }.count, 1)
+        // Un pliego libre no se ajusta.
+        XCTAssertNil(AlbumAutoLayout.printFitted(.free([]), document: doc, spec: spec))
+    }
+
+    func testPrintFitRefusesStripsAndFlippedPhotos() {
+        XCTAssertTrue(AlbumPrintRatios.isReasonable(cell: 0.81, photo: 2.0 / 3))
+        XCTAssertFalse(AlbumPrintRatios.isReasonable(cell: 6.5, photo: 2.0 / 3), "vertical tumbada")
+        XCTAssertFalse(AlbumPrintRatios.isReasonable(cell: 16, photo: 1.5), "apaisada hecha una tira")
+        // El caso de la captura: plantilla «1 arriba + 2 abajo» en un pliego de 30 × 30 con dos
+        // apaisadas y una vertical. La de arriba solo podría adaptarse como una tira: se queda la
+        // plantilla tal cual. Con «2 a la izquierda + 1 a la derecha» sí se ajusta.
+        var (doc, spec) = printRatioDocument([photo("a", 1.5, at: 0), photo("b", 1.5, at: 10), photo("c", 2.0 / 3, at: 20)])
+        spec.pageWidthMM = 300
+        spec.pageHeightMM = 300
+        doc.spec = spec
+        let templates = AlbumTemplates.all(photos: 3)
+        let rows = templates.first { $0.id == "grid-rows-1 + 2" }!, columns = templates.first { $0.id == "grid-columns-1 + 2" }!
+        XCTAssertNil(AlbumAutoLayout.printFitted(AlbumBlock(node: rows.node(with: ["a", "b", "c"])), full: true, document: doc, spec: spec))
+        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(AlbumBlock(node: columns.node(with: ["a", "b", "c"])), full: true, document: doc, spec: spec))
+        let aspects = fitted.cellRects(in: spec.spreadContent, gap: spec.gapMM).map { aspect($0.rect) }
+        XCTAssertEqual(aspects.filter { abs($0 - 1.5) < 0.001 }.count, 2)
+    }
+
+    // MARK: - Lista del panel de fotos (carpeta + tira)
+
+    func testPhotoListStartsByNameAndKeepsOldAlbumsOrder() {
+        // Álbum nuevo: todo por nombre (como Finder: la 2 antes que la 10).
+        XCTAssertEqual(AlbumOrder.list(order: [], photos: [], folder: ["f10.jpg", "f2.jpg", "f1.jpg"]),
+                       ["f1.jpg", "f2.jpg", "f10.jpg"])
+        // Álbum de antes (sin `order`): la tira manda y las de fuera van por nombre entre ellas.
+        let list = AlbumOrder.list(order: [], photos: ["c", "a"], folder: ["a", "b", "c", "d"])
+        XCTAssertEqual(list.filter { ["a", "c"].contains($0) }, ["c", "a"])
+        XCTAssertEqual(Set(list), ["a", "b", "c", "d"])
+        XCTAssertEqual(list.last, "d")
+    }
+
+    func testPhotoListFollowsTheStripAndLeavesOthersInPlace() {
+        // b y d están fuera del álbum, cada una detrás de una foto del álbum.
+        let order = ["a", "b", "c", "d", "e"]
+        // Al intercambiar a y e en la tira, b sigue a la a y d a la c.
+        XCTAssertEqual(AlbumOrder.list(order: order, photos: ["e", "c", "a"], folder: order), ["e", "c", "d", "a", "b"])
+        // Una foto que sale del álbum se queda donde estaba.
+        XCTAssertEqual(AlbumOrder.list(order: order, photos: ["a", "e"], folder: order), order)
+        // Las que ya no están en la carpeta desaparecen; las nuevas entran por nombre.
+        XCTAssertEqual(AlbumOrder.list(order: order, photos: ["a", "c", "e"], folder: ["a", "c", "cc", "e"]), ["a", "c", "cc", "e"])
+    }
+
+    func testPhotoListMapsPlacesToTheStrip() {
+        let list = ["a", "b", "c", "d", "e"], photos = ["a", "c", "e"]
+        // Al meter la d entra detrás de la c (sitio 2 de la tira).
+        XCTAssertEqual(AlbumOrder.stripIndex(of: "d", in: list, photos: photos), 2)
+        XCTAssertEqual(AlbumOrder.stripIndex(of: "zz", in: list, photos: photos), 3)
+        // El hueco delante de la d en la lista es el hueco delante de la e en la tira.
+        XCTAssertEqual(AlbumOrder.stripGap(3, in: list, photos: photos), 2)
+        XCTAssertEqual(AlbumOrder.stripGap(0, in: list, photos: photos), 0)
+        XCTAssertEqual(AlbumOrder.stripGap(5, in: list, photos: photos), 3)
+    }
+
+    func testPhotoListSortingKeepsFixedPhotos() {
+        // La «b» está en un pliego con candado: no se mueve de su sitio en la tira.
+        let list = ["d", "b", "c", "a", "x"], photos = ["d", "b", "c", "a"]
+        let byName = AlbumOrder.sorted(list, photos: photos, fixed: ["b"])
+        XCTAssertEqual(byName.photos, ["a", "b", "c", "d"])
+        XCTAssertEqual(byName.list.filter { $0 != "x" }, byName.photos)
+        // Por fecha: la «x» (fuera del álbum) también se ordena.
+        let dates = ["a": 4.0, "b": 1.0, "c": 3.0, "d": 2.0, "x": 0.0]
+        let byDate = AlbumOrder.sorted(list, photos: photos, fixed: [], date: { Date(timeIntervalSince1970: dates[$0]!) })
+        XCTAssertEqual(byDate.photos, ["b", "d", "c", "a"])
+        XCTAssertEqual(byDate.list, ["x", "b", "d", "c", "a"])
+    }
+
+    func testAlbumDocumentReadsOldFilesWithoutOrder() throws {
+        var doc = AlbumDocument(typeName: "Prueba", spec: spec, photos: ["a", "b"])
+        doc.order = ["a", "z", "b"]
+        let data = try JSONEncoder().encode(doc)
+        XCTAssertEqual(try JSONDecoder().decode(AlbumDocument.self, from: data).order, ["a", "z", "b"])
+        // Uno guardado antes, sin el campo: lista vacía (se rehace al abrirlo).
+        var json = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        json["order"] = nil
+        let old = try JSONSerialization.data(withJSONObject: json)
+        XCTAssertEqual(try JSONDecoder().decode(AlbumDocument.self, from: old).order, [])
+    }
 }

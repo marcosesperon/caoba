@@ -20,6 +20,8 @@ final class AlbumWorkspace {
     private(set) var document: AlbumDocument?
     /// Pliego que se ve en grande.
     var selectedSpread = 0
+    /// Casilla seleccionada en el pliego en grande (la pone el editor), para marcar su foto en la lista.
+    var selectedCell: UUID?
     /// Fotos que faltan por analizar (caras) en el álbum abierto.
     private(set) var pendingAnalysis = 0
     /// Último error al guardar o al cambiar ficheros, para enseñarlo.
@@ -159,9 +161,103 @@ final class AlbumWorkspace {
 
     func contains(_ photo: String) -> Bool { document?.photos.contains(photo) ?? false }
 
-    /// Mete o saca una foto de la tira. Al meterla va al final (el orden en que se eligen).
+    // MARK: - Lista del panel de fotos (carpeta + tira)
+
+    /// Todas las fotos de la carpeta en el orden del panel: las del álbum en el orden de la tira y
+    /// las demás en su sitio entre ellas (ver `AlbumOrder`).
+    var photoList: [String] { document.map(list(of:)) ?? [] }
+
+    private func list(of doc: AlbumDocument) -> [String] {
+        AlbumOrder.list(order: doc.order, photos: doc.photos, folder: (window?.files ?? []).map(\.name))
+    }
+
+    /// Suelta `photo` en el hueco `gap` de la lista (delante de la foto `gap`) sin meterla en
+    /// ningún pliego: solo cambia de sitio. Con `include`, además entra en el álbum ahí. Si es del
+    /// álbum, la tira cambia con ella (las fijadas no se mueven).
+    func moveInList(_ photo: String, toGap gap: Int, include: Bool = false) {
+        guard var doc = document, !isRelayouting else { return }
+        if doc.photos.contains(photo) && fixedPhotos.contains(photo) { return }
+        var list = list(of: doc)
+        guard let from = list.firstIndex(of: photo) else { return }
+        record(include ? L("Meter foto") : L("Ordenar la lista"))
+        list.remove(at: from)
+        list.insert(photo, at: min(gap > from ? gap - 1 : gap, list.count))
+        doc.order = list
+        let album = Set(doc.photos).union(include ? [photo] : [])
+        let strip = list.filter(album.contains)
+        if strip == doc.photos {
+            document = doc
+            scheduleSave()
+        } else {
+            doc.photos = strip
+            stripChanged(doc)
+        }
+    }
+
+    /// Suelta `moving` encima de `target` en la lista: se cambian el sitio. Si las dos son del álbum,
+    /// se intercambian también en los pliegos (`swapPhotos`); si solo lo es una, la de fuera la
+    /// sustituye (su casilla y su sitio en la tira) y la otra sale del álbum; si ninguna lo es,
+    /// solo cambian de sitio en la lista.
+    func exchangeInList(_ moving: String, _ target: String) {
+        guard let doc = document, moving != target else { return }
+        switch (doc.photos.contains(moving), doc.photos.contains(target)) {
+        case (true, true): swapPhotos(moving, target)
+        case (false, true): replacePhoto(target, with: moving)
+        case (true, false): replacePhoto(moving, with: target)
+        case (false, false):
+            var list = list(of: doc)
+            guard let a = list.firstIndex(of: moving), let b = list.firstIndex(of: target) else { return }
+            record(L("Ordenar la lista"))
+            list.swapAt(a, b)
+            var changed = doc
+            changed.order = list
+            document = changed
+            scheduleSave()
+        }
+    }
+
+    /// `newcomer` (de fuera del álbum) ocupa el sitio de `old` en la tira y su casilla; `old` sale del
+    /// álbum y se queda en la lista donde estaba `newcomer`. No se hace con una foto fijada.
+    func replacePhoto(_ old: String, with newcomer: String) {
+        guard var doc = document, !isRelayouting, let index = doc.photos.firstIndex(of: old), !doc.photos.contains(newcomer) else { return }
+        let place = location(of: old)
+        if let place, doc.spreads[place.spread].layout.cells.first(where: { $0.id == place.cell })?.locked == true { return }
+        record(L("Sustituir foto"))
+        var list = list(of: doc)
+        if let a = list.firstIndex(of: old), let b = list.firstIndex(of: newcomer) { list.swapAt(a, b) }
+        doc.order = list
+        doc.photos[index] = newcomer
+        if let place {
+            doc.spreads[place.spread].layout = doc.spreads[place.spread].layout.settingPhoto(newcomer, in: place.cell)
+            doc.spreads[place.spread].locked = true
+        }
+        revision += 1
+        document = doc
+        refreshPhotoInfo()
+        scheduleSave()
+        analyzePending()
+    }
+
+    /// «Ordenar por nombre / por fecha de disparo»: reordena toda la lista y reparte de nuevo. Las
+    /// fotos de pliegos con candado y las fijadas no se mueven de su sitio en la tira.
+    func sortList(byDate: Bool) {
+        guard var doc = document, !isRelayouting else { return }
+        record(byDate ? L("Ordenar por fecha") : L("Ordenar por nombre"))
+        let files = folderFiles, info = doc.info
+        let date: ((String) -> Date)? = byDate ? { files[$0]?.captureDate ?? info[$0]?.captureDate ?? .distantPast } : nil
+        let sorted = AlbumOrder.sorted(list(of: doc), photos: doc.photos, fixed: fixedPhotos, date: date)
+        doc.order = sorted.list
+        doc.photos = sorted.photos
+        document = doc
+        redistribute(from: 0)
+    }
+
+    /// Mete o saca una foto del álbum. Al meterla entra en su sitio de la lista (o en una casilla
+    /// vacía, si hay alguna esperándola).
     func toggle(_ photo: String) {
         guard var doc = document else { return }
+        // Se guarda la lista tal cual: así, una foto que sale se queda en su sitio.
+        doc.order = list(of: doc)
         // Con un pliego libre a la vista, la foto elegida entra suelta en él (no va al reparto).
         if !doc.photos.contains(photo), doc.spreads.indices.contains(selectedSpread), doc.spreads[selectedSpread].layout.isFree {
             dropOnSpread(photo, index: selectedSpread)
@@ -198,8 +294,8 @@ final class AlbumWorkspace {
                 analyzePending()
                 return
             }
-            // Al final de la tira: el álbum sigue el orden en que se eligen las fotos.
-            doc.photos.append(photo)
+            // En su sitio de la lista: detrás de las del álbum que tiene delante.
+            doc.photos.insert(photo, at: AlbumOrder.stripIndex(of: photo, in: doc.order, photos: doc.photos))
         }
         stripChanged(doc)
     }
@@ -208,9 +304,11 @@ final class AlbumWorkspace {
     func toggleAll() {
         guard var doc = document, let window else { return }
         record(L("Todas o ninguna"))
-        let all = window.files.sorted { $0.captureDate < $1.captureDate }.map(\.name)
-        // «Ninguna» si ya están todas; si no, las que faltan al final, por fecha de disparo.
-        doc.photos = doc.photos.count == all.count ? [] : doc.photos + all.filter { !doc.photos.contains($0) }
+        let folder = Set(window.files.map(\.name))
+        let inAlbum = Set(doc.photos)
+        doc.order = list(of: doc)
+        // «Ninguna» si ya están todas; si no, las que faltan, cada una en su sitio de la lista.
+        doc.photos = folder.isSubset(of: inAlbum) ? [] : doc.order.filter { inAlbum.contains($0) || folder.contains($0) }
         stripChanged(doc)
     }
 
@@ -819,13 +917,17 @@ final class AlbumWorkspace {
     /// tener una foto más (fijada a mano) y el de donde venía, una menos (en blanco si se queda sin
     /// ninguna). Los dos se recomponen y cogen candado; los demás pliegos no se mueven.
     func insertFromStrip(_ photo: String, gap: Int, into target: Int) {
-        guard var doc = document, !isRelayouting, doc.spreads.indices.contains(target),
-              let from = doc.photos.firstIndex(of: photo) else { return }
+        guard var doc = document, !isRelayouting, doc.spreads.indices.contains(target) else { return }
         record(L("Llevar foto al pliego"))
-        // La tira con la foto en su sitio nuevo.
+        // La tira con la foto en su sitio nuevo (si no estaba en el álbum, entra ahí).
+        doc.order = list(of: doc)
         var strip = doc.photos
-        strip.remove(at: from)
-        strip.insert(photo, at: min(gap > from ? gap - 1 : gap, strip.count))
+        if let from = strip.firstIndex(of: photo) {
+            strip.remove(at: from)
+            strip.insert(photo, at: min(gap > from ? gap - 1 : gap, strip.count))
+        } else {
+            strip.insert(photo, at: min(gap, strip.count))
+        }
         doc.photos = strip
         let source = location(of: photo)?.spread
 
@@ -1107,18 +1209,33 @@ final class AlbumWorkspace {
         return AlbumAutoLayout.alternatives(for: spread, document: doc, spec: spec, side: singleSide(ofPiece: index))
     }
 
+    /// «Ajustar a las fotos»: con «Mantener las proporciones», cada casilla en la proporción de
+    /// copia de su foto y una adaptándose para llenar; si no cabe (o sin la opción), cada casilla
+    /// con la proporción exacta de su foto, como siempre.
+    func fitToPhotos(forSpread index: Int) {
+        guard let doc = document, let spread = piece(index), let spec = spec(ofPiece: index) else { return }
+        let fitted = AlbumAutoLayout.printFitted(spread.layout, document: doc, spec: spec)
+            ?? spread.layout.fittedToPhotos({ doc.info[$0]?.aspect }, spec: spec)
+        setLayout(fitted, forSpread: index, action: L("Ajustar a las fotos"))
+    }
+
     /// Aplica una plantilla de collage a una página o al pliego entero, con sus fotos en orden.
+    /// Con «Mantener las proporciones», sus medidas se reajustan a las proporciones de copia (sin
+    /// cambiar su forma); si no cabe, queda con las de la plantilla.
     func apply(_ template: AlbumTemplates.Entry, to place: AlbumBlockPlace, inSpread index: Int) {
-        guard let layout = piece(index)?.layout else { return }
+        guard let doc = document, let layout = piece(index)?.layout, let spec = spec(ofPiece: index) else { return }
         // Las fotos de esa parte, en orden (con casillas vacías, la plantilla también las deja vacías).
-        let node: (([String]) -> AlbumNode) = { template.node(with: $0) }
+        let block = { (photos: [String], full: Bool) -> AlbumBlock in
+            let raw = AlbumBlock(node: template.node(with: photos))
+            return AlbumAutoLayout.printFitted(raw, full: full, document: doc, spec: spec) ?? raw
+        }
         switch (place, layout) {
         case (.full, _):
-            setLayout(.full(AlbumBlock(node: node(layout.cells.compactMap(\.photo)))), forSpread: index, action: L("Plantilla"))
+            setLayout(.full(block(layout.cells.compactMap(\.photo), true)), forSpread: index, action: L("Plantilla"))
         case (.left, .pages(let left, let right)):
-            setLayout(.pages(left: AlbumBlock(node: node(left?.cells.compactMap(\.photo) ?? [])), right: right), forSpread: index, action: L("Plantilla"))
+            setLayout(.pages(left: block(left?.cells.compactMap(\.photo) ?? [], false), right: right), forSpread: index, action: L("Plantilla"))
         case (.right, .pages(let left, let right)):
-            setLayout(.pages(left: left, right: AlbumBlock(node: node(right?.cells.compactMap(\.photo) ?? []))), forSpread: index, action: L("Plantilla"))
+            setLayout(.pages(left: left, right: block(right?.cells.compactMap(\.photo) ?? [], false)), forSpread: index, action: L("Plantilla"))
         default:
             break
         }
@@ -1336,6 +1453,9 @@ final class AlbumWorkspace {
 
     private func write(_ doc: AlbumDocument, as albumName: String) {
         guard let library else { return }
+        // Se guarda la lista del panel tal como se ve (con las fotos nuevas de la carpeta en su sitio).
+        var doc = doc
+        doc.order = list(of: doc)
         do {
             try doc.save(to: library.file(of: albumName))
         } catch {
