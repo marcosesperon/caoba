@@ -4,6 +4,11 @@ import CoreGraphics
 /// Cómo se divide un pliego. Automática (`nil` en el pliego) deja que el reparto elija entre
 /// página a página y cruzar el lomo; las demás se guardan en el pliego y todo las respeta.
 public enum AlbumSpreadDivision: String, Codable, Sendable, CaseIterable {
+    /// La de los pliegos nuevos en la app (álbum nuevo, pliego añadido o que añade el reparto, con
+    /// `redistribute(…, newSpreads:)`): hoja entera. Los de una sola página (primero y último) no
+    /// llevan; los ya hechos se quedan como estaban.
+    public static let forNewSpreads: AlbumSpreadDivision = .whole
+
     /// De lado a lado: solo composiciones que cruzan el lomo.
     case whole
     /// Dos páginas iguales (1:1): solo página a página.
@@ -168,7 +173,8 @@ extension AlbumAutoLayout.Planner {
         var all: [(block: AlbumBlock, cost: Double)] = []
         for candidate in AlbumAutoLayout.candidates(items, content: rect, gap: spec.gapMM, templates: true)
         where candidate.area == AlbumBlock.wholeArea {
-            for (block, extra) in printFitted(candidate, items: items, content: rect) {
+            // Las partes de un ⅓-⅔ llenan siempre su zona (no dejan blanco dentro): estiradas.
+            for (block, extra) in printFitted(candidate, items: items, content: rect, place: nil) {
                 var cost = extra
                 for (i, entry) in block.cellRects(in: rect, gap: spec.gapMM).enumerated() where i < items.count {
                     cost += AlbumAutoLayout.cellCost(items[i].info, rect: entry.rect, pageHeight: pageHeight, spreadWidth: spec.spreadContent.width)

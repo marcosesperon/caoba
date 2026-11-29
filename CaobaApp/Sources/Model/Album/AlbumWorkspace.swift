@@ -118,7 +118,9 @@ final class AlbumWorkspace {
         var doc = AlbumDocument(typeName: type.name, spec: type.spec)
         // Nace con sus pliegos en blanco (uno si el tipo no fija cuántos): se ven desde el principio
         // y cualquiera se puede pasar a libre antes de meter fotos.
+        // De hoja entera, salvo el primero y el último si son de una página.
         doc.spreads = (0..<(type.spec.spreads ?? 1)).map { _ in AlbumSpread() }
+        for i in doc.spreads.indices where doc.singleSide(ofSpread: i) == nil { doc.spreads[i].division = AlbumSpreadDivision.forNewSpreads }
         write(doc, as: newName)
         reloadNames()
         open(newName)
@@ -840,7 +842,7 @@ final class AlbumWorkspace {
         relayoutTask?.cancel()
         relayoutTask = Task { [weak self] in
             let spreads = await Task.detached(priority: .userInitiated) {
-                AlbumAutoLayout.redistribute(snapshot, from: start, variation: variation)
+                AlbumAutoLayout.redistribute(snapshot, from: start, variation: variation, newSpreads: AlbumSpreadDivision.forNewSpreads)
             }.value
             guard let self, !Task.isCancelled, self.revision == current, var doc = self.document else { return }
             doc.spreads = spreads
@@ -1024,6 +1026,25 @@ final class AlbumWorkspace {
         scheduleSave()
     }
 
+    /// «Vaciar pliego»: sus fotos salen del álbum y se queda en blanco, sin casillas (ni números
+    /// pedidos) y sin candado. Conserva su división, sus textos y sus opciones (sangre, separación,
+    /// proporciones, estirar). No se reparte al momento: el siguiente reparto puede volver a llenarlo.
+    func clearSpread(_ index: Int) {
+        guard var doc = document, !isRelayouting, doc.spreads.indices.contains(index) else { return }
+        record(L("Vaciar pliego"))
+        let photos = Set(doc.spreads[index].photos)
+        doc.photos.removeAll { photos.contains($0) }
+        doc.spreads[index].layout = .empty
+        doc.spreads[index].leftCount = nil
+        doc.spreads[index].manualCount = nil
+        doc.spreads[index].reason = nil
+        doc.spreads[index].locked = false
+        revision += 1
+        document = doc
+        refreshPhotoInfo()
+        scheduleSave()
+    }
+
     // MARK: - Por página (las pastillas sobre el pliego)
 
     /// Cuántas casillas tiene cada página de un pliego compuesto página a página (`nil` si cruza el
@@ -1060,6 +1081,47 @@ final class AlbumWorkspace {
         return nil
     }
 
+    /// Una foto del pliego soltada en un punto de él (mm): si cae en la otra página (o parte de un
+    /// ⅓-⅔), pasa a esa página y las dos se recomponen con sus fotos (en el orden de la tira). Las
+    /// casillas vacías de las dos páginas se pierden. `false` si no hay nada que mover (pliego que
+    /// cruza el lomo, libre o de una página, misma página, o la página se pasaría de fotos).
+    @discardableResult
+    func movePhoto(_ photo: String, to point: CGPoint, inSpread index: Int) -> Bool {
+        guard var doc = document, !isRelayouting, doc.spreads.indices.contains(index), doc.singleSide(ofSpread: index) == nil else { return false }
+        let spread = doc.spreads[index]
+        let spec = doc.spec.forSpread(spread)
+        let asymmetric = spread.division.flatMap { $0.isAsymmetric && spread.layout.divisionParts != nil ? $0 : nil }
+        guard asymmetric != nil || { if case .pages = spread.layout { return true }; return false }() else { return false }
+        // A qué lado se suelta: la parte (en ⅓-⅔) o la página.
+        let side: AlbumPageSide = {
+            if let asymmetric { return spec.partRects(asymmetric).left.contains(point) ? .left : .right }
+            return point.x < spec.spineCenter ? .left : .right
+        }()
+        let left = sideBlock(.left, of: spread)?.cells.compactMap(\.photo) ?? []
+        let right = sideBlock(.right, of: spread)?.cells.compactMap(\.photo) ?? []
+        guard side == .left ? right.contains(photo) : left.contains(photo) else { return false }
+        let strip = Dictionary(doc.photos.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        let inOrder = { (names: [String]) in names.sorted { (strip[$0] ?? .max) < (strip[$1] ?? .max) } }
+        let newLeft = inOrder(side == .left ? left + [photo] : left.filter { $0 != photo })
+        let newRight = inOrder(side == .right ? right + [photo] : right.filter { $0 != photo })
+        guard newLeft.count <= AlbumAutoLayout.maxPerPage, newRight.count <= AlbumAutoLayout.maxPerPage else { return false }
+        record(L("Pasar foto a la otra página"))
+        let order = newLeft + newRight
+        doc.spreads[index].layout = AlbumAutoLayout.composed(order, cells: order.count, document: doc, keeping: spread, spec: spec,
+                                                             leftCount: newLeft.count, division: spread.division)
+        doc.spreads[index].leftCount = newLeft.count
+        doc.spreads[index].manualCount = nil
+        doc.spreads[index].locked = true
+        // En la tira, las fotos del pliego en su orden nuevo (izquierda y luego derecha).
+        let names = Set(order)
+        let positions = doc.photos.indices.filter { names.contains(doc.photos[$0]) }
+        for (position, name) in zip(positions, order) { doc.photos[position] = name }
+        revision += 1
+        document = doc
+        scheduleSave()
+        return true
+    }
+
     /// El pliego con otro contenido en un lado (página o parte); el otro, igual.
     private func replacingSide(_ side: AlbumPageSide, with block: AlbumBlock, in spread: AlbumSpread, spec: AlbumSpec) -> AlbumSpreadLayout? {
         if let division = spread.division, division.isAsymmetric, spread.layout.divisionParts != nil {
@@ -1079,6 +1141,15 @@ final class AlbumWorkspace {
         record(L("División del pliego"))
         let spec = doc.spec.forSpread(doc.spreads[index])
         doc.spreads[index].division = division
+        // Pliego vacío: solo se guarda la división; las fotos que entren (con + o soltándolas, o el
+        // reparto) se colocan con ella. Sin candado, para que el reparto lo pueda llenar.
+        if doc.spreads[index].layout.cells.isEmpty, !doc.spreads[index].layout.isFree {
+            doc.spreads[index].leftCount = nil
+            revision += 1
+            document = doc
+            scheduleSave()
+            return
+        }
         if let kept = doc.spreads[index].layout.converted(to: division, spec: spec) {
             doc.spreads[index].layout = kept
             document = doc
@@ -1153,7 +1224,9 @@ final class AlbumWorkspace {
             // (sus fotos salen del álbum).
             if delta > 0 {
                 let at = min(max(selectedSpread + 1, 0), doc.spreads.count)
-                doc.spreads.insert(AlbumSpread(), at: at)
+                var blank = AlbumSpread()
+                blank.division = AlbumSpreadDivision.forNewSpreads
+                doc.spreads.insert(blank, at: at)
                 selectedSpread = at
             } else if doc.spreads.indices.contains(selectedSpread) {
                 doc.spreads.remove(at: selectedSpread)
@@ -1777,8 +1850,79 @@ final class AlbumWorkspace {
     /// copia de su foto y una adaptándose para llenar; si no cabe (o sin la opción), cada casilla
     /// con la proporción exacta de su foto, como siempre.
     /// Con `place` (una página), solo esa página; la otra se queda como estaba.
-    func fitToPhotos(forSpread index: Int, place: AlbumBlockPlace = .full) {
-        guard let doc = document, let spread = piece(index), let spec = spec(ofPiece: index) else { return }
+    /// Con `recordingUndo: false`, va en el mismo paso de deshacer que el cambio de antes (al
+    /// ajustar solo tras cambiar de composición).
+    func fitToPhotos(forSpread index: Int, place: AlbumBlockPlace = .full, recordingUndo: Bool = true) {
+        guard let result = fittedLayout(forSpread: index, place: place) else { return }
+        if recordingUndo {
+            setLayout(result, forSpread: index, action: L("Ajustar a las fotos"))
+            return
+        }
+        guard var doc = document, !isRelayouting, update(index, in: &doc, { spread in
+            spread.layout = result
+            spread.locked = true
+        }) else { return }
+        revision += 1
+        document = doc
+        scheduleSave()
+    }
+
+    /// Borrar con una casilla con foto elegida: la foto sale del álbum y la casilla se queda vacía.
+    /// A mano y con «Mantener las proporciones», después se ajusta esa parte (en el mismo paso de
+    /// deshacer): las fotos que quedan vuelven a su proporción y es la casilla vacía la que se adapta.
+    func removePhoto(inCell id: UUID, inSpread index: Int) {
+        guard let photo = piece(index)?.layout.cells.first(where: { $0.id == id })?.photo else { return }
+        toggle(photo)
+        guard isManual, spec(ofPiece: index)?.keepPrintRatios == true, let layout = piece(index)?.layout,
+              layout.cells.contains(where: { $0.id == id }) else { return }
+        let place: AlbumBlockPlace = {
+            if let parts = layout.divisionParts, piece(index)?.division?.isAsymmetric == true {
+                return parts.left.cells.contains { $0.id == id } ? .left : .right
+            }
+            if case .pages(let left, _) = layout { return left?.cells.contains { $0.id == id } == true ? .left : .right }
+            return .full
+        }()
+        fitToPhotos(forSpread: index, place: place, recordingUndo: false)
+    }
+
+    /// «Estirar» de una parte del pliego (con «Mantener las proporciones»): encendido, esa parte
+    /// llena su zona aunque una foto se aleje mucho de su proporción; apagado, solo dentro de un
+    /// límite y, si no, con blanco alrededor. Se guarda en el pliego y la parte se rehace al
+    /// momento con su misma rejilla (como «Ajustar a las fotos»). Un solo paso de deshacer.
+    func setStretch(_ on: Bool, place: AlbumBlockPlace, forSpread index: Int) {
+        guard var doc = document, !isRelayouting, doc.spreads.indices.contains(index) else { return }
+        record(on ? L("Estirar") : L("No estirar"))
+        var places = Set(doc.spreads[index].stretch ?? [])
+        if on { places.insert(place) } else { places.remove(place) }
+        doc.spreads[index].stretch = places.isEmpty ? nil : places.sorted { $0.rawValue < $1.rawValue }
+        document = doc
+        if var updated = document, var layout = fittedLayout(forSpread: index, place: place) {
+            // Encendido: si la rejilla no llena ni dejando que una foto se adapte mucho, se estira
+            // tal cual hasta ocupar toda su zona (es lo que se pide: el 100 %).
+            if on { layout = Self.filling(layout, place: place) }
+            updated.spreads[index].layout = layout
+            updated.spreads[index].locked = true
+            document = updated
+        }
+        revision += 1
+        scheduleSave()
+    }
+
+    /// La composición con el bloque de esa parte ocupando toda su zona (sin blanco alrededor).
+    private static func filling(_ layout: AlbumSpreadLayout, place: AlbumBlockPlace) -> AlbumSpreadLayout {
+        func whole(_ block: AlbumBlock?) -> AlbumBlock? { block.map { AlbumBlock(node: $0.node) } }
+        switch (layout, place) {
+        case (.full(let block), _): return .full(AlbumBlock(node: block.node))
+        case (.pages(let left, let right), .left): return .pages(left: whole(left), right: right)
+        case (.pages(let left, let right), .right): return .pages(left: left, right: whole(right))
+        case (.pages(let left, let right), .full): return .pages(left: whole(left), right: whole(right))
+        default: return layout
+        }
+    }
+
+    /// Lo que deja «Ajustar a las fotos» en el pliego (o en una de sus partes), sin aplicarlo.
+    private func fittedLayout(forSpread index: Int, place: AlbumBlockPlace) -> AlbumSpreadLayout? {
+        guard let doc = document, let spread = piece(index), let spec = spec(ofPiece: index) else { return nil }
         let fitted = AlbumAutoLayout.printFitted(spread.layout, document: doc, spec: spec)
             ?? spread.layout.fittedToPhotos({ doc.info[$0]?.aspect }, spec: spec)
         var result = fitted
@@ -1791,7 +1935,7 @@ final class AlbumWorkspace {
             result = spread.layout.fittingPart(place == .left ? .left : .right, division: division,
                                                aspect: { doc.info[$0]?.aspect }, spec: spec)
         }
-        setLayout(aligned(result, place: place, in: spread, spec: spec), forSpread: index, action: L("Ajustar a las fotos"))
+        return aligned(result, place: place, in: spread, spec: spec)
     }
 
     /// Aplica una plantilla de collage a una página o al pliego entero, con sus fotos en orden.
@@ -1800,9 +1944,9 @@ final class AlbumWorkspace {
     func apply(_ template: AlbumTemplates.Entry, to place: AlbumBlockPlace, inSpread index: Int) {
         guard let doc = document, let layout = piece(index)?.layout, let spec = spec(ofPiece: index) else { return }
         // Las fotos de esa parte, en orden (con casillas vacías, la plantilla también las deja vacías).
-        let block = { (photos: [String], full: Bool) -> AlbumBlock in
+        let block = { (photos: [String], place: AlbumBlockPlace) -> AlbumBlock in
             let raw = AlbumBlock(node: template.node(with: photos))
-            return AlbumAutoLayout.printFitted(raw, full: full, document: doc, spec: spec) ?? raw
+            return AlbumAutoLayout.printFitted(raw, place: place, document: doc, spec: spec) ?? raw
         }
         // ⅓-⅔: en esa parte, con sus fotos.
         if place != .full, let spread = piece(index), spread.division?.isAsymmetric == true {
@@ -1815,12 +1959,12 @@ final class AlbumWorkspace {
         }
         switch (place, layout) {
         case (.full, _):
-            setLayout(alignedPiece(.full(block(layout.cells.compactMap(\.photo), true)), place: .full, index: index), forSpread: index, action: L("Plantilla"))
+            setLayout(alignedPiece(.full(block(layout.cells.compactMap(\.photo), .full)), place: .full, index: index), forSpread: index, action: L("Plantilla"))
         case (.left, .pages(let left, let right)):
-            setLayout(alignedPiece(.pages(left: block(left?.cells.compactMap(\.photo) ?? [], false), right: right), place: .left, index: index),
+            setLayout(alignedPiece(.pages(left: block(left?.cells.compactMap(\.photo) ?? [], .left), right: right), place: .left, index: index),
                       forSpread: index, action: L("Plantilla"))
         case (.right, .pages(let left, let right)):
-            setLayout(alignedPiece(.pages(left: left, right: block(right?.cells.compactMap(\.photo) ?? [], false)), place: .right, index: index),
+            setLayout(alignedPiece(.pages(left: left, right: block(right?.cells.compactMap(\.photo) ?? [], .right)), place: .right, index: index),
                       forSpread: index, action: L("Plantilla"))
         default:
             break

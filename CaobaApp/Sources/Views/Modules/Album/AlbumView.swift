@@ -577,8 +577,12 @@ private struct AlbumPhotoPicker: View {
                     guard let photo = listSelected, album.document?.photos.contains(photo) == true else { return }
                     album.toggle(photo)
                 }
-                // El editor lo mira para saber a quién va la tecla Borrar.
+                // El editor lo mira para saber a quién va la tecla Borrar; y si el editor le quita el
+                // foco (al pulsar una casilla), la lista lo suelta.
                 .onChange(of: listFocused) { album.listFocused = listFocused }
+                .onChange(of: album.listFocused) {
+                    if !album.listFocused, listFocused { listFocused = false }
+                }
                 // Al elegir una casilla del pliego, la lista suelta su foto elegida y el foco (así solo
                 // queda un borde, el de la foto de la casilla) y se desplaza hasta esa foto.
                 .onChange(of: album.selectedCell) {
@@ -827,7 +831,7 @@ private struct AlbumSpreadEditor: View {
                 || state["album.pageshuffle"] != nil || state["album.templateflow"] != nil || state["album.compflow"] != nil
                 || state["album.grid"] != nil || state["album.movespread"] != nil || state["album.duplicate"] != nil
                 || state["album.division"] != nil || state["album.pin"] != nil || state["album.key"] != nil
-                || state["album.addtext"] != nil || state["album.removecell"] != nil else { return }
+                || state["album.addtext"] != nil || state["album.removecell"] != nil || state["album.clearspread"] != nil || state["album.stretch"] != nil || state["album.movephoto"] != nil else { return }
         // Se espera a que acaben el análisis y el reparto (y a que `album.spread` elija el pliego).
         try? await Task.sleep(for: .seconds(2))
         for _ in 0..<60 where appState.album.pendingAnalysis > 0 || appState.album.isRelayouting { try? await Task.sleep(for: .milliseconds(250)) }
@@ -913,6 +917,15 @@ private struct AlbumSpreadEditor: View {
             album.setAutoLayout(false)
             album.cellAction(.remove, cell: cells[n - 1].id, inSpread: index)
         }
+        // `album.movephoto=N`: suelta la foto de la casilla N en el centro de la otra página.
+        if let n = state["album.movephoto"].flatMap(Int.init), let piece = album.piece(index), let spec = album.spec(ofPiece: index),
+           let entry = piece.layout.cellRects(spec).dropFirst(n - 1).first, let photo = entry.cell.photo {
+            let side: AlbumPageSide = entry.rect.midX < spec.spineCenter ? .right : .left
+            let target = spec.pageRect(side)
+            album.movePhoto(photo, to: CGPoint(x: target.midX, y: target.midY), inSpread: index)
+        }
+        // `album.clearspread=1`: vacía el pliego que se ve (como «Vaciar pliego»).
+        if state["album.clearspread"] != nil { album.clearSpread(index) }
         if state["album.swaptest"] != nil, let doc = album.document, doc.spreads.count > 1,
            let a = doc.spreads[0].photos.first, let b = doc.spreads[1].photos.first {
             album.swapPhotos(a, b)
@@ -1082,6 +1095,10 @@ private struct AlbumSpreadEditor: View {
         }
         // `album.ratios=1`: cambia «mantener las proporciones» en el pliego que se ve.
         if state["album.ratios"] != nil { album.toggleSpreadPrintRatios(index) }
+        // `album.stretch=full|left|right`: enciende «Estirar» en esa parte (tras `album.ratios`).
+        if let value = state["album.stretch"], let place = AlbumBlockPlace(rawValue: value) {
+            album.setStretch(true, place: place, forSpread: index)
+        }
         // `album.template=N`: aplica al pliego entero la plantilla N (de todas las de su número de fotos).
         if let n = state["album.template"].flatMap(Int.init), let count = album.piece(index)?.layout.cells.count {
             let templates = AlbumTemplates.all(photos: count)
@@ -1552,6 +1569,9 @@ private struct AlbumBottomBlock: View {
                             .contextMenu {
                                 Button("Añadir pliego detrás") { album.selectedSpread = index; album.changeSpreadCount(by: 1) }
                                 Button("Duplicar pliego") { album.duplicateSpread(index) }
+                                // Fuera sus fotos (salen del álbum), casillas y división: en blanco.
+                                Button("Vaciar pliego") { album.clearSpread(index) }
+                                    .disabled(spread.layout.cells.isEmpty)
                                 Button("Quitar pliego") { album.selectedSpread = index; album.changeSpreadCount(by: -1) }
                                     .disabled(document.spreads.count <= 1)
                                 Divider()

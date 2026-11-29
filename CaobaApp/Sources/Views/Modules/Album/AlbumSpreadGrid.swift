@@ -125,6 +125,8 @@ struct AlbumSpreadGrid: View {
             Divider()
             Button("Añadir pliego detrás") { album.selectedSpread = index; album.changeSpreadCount(by: 1) }
             Button("Duplicar pliego") { album.duplicateSpread(index) }
+            Button("Vaciar pliego") { album.clearSpread(index) }
+                .disabled(spread.layout.cells.isEmpty)
             Button("Quitar pliego") { album.selectedSpread = index; album.changeSpreadCount(by: -1) }
                 .disabled(document.spreads.count <= 1)
             Divider()

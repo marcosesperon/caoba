@@ -2,6 +2,16 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.40.0 — 2026-11-29
+
+- **Mantener las proporciones sin estirar**: con la opción marcada, la foto que se adapta para llenar ya no se recorta más de un 30 %; si no cabe, la composición queda con todas sus fotos en su proporción, centrada con blanco alrededor. El reparto sigue prefiriendo las que llenan.
+- **Botón «Estirar»** en cada página (o en el pliego entero): llena el 100 % aunque alguna foto pierda mucho su proporción, como antes. Se guarda en el pliego.
+- **Ajuste automático**: con «Mantener las proporciones», al cambiar de composición o borrar la foto de una casilla, las fotos se ajustan solas a su proporción.
+- **Hoja entera por defecto** en los pliegos nuevos (álbum nuevo, pliego añadido o que añade el reparto). El menú División ya no tiene «Automática», se puede usar en un pliego vacío y se respeta al añadir fotos.
+- **Pasar una foto a la otra página**: arrástrala y suéltala en una zona libre de la otra página.
+- **Vaciar pliego** en el clic derecho de cada pliego: fuera sus fotos y sus casillas; conserva la división.
+- **Borrar en dos pasos**: con una casilla elegida, el primer Borrar saca su foto y el segundo quita la casilla. Al pulsar una casilla, el teclado pasa siempre al pliego.
+
 ## 3.39.0 — 2026-11-29
 
 - **Fila del pliego nueva**: las pastillas ya no salen sobre el pliego. Debajo de cada página van sus acciones (fotos que lleva, otras composiciones, al azar, ajustar y plantilla), centradas bajo ella; si el pliego va entero, las del pliego. Tras «Pliego», añadir texto y la división (con el icono de cómo está el pliego); a la derecha, la plantilla del pliego entero. Con poco sitio, la fila se acorta sola.

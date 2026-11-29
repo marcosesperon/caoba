@@ -1164,9 +1164,11 @@ final class AlbumTests: XCTestCase {
     }
 
     func testKeepingPrintRatiosLeavesMostCellsExactAndFillsTheSpread() {
-        // El caso del usuario: 20 × 20 a sangre, dos verticales 2:3 y dos apaisadas 3:2.
+        // El caso del usuario: 20 × 20 a sangre, dos verticales 2:3 y dos apaisadas 3:2. Con
+        // «Estirar» (llenar aunque una vertical quede cuadrada); sin él, no llenaría así.
         var spec = AlbumSpec(pageWidthMM: 200, pageHeightMM: 200, bleedMM: 3, safetyMM: 5, spineMM: 10, fullBleed: true)
         spec.keepPrintRatios = true
+        spec.stretch = [.full, .left, .right]
         let photos = [photo("a", 2.0 / 3, at: 0), photo("b", 2.0 / 3, at: 10), photo("c", 1.5, at: 20), photo("d", 1.5, at: 30)]
         let spread = AlbumAutoLayout.bestSpread(photos, spec: spec).spread
         let aspects = Dictionary(uniqueKeysWithValues: photos.map { ($0.name, $0.info.aspect) })
@@ -1206,10 +1208,12 @@ final class AlbumTests: XCTestCase {
 
     // MARK: - Mantener las proporciones al ajustar y con plantillas
 
-    /// Un álbum de 20 × 20 con «mantener las proporciones» y estas fotos analizadas.
-    private func printRatioDocument(_ photos: [AlbumAutoLayout.Photo]) -> (doc: AlbumDocument, spec: AlbumSpec) {
+    /// Un álbum de 20 × 20 con «mantener las proporciones» y estas fotos analizadas. Con
+    /// `stretched` (lo de estos tests de antes), con «Estirar» en todas las partes.
+    private func printRatioDocument(_ photos: [AlbumAutoLayout.Photo], stretched: Bool = true) -> (doc: AlbumDocument, spec: AlbumSpec) {
         var spec = AlbumSpec(pageWidthMM: 200, pageHeightMM: 200, bleedMM: 3, safetyMM: 5, spineMM: 10)
         spec.keepPrintRatios = true
+        if stretched { spec.stretch = [.full, .left, .right] }
         var doc = AlbumDocument(typeName: "Prueba", spec: spec, photos: photos.map(\.name))
         for p in photos { doc.info[p.name] = p.info }
         return (doc, spec)
@@ -1223,7 +1227,7 @@ final class AlbumTests: XCTestCase {
         let a = AlbumCell(photo: "a"), b = AlbumCell(photo: "b"), c = AlbumCell(photo: "c")
         let block = AlbumBlock(node: .split(axis: .columns, fractions: [1, 1],
                                             children: [.cell(a), .split(axis: .rows, fractions: [1, 1], children: [.cell(b), .cell(c)])]))
-        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(block, full: false, document: doc, spec: spec))
+        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(block, place: .left, document: doc, spec: spec))
         // Misma rejilla: mismas casillas en el mismo orden, la derecha sigue en filas.
         XCTAssertEqual(fitted.cells.map(\.id), [a.id, b.id, c.id])
         guard case .split(.columns, _, let children) = fitted.node, case .split(.rows, _, _) = children[1] else {
@@ -1248,7 +1252,7 @@ final class AlbumTests: XCTestCase {
         let (doc, spec) = printRatioDocument([photo("a", 2.0 / 3, at: 0, faces: [0.7]), photo("b", 2.0 / 3, at: 10)])
         let a = AlbumCell(photo: "a"), b = AlbumCell(photo: "b")
         let block = AlbumBlock(node: .split(axis: .columns, fractions: [1, 1], children: [.cell(a), .cell(b)]))
-        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(block, full: false, document: doc, spec: spec))
+        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(block, place: .left, document: doc, spec: spec))
         let rects = fitted.cellRects(in: spec.pageContent(.left), gap: spec.gapMM)
         XCTAssertEqual(aspect(rects[0].rect), 2.0 / 3, accuracy: 0.001, "la de la cara, entera")
         XCTAssertLessThan(aspect(rects[1].rect), 0.6)
@@ -1258,7 +1262,7 @@ final class AlbumTests: XCTestCase {
         // Dos casillas vacías una encima de otra: una queda 3:2 y la otra llena lo que sobra.
         let (doc, spec) = printRatioDocument([])
         let block = AlbumBlock(node: .split(axis: .rows, fractions: [1, 1], children: [.cell(AlbumCell(photo: nil)), .cell(AlbumCell(photo: nil))]))
-        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(block, full: false, document: doc, spec: spec))
+        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(block, place: .left, document: doc, spec: spec))
         let rects = fitted.cellRects(in: spec.pageContent(.left), gap: spec.gapMM)
         XCTAssertEqual(rects.filter { abs(aspect($0.rect) - 1.5) < 0.001 }.count, 1)
         XCTAssertTrue(fitted.cells.allSatisfy { $0.photo == nil })
@@ -1269,13 +1273,13 @@ final class AlbumTests: XCTestCase {
         var (doc, spec) = printRatioDocument((0..<6).map { photo("p\($0)", 2.0 / 3, at: Double($0) * 10) })
         let cells = (0..<6).map { AlbumCell(photo: "p\($0)") }
         let block = AlbumBlock(node: .split(axis: .columns, fractions: Array(repeating: 1, count: 6), children: cells.map { .cell($0) }))
-        XCTAssertNil(AlbumAutoLayout.printFitted(block, full: false, document: doc, spec: spec))
+        XCTAssertNil(AlbumAutoLayout.printFitted(block, place: .left, document: doc, spec: spec))
         // Sin la opción, nunca.
         let pair = AlbumBlock(node: .split(axis: .columns, fractions: [1, 1], children: [.cell(cells[0]), .cell(cells[1])]))
-        XCTAssertNotNil(AlbumAutoLayout.printFitted(pair, full: false, document: doc, spec: spec))
+        XCTAssertNotNil(AlbumAutoLayout.printFitted(pair, place: .left, document: doc, spec: spec))
         spec.keepPrintRatios = false
         doc.spec = spec
-        XCTAssertNil(AlbumAutoLayout.printFitted(pair, full: false, document: doc, spec: spec))
+        XCTAssertNil(AlbumAutoLayout.printFitted(pair, place: .left, document: doc, spec: spec))
     }
 
     func testPrintFitWholeSpreadPageByPage() {
@@ -1305,10 +1309,82 @@ final class AlbumTests: XCTestCase {
         doc.spec = spec
         let templates = AlbumTemplates.all(photos: 3)
         let rows = templates.first { $0.id == "grid-rows-1 + 2" }!, columns = templates.first { $0.id == "grid-columns-1 + 2" }!
-        XCTAssertNil(AlbumAutoLayout.printFitted(AlbumBlock(node: rows.node(with: ["a", "b", "c"])), full: true, document: doc, spec: spec))
-        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(AlbumBlock(node: columns.node(with: ["a", "b", "c"])), full: true, document: doc, spec: spec))
+        XCTAssertNil(AlbumAutoLayout.printFitted(AlbumBlock(node: rows.node(with: ["a", "b", "c"])), place: .full, document: doc, spec: spec))
+        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(AlbumBlock(node: columns.node(with: ["a", "b", "c"])), place: .full, document: doc, spec: spec))
         let aspects = fitted.cellRects(in: spec.spreadContent, gap: spec.gapMM).map { aspect($0.rect) }
         XCTAssertEqual(aspects.filter { abs($0 - 1.5) < 0.001 }.count, 2)
+    }
+
+    func testWithoutStretchTheGridKeepsEveryRatioAndIsCentered() {
+        // El caso de la captura: «1 arriba + 2 abajo» con dos apaisadas y una vertical en 30 × 30.
+        // Estirada, la de arriba sería una tira; sin estirar, todas con su proporción y la rejilla
+        // centrada con blanco a los lados.
+        var (doc, spec) = printRatioDocument([photo("a", 1.5, at: 0), photo("b", 1.5, at: 10), photo("c", 2.0 / 3, at: 20)], stretched: false)
+        spec.pageWidthMM = 300
+        spec.pageHeightMM = 300
+        doc.spec = spec
+        let rows = AlbumTemplates.all(photos: 3).first { $0.id == "grid-rows-1 + 2" }!
+        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(AlbumBlock(node: rows.node(with: ["a", "b", "c"])), place: .full, document: doc, spec: spec))
+        let content = spec.spreadContent
+        for entry in fitted.cellRects(in: content, gap: spec.gapMM) {
+            let photo = doc.info[entry.cell.photo!]!.aspect
+            XCTAssertEqual(aspect(entry.rect), AlbumPrintRatios.ladder(for: photo)[0], accuracy: 0.01, "\(entry.cell.photo!) con su proporción")
+        }
+        // Centrada: el mismo blanco a cada lado, y llena a lo alto o a lo ancho.
+        let frame = fitted.frame(in: content)
+        XCTAssertEqual(frame.minX - content.minX, content.maxX - frame.maxX, accuracy: 0.01)
+        XCTAssertEqual(frame.minY - content.minY, content.maxY - frame.maxY, accuracy: 0.01)
+        XCTAssertTrue(abs(frame.width - content.width) < 0.01 || abs(frame.height - content.height) < 0.01)
+        // Con «Estirar», como antes: no cabe sin hacer una tira.
+        spec.stretch = [.full]
+        XCTAssertNil(AlbumAutoLayout.printFitted(AlbumBlock(node: rows.node(with: ["a", "b", "c"])), place: .full, document: doc, spec: spec))
+    }
+
+    func testWithoutStretchItStillFillsWhenThePhotoAdaptsLittle() {
+        // Dos verticales 2:3 en columnas en una página apaisada de 30 × 20: la que se adapta queda
+        // algo más ancha (un 26 %, dentro del límite), así que sigue llenando la página entera.
+        var (doc, spec) = printRatioDocument([photo("a", 2.0 / 3, at: 0), photo("b", 2.0 / 3, at: 10)], stretched: false)
+        spec.pageWidthMM = 300
+        doc.spec = spec
+        let block = AlbumBlock(node: .split(axis: .columns, fractions: [1, 1], children: [.cell(AlbumCell(photo: "a")), .cell(AlbumCell(photo: "b"))]))
+        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(block, place: .left, document: doc, spec: spec))
+        XCTAssertEqual(fitted.area, AlbumBlock.wholeArea, "llena la página")
+    }
+
+    func testWithoutStretchNoAlternativeMakesAStrip() {
+        // El caso del usuario: hoja entera de 20 × 20 con una vertical y tres apaisadas. Sin
+        // «Estirar», ninguna de las otras composiciones aleja una foto más del límite (o, si no
+        // llena, va a su tamaño natural); con «Estirar», sí puede haber alguna.
+        let (doc, spec) = printRatioDocument([photo("a", 2.0 / 3, at: 0), photo("b", 1.5, at: 10), photo("c", 1.5, at: 20), photo("d", 1.5, at: 30)],
+                                             stretched: false)
+        var spread = AlbumSpread(layout: .full(AlbumBlock(node: .split(axis: .columns, fractions: [1, 1, 1, 1],
+                                                                       children: ["a", "b", "c", "d"].map { .cell(AlbumCell(photo: $0)) }))))
+        spread.division = .whole
+        let options = AlbumAutoLayout.alternatives(for: spread, document: doc, spec: spec, limit: 400)
+        XCTAssertFalse(options.isEmpty)
+        for layout in options {
+            for entry in layout.cellRects(spec) {
+                let photo = doc.info[entry.cell.photo!]!.aspect
+                XCTAssertTrue(AlbumPrintRatios.isReasonable(cell: entry.rect.width / entry.rect.height, photo: photo,
+                                                            factor: AlbumPrintRatios.keepAdaptFactor + 0.01),
+                              "\(entry.cell.photo!) demasiado lejos de su proporción")
+            }
+        }
+    }
+
+    func testStretchIsReadFromTheSpreadAndNotSavedWithTheSpec() throws {
+        var spread = AlbumSpread()
+        spread.stretch = [.left]
+        let spec = AlbumSpec().forSpread(spread)
+        XCTAssertEqual(spec.stretch, [.left])
+        // Las medidas se guardan sin él; el pliego, con él.
+        let saved = String(data: try JSONEncoder().encode(spec), encoding: .utf8)!
+        XCTAssertFalse(saved.contains("stretch"))
+        let again = try JSONDecoder().decode(AlbumSpread.self, from: JSONEncoder().encode(spread))
+        XCTAssertEqual(again.stretch, [.left])
+        // Un pliego de antes se lee sin nada estirado.
+        let old = try JSONDecoder().decode(AlbumSpread.self, from: Data(#"{"id":"\#(UUID().uuidString)"}"#.utf8))
+        XCTAssertNil(old.stretch)
     }
 
     // MARK: - Lista del panel de fotos (carpeta + tira)
@@ -1884,6 +1960,47 @@ final class AlbumTests: XCTestCase {
         XCTAssertEqual(layout.bestEmptyCell(for: 0.6, spec: spec), tall.id, "una vertical, a la vertical")
         XCTAssertEqual(layout.bestEmptyCell(for: 2.5, spec: spec), wide.id, "una apaisada, a la apaisada")
         XCTAssertEqual(layout.bestEmptyCell(for: nil, spec: spec), wide.id, "sin datos, la primera")
+    }
+
+    func testAddingAPhotoKeepsTheWholeSheetDivision() {
+        // Un pliego de «Hoja entera» con una foto en una página: al añadirle otra, sigue siendo
+        // una sola composición que cruza el lomo (antes salía en dos páginas).
+        let doc = AlbumDocument(typeName: "Prueba", spec: spec, photos: ["a.jpg", "b.jpg"])
+        var spread = AlbumSpread(layout: .pages(left: AlbumBlock(node: .cell(AlbumCell(photo: "a.jpg"))), right: nil))
+        spread.division = .whole
+        let layout = AlbumAutoLayout.recomposed(spread, adding: "b.jpg", document: doc)
+        guard case .full = layout else { return XCTFail("debería ser de hoja entera: \(layout)") }
+        XCTAssertEqual(Set(layout.cells.compactMap(\.photo)), ["a.jpg", "b.jpg"])
+    }
+
+    func testEmptyCellTakesTheSlackWhenFitting() {
+        // El caso del usuario: hoja entera de 20 × 20 con tres columnas, dos verticales y la
+        // tercera casilla vacía. Al ajustar sin estirar, las dos fotos quedan en 2:3 y la vacía se
+        // lleva lo que sobra (aunque quede estrecha), llenando el pliego.
+        let (doc, spec) = printRatioDocument([photo("a", 2.0 / 3, at: 0), photo("b", 2.0 / 3, at: 10)], stretched: false)
+        let block = AlbumBlock(node: .split(axis: .columns, fractions: [1, 1, 1],
+                                            children: [.cell(AlbumCell(photo: "a")), .cell(AlbumCell(photo: "b")), .cell(AlbumCell(photo: nil))]))
+        let fitted = try! XCTUnwrap(AlbumAutoLayout.printFitted(block, place: .full, document: doc, spec: spec))
+        XCTAssertEqual(fitted.area, AlbumBlock.wholeArea, "llena el pliego")
+        for entry in fitted.cellRects(in: spec.spreadContent, gap: spec.gapMM) where entry.cell.photo != nil {
+            XCTAssertEqual(aspect(entry.rect), 2.0 / 3, accuracy: 0.01, "\(entry.cell.photo!) en 2:3")
+        }
+    }
+
+    func testNewSpreadsComeAsWholeSheets() {
+        // Sin pliegos: los que añade el reparto nacen de hoja entera (cruzando el lomo); un pliego
+        // que ya estaba sin división se queda en automática.
+        let names = (0..<8).map { "p\($0).jpg" }
+        var doc = AlbumDocument(typeName: "Prueba", spec: spec, photos: names)
+        for (i, name) in names.enumerated() { doc.info[name] = AlbumPhotoInfo(aspect: i % 2 == 0 ? 1.5 : 2.0 / 3, captureDate: Date(timeIntervalSince1970: Double(i) * 600)) }
+        let spreads = AlbumAutoLayout.redistribute(doc, newSpreads: .whole)
+        XCTAssertFalse(spreads.isEmpty)
+        for spread in spreads {
+            XCTAssertEqual(spread.division, .whole)
+            guard case .full = spread.layout else { return XCTFail("debería cruzar el lomo") }
+        }
+        doc.spreads = [AlbumSpread()]
+        XCTAssertNil(AlbumAutoLayout.redistribute(doc, newSpreads: .whole).first?.division, "el que ya estaba, en automática")
     }
 
     func testPhotosOutsideEverySpreadLeaveTheAlbum() {

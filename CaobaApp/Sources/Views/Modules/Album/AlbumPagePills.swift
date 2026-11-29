@@ -110,6 +110,8 @@ struct AlbumSpreadActions: View {
     /// entera); si no, sus dos páginas (o partes de un ⅓-⅔); en un pliego de una página, solo esa.
     static func zones(of spread: AlbumSpread, glued: AlbumPageSide?) -> [AlbumPillZone] {
         if let glued { return [.page(glued == .left ? .right : .left)] }
+        // De hoja entera (aunque ahora mismo esté en dos páginas o vacío): se maqueta como un solo pliego.
+        if !spread.layout.isFree, spread.division == .whole { return [.spine] }
         let asymmetric = spread.division?.isAsymmetric == true && spread.layout.divisionParts != nil
         if case .pages = spread.layout { return [.page(.left), .page(.right)] }
         return asymmetric ? [.page(.left), .page(.right)] : [.spine]
@@ -242,12 +244,32 @@ struct AlbumSpreadActions: View {
                     ? "Coloca las guías para que cada casilla tenga una proporción de copia (2:3, 3:4, 4:5, 5:7 o 1:1) y una foto se adapte para llenar, sin cambiar la rejilla"
                     : "Coloca las guías para que cada casilla tenga la proporción de su foto, sin cambiar la rejilla"))
             }
+            // Con «Mantener las proporciones»: estirar para llenar (no en las partes de un ⅓-⅔, que
+            // siempre llenan).
+            if spec.keepPrintRatios, !layout.isFree, zone == .spine || asymmetric == nil {
+                stretchButton(for: zone)
+            }
             if case .page = zone { templatesButton(for: zone) }
         }
         .buttonStyle(AlbumRowButtonStyle())
         .padding(.horizontal, 8)
         .padding(.vertical, 2)
         .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.06)))
+    }
+
+    /// «Estirar»: interruptor de esa parte; encendido, se ve resaltado.
+    private func stretchButton(for zone: AlbumPillZone) -> some View {
+        let place = place(of: zone)
+        let on = spec.stretch.contains(place)
+        return Button { album.setStretch(!on, place: place, forSpread: spreadIndex) } label: {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .padding(.horizontal, 2)
+                .background(RoundedRectangle(cornerRadius: 4).fill(on ? Color.accentColor.opacity(0.35) : .clear))
+        }
+        .disabled(cells(of: zone) == 0)
+        .caobaTip(pillTip(on ? "Estirar (encendido)" : "Estirar", zone == .spine
+            ? "Llena el pliego entero aunque alguna foto pierda mucho su proporción. Apagado, solo se recorta dentro de un límite y, si no cabe, queda blanco alrededor"
+            : "Llena la página entera aunque alguna foto pierda mucho su proporción. Apagado, solo se recorta dentro de un límite y, si no cabe, queda blanco alrededor"))
     }
 
     /// «Plantilla…» de esa parte, con su selector en un globo.
@@ -266,8 +288,9 @@ struct AlbumSpreadActions: View {
 
     /// Menú «División»: cada opción con su icono y una marca en la que tiene el pliego.
     private var divisionMenu: some View {
+        // Sin «Automática»: un pliego sin división elegida la decide el reparto, pero en el menú
+        // solo se elige una forma concreta.
         let options: [(AlbumSpreadDivision?, LocalizedStringKey, String)] = [
-            (nil, "Automática", "wand.and.stars"),
             (.whole, "Hoja entera", "rectangle"),
             (.pages, "Dos páginas iguales (1:1)", "rectangle.split.2x1"),
             (.oneThird, "⅓ a la izquierda, ⅔ a la derecha", "rectangle.leadingthird.inset.filled"),
@@ -292,8 +315,7 @@ struct AlbumSpreadActions: View {
         .menuIndicator(.hidden)
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .disabled(layout.cells.isEmpty)
-        .caobaTip(pillTip("División", "Cómo se divide el pliego: automática, hoja entera, dos páginas, o un tercio y dos tercios. Se conserva la composición de ahora si se puede"))
+        .caobaTip(pillTip("División", "Cómo se divide el pliego: hoja entera, dos páginas, o un tercio y dos tercios. Se conserva la composición de ahora si se puede"))
     }
 
     /// «− N +»: cuántas fotos lleva la página (o el pliego entero, si cruza el lomo).
@@ -374,9 +396,12 @@ struct AlbumSpreadActions: View {
         }
     }
 
-    /// La lista vale mientras no cambien las fotos ni el número de casillas de esa parte.
+    /// La lista vale mientras no cambien las fotos, el número de casillas de esa parte, la división,
+    /// ni «Mantener las proporciones» o «Estirar» (que cambian qué composiciones valen).
     private func key(for zone: AlbumPillZone) -> String {
-        "\(spread.id)|\(zone)|\(spread.division?.rawValue ?? "auto")|" + spread.photos.joined(separator: "|") + "#\(cells(of: zone))"
+        let stretch = spec.stretch.map(\.rawValue).sorted().joined(separator: ",")
+        return "\(spread.id)|\(zone)|\(spread.division?.rawValue ?? "auto")|\(spec.keepPrintRatios)|\(stretch)|"
+            + spread.photos.joined(separator: "|") + "#\(cells(of: zone))"
     }
 
     private func loadOptions(for zone: AlbumPillZone) {
@@ -437,6 +462,11 @@ struct AlbumSpreadActions: View {
         case (.page(let block), .page(let side)): album.setPage(block, side: side, forSpread: spreadIndex)
         case (.layout(let layout), _): album.setLayout(layout, forSpread: spreadIndex, action: L("Otra composición"))
         default: break
+        }
+        // Con «Mantener las proporciones», después se ajustan las fotos solas (en el mismo paso de
+        // deshacer): cada casilla con su proporción de copia, sin cambiar la rejilla.
+        if spec.keepPrintRatios, !layout.isFree {
+            album.fitToPhotos(forSpread: spreadIndex, place: place(of: zone), recordingUndo: false)
         }
         // Al aplicarla cambian los ids de las casillas, pero no las fotos: la lista sigue valiendo.
         optionsKey = key

@@ -269,6 +269,9 @@ public struct AlbumSpread: Codable, Sendable, Equatable, Identifiable {
     public var gapMM: Double?
     /// «Mantener las proporciones de las fotos» en este pliego, si se ha cambiado; `nil` = lo del álbum.
     public var keepPrintRatios: Bool?
+    /// Partes del pliego con «Estirar» encendido (el pliego entero o cada página): llenan su zona
+    /// aunque una foto se aleje mucho de su proporción. `nil` = ninguna (lo normal).
+    public var stretch: [AlbumBlockPlace]?
 
     public init(id: UUID = UUID(), layout: AlbumSpreadLayout = .empty, manualCount: Int? = nil, reason: AlbumSpreadReason? = nil,
                 locked: Bool = false, fullBleed: Bool? = nil) {
@@ -293,6 +296,7 @@ public struct AlbumSpread: Codable, Sendable, Equatable, Identifiable {
         fullBleed = try c.decodeIfPresent(Bool.self, forKey: .fullBleed)
         gapMM = try c.decodeIfPresent(Double.self, forKey: .gapMM)
         keepPrintRatios = try c.decodeIfPresent(Bool.self, forKey: .keepPrintRatios)
+        stretch = try c.decodeIfPresent([AlbumBlockPlace].self, forKey: .stretch)
     }
 
     /// Fotos del pliego en orden de lectura.

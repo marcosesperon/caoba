@@ -7745,3 +7745,109 @@ Confirmado: «si».
 ### 6. Pendiente de comprobar
 - Con el ratón, en manual: «Todas» con pocos huecos (que reparta las que sobran desde el pliego correcto) y cargar una carpeta marcando que entren.
 - Que deshacer tras quitar una casilla devuelve la foto al álbum y a su casilla (el documento entero vuelve; la red no debería tocarlo porque la foto está colocada).
+
+## 2026-11-29 — «Vaciar pliego» en el menú del pliego
+
+*(Arreglo claro, hecho directamente.)*
+
+### 1. La petición tal como se ha entendido
+En el clic derecho de un pliego (fila de miniaturas y «Todo el álbum»), «Vaciar pliego»: sus fotos salen del álbum y el pliego se queda en blanco, sin composición ni casillas.
+
+### 2. Preguntas y respuestas
+- **Petición**: «en el menu contextual del pliego una opcion para limpiar, quita todas las fotos y elimina todas las distribuciones y casillas». Sin preguntas: el detalle se decidió por coherencia con lo ya hecho (ver Decisiones).
+
+### 3. Fuentes analizadas
+- `AlbumSpread` (campos del pliego), los menús de las miniaturas en `AlbumView` y `AlbumSpreadGrid`, `duplicateSpread` como modelo.
+
+### 4. Decisiones
+- `AlbumWorkspace.clearSpread(_:)`: fuera del álbum sus fotos (coherente con «una foto o está en un pliego o no está»), composición en blanco (`.empty`), sin división, ni fotos por página, ni número pedido, ni motivo.
+- **Se conservan** sus textos y sus opciones (sangre, separación, proporciones): no son fotos ni casillas.
+- **Queda con candado**, para que el reparto automático no lo vuelva a llenar (si no, en automático vaciarlo no serviría de nada).
+- Desactivada si el pliego ya no tiene casillas. Se deshace con ⌘Z. Para capturas: `--state album.clearspread=1`.
+
+### 5. Alternativas descartadas
+- **Borrar también los textos**: la petición habla de fotos, distribuciones y casillas.
+- **Dejarlo sin candado**: en automático, el reparto lo rellenaría al momento.
+
+### 6. Pendiente de comprobar
+- Que el usuario no quiera que los textos también se vayan.
+- **Cambio posterior** (mensaje del usuario: «al vaciar pliego tambien le quita el calendario», entendido como «candado»): vaciar también quita el candado. No se reparte al momento; el siguiente reparto (en automático, el próximo cambio) puede volver a llenarlo. Sustituye a la decisión de dejarlo con candado.
+- **División en un pliego vacío** (pregunta posterior del usuario, con captura: «si el pliego esta vacio, por que no puedo cambiar la divison?»; el menú estaba desactivado sin casillas porque solo sabía convertir una composición): ahora se puede. En un pliego vacío solo se guarda la división, sin candado (el reparto lo puede llenar con ella), y las fotos que entren se colocan con ella. Vacío y de hoja entera, la fila enseña la sección del pliego entero.
+- **Fuera «Automática» del menú División** (petición: «quita la opcion de automatica de la division»): el menú solo ofrece hoja entera, dos páginas, ⅓-⅔ y ⅔-⅓. Un pliego sin división elegida (los de siempre) la sigue decidiendo el reparto y el icono enseña la que tiene; lo que ya no se puede es volver a «automática» desde el menú.
+- **Un pliego de «Hoja entera» trabajaba como dos páginas** (pregunta del usuario con captura: «si tengo el pliego con division hoja entera, por que trabaja como dos paginas con sus secciones de herramientas?»): al soltar o meter una foto, `AlbumAutoLayout.recomposed` no pasaba la división al planificador y salía una composición de dos páginas; y la fila decide sus secciones por la forma del pliego. Arreglo: `recomposed` respeta la división (test `testAddingAPhotoKeepsTheWholeSheetDivision`) y, con «Hoja entera», la fila enseña siempre la sección del pliego entero (aunque ahora esté en dos páginas: la siguiente composición ya será de hoja entera).
+
+## 2026-11-29 — Mantener las proporciones sin estirar (análisis)
+
+### 1. La petición tal como se ha entendido
+Solo con «Mantener las proporciones» marcado (en el álbum o en el pliego):
+1. **Por defecto, sin estirar**: en cada composición todas las fotos tienen su proporción de copia (ninguna se adapta recortándose para llenar). La rejilla se ajusta a esas proporciones y queda **centrada** en su página (o en el pliego, si es de hoja entera), con el mismo blanco a cada lado si no llena.
+2. **Interruptor «Estirar»** en la fila del pliego: en cada sección de página (o en la del pliego entero). Encendido, esa página o pliego llena el 100 % como hasta ahora (una foto se adapta). Se guarda en el pliego y vale para las composiciones siguientes (‹ ›, al azar, + −, ajustar, plantillas y reparto) hasta apagarlo. Al encenderlo o apagarlo, la composición que se ve se rehace al momento.
+3. **El reparto** sigue prefiriendo las composiciones que dejan menos blanco, así que sin estirar elegirá las que mejor encajan con las fotos.
+4. **Sin «Mantener las proporciones»** no cambia nada y el botón no sale.
+5. **Álbumes ya hechos**: sus pliegos se quedan como están hasta que se cambie su composición.
+
+Confirmado: «si».
+
+### 2. Preguntas y respuestas
+- **Petición** (con captura de un pliego de hoja entera con 4 fotos, la de abajo hecha una tira muy recortada): «en un album que tiene marcado mantener las proporciones esto no deberia pasar, la foto de abajo pierde toda proporcion. una posible causa es porque se busca aprovechar el 100% del pliego, a lo mejor hay que dar la opcion de que en hoja entera (o por cada pagina) no estire y aplique la rejilla adaptando el ancho para que las proporciones de las fotos se mantengan lo maximo posible, quedando espacios en blanco. en las barras de herramientas apareceria la opcion para "estirar" y ocupar el 100%».
+- **Cómo funciona hoy** (mirado en el código): con «Mantener las proporciones», todas las casillas toman la proporción de copia de su foto menos una, que se adapta (recortándose) para que la rejilla llene el 100 % de la página o del pliego (`AlbumPrintRatios`, `printFitted`). La base para dejar blanco ya existe: un bloque puede ocupar solo una parte de la zona útil (`AlbumBlock.area`).
+- **Con «Mantener las proporciones», ¿cómo salen por defecto?** «Sin estirar»: todas las fotos con su proporción de copia y la rejilla con blanco alrededor si hace falta; el botón «Estirar» de la fila la hace llenar el 100 %. Descartado: estiradas por defecto con un botón «No estirar».
+- **¿Dónde queda el blanco?** «Centrada»: la rejilla, centrada en su página o en el pliego, con el mismo blanco a cada lado. Descartados: pegada al lomo o pegada al exterior.
+- **El botón «Estirar», ¿interruptor o acción puntual?** «Un interruptor que se guarda»: queda encendido en esa página o pliego y las composiciones siguientes (‹ ›, al azar, + −, reparto) salen estiradas hasta apagarlo. Descartado: estirar solo la composición de ese momento.
+- **Matiz del usuario al aprobar el plan**: «ten en cuenta que si luego añado una foto nueva al pliego y ahí sí puede aprovechar el 100% pues perfecto; lo que no quiero es que ahora no ocupe nunca el 100% del pliego, tiene que usarlo todo dentro de unos limites de proporciones». Queda así: sin estirar, se sigue llenando el 100 % con una foto que se adapta **si se aleja poco de su proporción** (límite: un 50 %, ver Decisiones); solo si ninguna composición cabe dentro de ese límite, la rejilla queda centrada con blanco. «Estirar» quita el límite (lo de antes: hasta 2,5 veces).
+
+### 3. Fuentes analizadas
+- `AlbumPrintRatios` (escalera de proporciones, `solve`, `variants`, `isReasonable`), `AlbumAutoLayout.Planner` (`printFitted`, `pages`, `ranked`, `bestPrintFit`, `whiteSpace`), `AlbumDivision` (partes de ⅓-⅔), `AlbumSpec.forSpread`, `AlbumSpread`, `AlbumWorkspace.fitToPhotos` y `apply(_:to:inSpread:)`.
+
+### 4. Decisiones
+- **Límite sin estirar: un 50 %** (`AlbumPrintRatios.keepAdaptFactor = 1.5`). Se probó el 30 % que se había propuesto: el caso con el que se diseñó «Mantener las proporciones» (20 × 20 a sangre, dos verticales y dos apaisadas, test `testKeepingPrintRatiosLeavesMostCellsExactAndFillsTheSpread`) dejaba de llenar, porque necesita una vertical 2:3 recortada a cuadrado (un 49 %). Con el 50 % lo llena, y el caso de la captura (una apaisada hecha una tira, casi tres veces) no se permite. «Estirar» usa el límite de antes (2,5 veces).
+- **La rejilla con blanco, solo como último recurso**: para cada composición, si alguna forma llena dentro del límite se usa esa; si ninguna, la rejilla a su tamaño natural (`AlbumPrintRatios.natural`: todas las casillas con su proporción de copia, lo más grande que cabe, centrada con `AlbumBlock.area`). Esa forma cuesta mucho (`naturalCost`), así que el reparto elige cualquier composición que llene antes que una con blanco (lo que pidió el usuario: «tiene que usarlo todo dentro de unos límites»).
+- **Dónde vive el interruptor**: `AlbumSpread.stretch` (lista de partes: `full`, `left`, `right`; `nil` = ninguna), y `AlbumSpec.forSpread` lo pasa a `AlbumSpec.stretch`, que no se guarda con las medidas (`CodingKeys` explícitas). El planificador decide por parte: `pages(start:count:place:)` (con su caché aparte para cada caso), el pliego entero con `.full`, `bestPrintFit(_:place:)` y `printFitted(_:place:document:spec:)` (antes `full:`).
+- **⅓-⅔ y ⅔-⅓**: sus partes siempre llenan su zona (`place: nil`) y no tienen botón: esa forma no deja blanco dentro de una parte.
+- **Botón «Estirar»** en cada sección de la fila (solo con «Mantener las proporciones» y fuera de los pliegos libres), resaltado si está encendido. `AlbumWorkspace.setStretch` lo guarda y rehace esa parte con su misma rejilla (como «Ajustar a las fotos», `fittedLayout`), en un solo paso de deshacer.
+- Los tests de proporciones de antes se quedan probando el modo estirado; tests nuevos para sin estirar (con blanco centrado, llenando dentro del límite) y para cómo se guarda. Para capturas: `--state album.stretch=full|left|right` (tras `album.ratios`).
+
+### 5. Alternativas descartadas
+- **Límite del 30 %**: rompía el caso de referencia (ver arriba).
+- **Ofrecer siempre la versión con blanco junto a las que llenan**: el reparto la prefería a veces y el pliego dejaba de llenarse aunque se pudiera.
+- **Guardar «Estirar» en las medidas del álbum**: es de cada pliego y de cada página.
+- **Estirar como acción puntual**: descartado por el usuario (interruptor que se guarda).
+
+### 6. Pendiente de comprobar
+- Con las fotos del usuario (el pliego de la captura): que sin estirar elija otra composición que llene o, si no hay, quede centrado con blanco; y que «Estirar» devuelva la de antes.
+- Si el 50 % le parece mucho o poco recorte en la práctica.
+- **«Estirar» no hacía nada** (captura del usuario: «el estirar no me hace nada»; pliego de hoja entera con 2 + 2 fotos centrado con blanco): al encenderlo se reajustaba la misma rejilla dejando que una foto se adaptara hasta 2,5 veces; con esa rejilla no cabía, el ajuste fallaba y la composición se quedaba igual. Arreglo: encendido, si aun así no llena, la rejilla se estira tal cual hasta ocupar toda su zona (`AlbumWorkspace.filling`), que es lo que pide el botón. Apagado, se reajusta como antes (dentro del 50 % o centrada con blanco).
+- **Con «Estirar» apagado seguía saliendo una tira** (captura del usuario tras encender y apagar «Estirar» varias veces y pulsar «al azar»): el motor ya no la daba (test `testWithoutStretchNoAlternativeMakesAStrip`), pero la fila guardaba la lista de composiciones calculada con «Estirar» encendido y su clave no lo tenía en cuenta. Arreglo: la clave incluye «Mantener las proporciones» y las partes estiradas, así que al cambiar el interruptor la lista se recalcula.
+- **Vaciar pliego conserva la división** (petición: «al vaciar un pliego, que mantenga el tipo de division»): ya no se borra; las fotos que entren después se colocan con ella.
+- **Ajustar solo tras cambiar de composición** (petición con captura del botón «Ajustar a las fotos»: «si tenemos mantener proporciones, al cambiar la composicion tiene automaticamente despues lanzar ajustar las fotos»): con «Mantener las proporciones», ‹ ›, al azar y sus atajos aplican la composición y después «Ajustar a las fotos» en esa parte, en el mismo paso de deshacer (`fitToPhotos(…, recordingUndo: false)`).
+- **Límite sin estirar, del 50 % al 30 %** (captura del usuario: una vertical sola en su página recortada a cuadrado: «ocupa todo en lugar de mantener la proporcion de la foto»): ese recorte (un 49 %) era justo el que el 50 % dejaba pasar. Con el 30 % ya no; eso queda para «Estirar». El test de referencia de «Mantener las proporciones» pasa a probarse con «Estirar».
+- **Pasar una foto a la otra página** (respuesta «sí» a la propuesta): arrastrar una foto del pliego y soltarla en una zona libre de la otra página (o parte de un ⅓-⅔) la pasa allí (`AlbumWorkspace.movePhoto(_:to:inSpread:)`): las dos páginas se recomponen con sus fotos en el orden de la tira, con `leftCount` nuevo y candado. Las casillas vacías de las dos páginas se pierden. No hace nada si el pliego cruza el lomo, es libre o de una página, o si la página se pasaría de 6 fotos. Para capturas: `--state album.movephoto=N`.
+
+## 2026-11-29 — Hoja entera por defecto en los pliegos nuevos
+
+### 1. La petición tal como se ha entendido
+Los pliegos que se crean a partir de ahora nacen con la división «Hoja entera»: los del álbum nuevo, el que se añade a mano y los que añade el reparto. Los pliegos de los álbumes ya hechos se quedan como estaban. (Confirmado con la respuesta a la pregunta.)
+
+### 2. Preguntas y respuestas
+- **Petición**: «por defecto en los pliegos usar division hoja entera, tambien al crear un album nuevo».
+- **¿A qué pliegos se aplica?** «Solo a los nuevos». Descartado: pasar también a hoja entera los pliegos ya hechos sin división elegida.
+
+### 3. Fuentes analizadas
+- `AlbumWorkspace.create(named:type:)`, `changeSpreadCount` (a mano), `AlbumAutoLayout.redistribute` y `solveRun` (pliegos que añade el reparto y los que salen en blanco).
+
+### 4. Decisiones
+- `AlbumSpreadDivision.forNewSpreads = .whole`, en un solo sitio por si se quiere cambiar.
+- **El reparto lo recibe como parámetro** (`redistribute(…, newSpreads:)`, que llega a `solveRun` como `newDivision`): solo se aplica a los pliegos que no estaban; los que estaban conservan la suya (o automática). Por defecto el motor sigue en automática, así que sus tests no cambian; la app pasa `.whole`.
+- **Pliegos de una sola página** (primero y último, si el tipo lo pide): sin división, porque no pueden ser de hoja entera.
+- Test `testNewSpreadsComeAsWholeSheets`.
+
+### 5. Alternativas descartadas
+- **Que `AlbumSpread()` naciera con hoja entera**: el motor crea pliegos de paso al calcular composiciones y se colaría en todos lados (y en los tests).
+- **Aplicarlo a los álbumes ya hechos**: descartado por el usuario.
+
+### 6. Pendiente de comprobar
+- Con un tipo de primer y último pliego de una página: que esos dos se queden sin división.
+- **Borrar en dos pasos** (petición: «la casilla seleccionada con foto, al pulsar la tecla borrar quita la foto. la casilla sigue seleccionada, si pulso de nuevo borrar la eliminaría del pliego»): al sacar la foto con Borrar, la casilla ya no se deselecciona; un segundo Borrar la quita. Con «Reparto automático», si el reparto rehace el pliego, la casilla deja de existir y la selección se pierde.
+- **A veces Borrar no hacía nada con una casilla elegida** (aviso del usuario): dos causas posibles en el código. (1) Un campo de texto que se había usado (texto del pliego, buscador de fuentes, separación…) seguía con el foco del teclado al pulsar una casilla, porque el lienzo no lo coge, y el editor no atiende Borrar mientras hay un campo con el foco. (2) Tras pulsar una foto en la lista, la lista seguía con el foco si luego se pulsaba en el pliego la misma casilla que ya estaba elegida, y Borrar iba a la lista. Arreglo: al pulsar una casilla (`SpreadEditorCanvas.select`), se suelta el campo de texto con el foco (`makeFirstResponder(nil)`) y la lista lo suelta (`album.listFocused = false`, que la lista sigue).
+- **Al borrar la foto de una casilla, las demás perdían su proporción** (capturas del usuario: tres verticales en hoja entera con «Mantener las proporciones»; al borrar la foto de la última, las otras dos se quedaban con las medidas de antes, con una adaptada): con el reparto a mano y «Mantener las proporciones», Borrar saca la foto y después ajusta esa parte (`AlbumWorkspace.removePhoto(inCell:inSpread:)`, con `fitToPhotos(…, recordingUndo: false)`): las fotos que quedan vuelven a su proporción de copia y se adapta la casilla vacía (cuenta como 3:2). Un solo paso de deshacer; la casilla sigue elegida (el ajuste conserva las casillas).
+- **Las casillas vacías no cuentan para el límite de proporción** (mismo caso): la casilla vacía cuenta como 3:2 al ajustar, pero puede tomar cualquier forma; si se le aplicaba el límite del 30 %, el ajuste acababa centrado con blanco en vez de llenar. Ahora el límite (y el de «Estirar») solo mira las casillas con foto. Test `testEmptyCellTakesTheSlackWhenFitting`.

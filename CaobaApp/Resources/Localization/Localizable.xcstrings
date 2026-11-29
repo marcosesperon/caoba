@@ -1,6 +1,76 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Estirar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stretch"
+          }
+        }
+      }
+    },
+    "No estirar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't stretch"
+          }
+        }
+      }
+    },
+    "Estirar (encendido)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stretch (on)"
+          }
+        }
+      }
+    },
+    "Llena el pliego entero aunque alguna foto pierda mucho su proporción. Apagado, solo se recorta dentro de un límite y, si no cabe, queda blanco alrededor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fills the whole spread even if a photo loses much of its proportion. Off, photos are only cropped within a limit and, if they don't fit, white space is left around"
+          }
+        }
+      }
+    },
+    "Llena la página entera aunque alguna foto pierda mucho su proporción. Apagado, solo se recorta dentro de un límite y, si no cabe, queda blanco alrededor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fills the whole page even if a photo loses much of its proportion. Off, photos are only cropped within a limit and, if they don't fit, white space is left around"
+          }
+        }
+      }
+    },
+    "Cómo se divide el pliego: hoja entera, dos páginas, o un tercio y dos tercios. Se conserva la composición de ahora si se puede" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How the spread is divided: whole sheet, two pages, or one third and two thirds. The current layout is kept if possible"
+          }
+        }
+      }
+    },
+    "Vaciar pliego" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear spread"
+          }
+        }
+      }
+    },
     "Reparte de nuevo el álbum: elige qué puede cambiar (cortes y composiciones, solo composiciones o también el orden) y desde dónde. Lo que tiene candado no se mueve." : {
       "localizations" : {
         "en" : {

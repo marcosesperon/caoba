@@ -44,6 +44,16 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     /// A menos de esto (mm), dos cortes entre casillas casi alineados se alinean al generar
     /// composiciones. `nil` = el 4 % del alto de la página (ver `alignToleranceMM`).
     public var alignMM: Double?
+    /// Partes del pliego que van «estiradas» (con «Mantener las proporciones», llenan su zona
+    /// aunque la foto que se adapta se aleje mucho de su proporción). Lo pone `forSpread` desde el
+    /// pliego (`AlbumSpread.stretch`); no se guarda con las medidas.
+    public var stretch: Set<AlbumBlockPlace> = []
+
+    /// Lo que se guarda (sin `stretch`, que es del pliego).
+    enum CodingKeys: String, CodingKey {
+        case pageWidthMM, pageHeightMM, bleedMM, safetyMM, spineMM, spreads, singleFirstLast, singlePageExport, cover, ppi
+        case spineWidthMM, fullBleed, gapMM, keepPrintRatios, alignMM
+    }
 
     /// Separación entre casillas por defecto (la de los álbumes de antes).
     public static let defaultGapMM = 4.0
@@ -99,6 +109,7 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
         if let value = spread?.fullBleed { copy.fullBleed = value }
         if let value = spread?.gapMM { copy.gapMM = value }
         if let value = spread?.keepPrintRatios { copy.keepPrintRatios = value }
+        if let spread { copy.stretch = Set(spread.stretch ?? []) }
         return copy
     }
 

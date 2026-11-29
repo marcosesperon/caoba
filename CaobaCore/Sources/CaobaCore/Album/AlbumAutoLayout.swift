@@ -90,7 +90,10 @@ public enum AlbumAutoLayout {
     /// - si el pliego `start` tiene un número de fotos pedido a mano, lo respeta;
     /// - las fotos con candado se quedan en su casilla y las demás se colocan alrededor.
     /// Con `variation` (una semilla), sale otra distribución entre las buenas («Otra distribución»).
-    public static func redistribute(_ document: AlbumDocument, from start: Int = 0, variation: UInt64? = nil) -> [AlbumSpread] {
+    /// `newSpreads` es la división de los pliegos que el reparto añade (los que no estaban);
+    /// `nil` = automática.
+    public static func redistribute(_ document: AlbumDocument, from start: Int = 0, variation: UInt64? = nil,
+                                    newSpreads: AlbumSpreadDivision? = nil) -> [AlbumSpread] {
         let info = { (name: String) in document.info[name] ?? AlbumPhotoInfo(aspect: 1.5, captureDate: .distantPast) }
         var kept = Array(document.spreads.prefix(max(0, start)))
         // Lo que se queda tiene que coincidir con el principio de la tira; si no, se recorta.
@@ -163,12 +166,18 @@ public enum AlbumAutoLayout {
                                        uniquingKeysWith: { a, _ in a })
             // Primer y último pliego de una página: el primero del álbum y el último del último tramo.
             let single = document.spec.singleFirstLast
-            var spreads = solveRun(pools[r], old: run.spreads, count: count, required: required, splits: splits, divisions: divisions, spec: document.spec,
+            var spreads = solveRun(pools[r], old: run.spreads, count: count, required: required, splits: splits, divisions: divisions,
+                                   newDivision: newSpreads, spec: document.spec,
                                    firstSingle: single && result.isEmpty, lastSingle: single && r == runs.count - 1,
                                    variation: variation)
             // Con número fijo y menos fotos que pliegos, los que faltan salen en blanco.
             if let count, spreads.count < count {
-                spreads += (spreads.count..<count).map { i in AlbumSpread(id: run.spreads.indices.contains(i) ? run.spreads[i].id : UUID()) }
+                spreads += (spreads.count..<count).map { i in
+                    var blank = AlbumSpread(id: run.spreads.indices.contains(i) ? run.spreads[i].id : UUID())
+                    // Uno que no estaba nace con la división de los nuevos.
+                    blank.division = run.spreads.indices.contains(i) ? run.spreads[i].division : newSpreads
+                    return blank
+                }
             }
             result += spreads
             if let locked = run.locked { result.append(locked) }
@@ -226,35 +235,36 @@ public enum AlbumAutoLayout {
     /// y orden) ni los encuadres. Las casillas vacías cuentan como fotos 3:2. `nil` si la opción
     /// está quitada o si no cabe (alguna casilla quedaría demasiado pequeña, o la que se adapta
     /// quedaría girada o hecha una tira).
-    public static func printFitted(_ block: AlbumBlock, full: Bool, document: AlbumDocument, spec: AlbumSpec) -> AlbumBlock? {
+    public static func printFitted(_ block: AlbumBlock, place: AlbumBlockPlace, document: AlbumDocument, spec: AlbumSpec) -> AlbumBlock? {
         guard spec.keepPrintRatios, !block.cells.isEmpty else { return nil }
         let photos = block.cells.enumerated().map { i, cell in
             cell.photo.map { Photo(name: $0, info: document.info[$0] ?? AlbumPhotoInfo(aspect: 1.5, captureDate: .distantPast)) }
                 ?? Photo(name: "·\(i)", info: AlbumPhotoInfo(aspect: 1.5, captureDate: .distantPast))
         }
-        return Planner(photos: photos, spec: spec).bestPrintFit(block, full: full)
+        return Planner(photos: photos, spec: spec).bestPrintFit(block, place: place)
     }
 
     /// Lo mismo para un pliego entero: cada página por su cuenta (o el bloque que cruza el lomo).
     /// `nil` si alguna parte no cabe; los pliegos libres no se ajustan.
     public static func printFitted(_ layout: AlbumSpreadLayout, document: AlbumDocument, spec: AlbumSpec) -> AlbumSpreadLayout? {
-        func fit(_ block: AlbumBlock?) -> AlbumBlock?? {
+        func fit(_ block: AlbumBlock?, _ place: AlbumBlockPlace) -> AlbumBlock?? {
             guard let block else { return .some(nil) }
-            return printFitted(block, full: false, document: document, spec: spec).map { .some($0) }
+            return printFitted(block, place: place, document: document, spec: spec).map { .some($0) }
         }
         switch layout {
         case .full(let block):
-            return printFitted(block, full: true, document: document, spec: spec).map { .full($0) }
+            return printFitted(block, place: .full, document: document, spec: spec).map { .full($0) }
         case .pages(let left, let right):
-            guard let l = fit(left), let r = fit(right), l != nil || r != nil else { return nil }
+            guard let l = fit(left, .left), let r = fit(right, .right), l != nil || r != nil else { return nil }
             return .pages(left: l, right: r)
         case .free:
             return nil
         }
     }
 
-    /// El pliego con una foto más, con su mejor composición. Las fotos van en el orden de la tira
-    /// (la nueva, si no está en ella, al final) y las fijadas se quedan donde estaban.
+    /// El pliego con una foto más, con su mejor composición (respetando su división, si tiene). Las
+    /// fotos van en el orden de la tira (la nueva, si no está en ella, al final) y las fijadas se
+    /// quedan donde estaban.
     public static func recomposed(_ spread: AlbumSpread, adding photo: String, document: AlbumDocument,
                                   spec: AlbumSpec? = nil, side: AlbumPageSide? = nil) -> AlbumSpreadLayout {
         let spec = spec ?? document.spec.forSpread(spread)
@@ -264,7 +274,8 @@ public enum AlbumAutoLayout {
         let photos = names.map { Photo(name: $0, info: document.info[$0] ?? AlbumPhotoInfo(aspect: 1.5, captureDate: .distantPast)) }
         let anchor = Anchor(spread: spread, spec: spec)
         let planner = Planner(photos: photos, spec: spec)
-        return planner.ranked(start: 0, count: photos.count, limit: 1, anchor: anchor.isEmpty ? nil : anchor, side: side).first?.spread.layout
+        return planner.ranked(start: 0, count: photos.count, limit: 1, anchor: anchor.isEmpty ? nil : anchor, side: side,
+                              division: side == nil ? spread.division : nil).first?.spread.layout
             ?? spread.layout
     }
 
@@ -353,7 +364,8 @@ public enum AlbumAutoLayout {
     /// Reparte un tramo: `old` son sus pliegos de antes (para conservar ids y fotos con candado) y
     /// `required`, las fotos pedidas a mano en algunos de ellos (por su sitio en el tramo).
     static func solveRun(_ photos: [Photo], old: [AlbumSpread], count: Int?, required: [Int: Int], splits: [Int: Int] = [:],
-                         divisions: [Int: AlbumSpreadDivision] = [:], spec: AlbumSpec, firstSingle: Bool = false, lastSingle: Bool = false, variation: UInt64? = nil) -> [AlbumSpread] {
+                         divisions: [Int: AlbumSpreadDivision] = [:], newDivision: AlbumSpreadDivision? = nil, spec: AlbumSpec,
+                         firstSingle: Bool = false, lastSingle: Bool = false, variation: UInt64? = nil) -> [AlbumSpread] {
         guard !photos.isEmpty else { return [] }
         // Fotos con candado de los pliegos de este tramo.
         var anchors: [UUID: Anchor] = [:]
@@ -385,7 +397,9 @@ public enum AlbumAutoLayout {
             var best = planner.spreadForSegment(start: start, count: end - start, side: side)
             let manualMatch = required[i] != nil && wanted[i] == end - start
             let left = manualMatch ? splits[i].flatMap { $0 <= end - start ? $0 : nil } : nil
-            let division = divisions[i]
+            // La división guardada; un pliego nuevo (que no estaba), la de los nuevos, salvo si es
+            // de una sola página.
+            let division = divisions[i] ?? (old.indices.contains(i) || side != nil ? nil : newDivision)
             // Con división guardada, o pedido por página: solo composiciones que lo cumplan.
             if side == nil, division != nil || left != nil,
                let chosen = planner.ranked(start: start, count: end - start, limit: 1, anchor: nil, leftCount: left, division: division).first {
@@ -742,7 +756,7 @@ public enum AlbumAutoLayout {
             let perPage = limit == 1 && anchor == nil ? 1 : 4
             // Pliego de una página: solo esa página, sin cruzar el lomo (la otra va pegada a la tapa).
             if let side {
-                for option in pages(start: start, count: count).prefix(max(perPage, limit)) {
+                for option in pages(start: start, count: count, place: side == .left ? .left : .right).prefix(max(perPage, limit)) {
                     options.append((side == .left ? .pages(left: option.block, right: nil) : .pages(left: nil, right: option.block), option.cost))
                 }
                 return finish(options, limit: limit, anchor: anchor)
@@ -750,9 +764,9 @@ public enum AlbumAutoLayout {
             // Cada página por su lado: se prueban todos los puntos de corte entre las dos.
             for left in 0...count where division != .whole && left <= maxPerPage && count - left <= maxPerPage && (leftCount == nil || left == leftCount) {
                 let lOptions: [(block: AlbumBlock?, cost: Double)] = left == 0 ? [(nil, blankPageCost)]
-                    : pages(start: start, count: left).prefix(perPage).map { ($0.block, $0.cost) }
+                    : pages(start: start, count: left, place: .left).prefix(perPage).map { ($0.block, $0.cost) }
                 let rOptions: [(block: AlbumBlock?, cost: Double)] = count - left == 0 ? [(nil, blankPageCost)]
-                    : pages(start: start + left, count: count - left).prefix(perPage).map { ($0.block, $0.cost) }
+                    : pages(start: start + left, count: count - left, place: .right).prefix(perPage).map { ($0.block, $0.cost) }
                 for lo in lOptions {
                     for ro in rOptions { options.append((.pages(left: lo.block, right: ro.block), lo.cost + ro.cost)) }
                 }
@@ -762,7 +776,7 @@ public enum AlbumAutoLayout {
                 let items = Array(photos[start..<start + count])
                 let content = spec.spreadContent
                 for candidate in AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true) {
-                    for (block, extra) in printFitted(candidate, items: items, content: content) {
+                    for (block, extra) in printFitted(candidate, items: items, content: content, place: .full) {
                         let cost = placementCost(block, items: items, full: true) + extra + (count > 1 ? fullSpreadBias : 0)
                         options.append((.full(block), cost))
                     }
@@ -872,11 +886,31 @@ public enum AlbumAutoLayout {
         /// Con «mantener las proporciones», las formas de ajustar una composición a las proporciones
         /// de copia de sus fotos llenando toda la zona (una por cada foto que se adapta), con lo que
         /// cuesta su lista. Sin la opción, la composición tal cual.
-        func printFitted(_ block: AlbumBlock, items: [Photo], content: CGRect) -> [(block: AlbumBlock, extra: Double)] {
+        /// Sin «Estirar» en esa parte (`place`; `nil` = siempre estirada, como las partes de un
+        /// ⅓-⅔), solo las que no alejan la foto que se adapta más de `keepAdaptFactor` de su
+        /// proporción; si ninguna, la rejilla a su tamaño natural, centrada con blanco.
+        func printFitted(_ block: AlbumBlock, items: [Photo], content: CGRect, place: AlbumBlockPlace?) -> [(block: AlbumBlock, extra: Double)] {
             guard spec.keepPrintRatios else { return [(block, 0)] }
-            let variants = AlbumPrintRatios.variants(of: block.node, aspects: items.map(\.info.aspect), in: content,
+            let aspects = items.map(\.info.aspect)
+            var variants = AlbumPrintRatios.variants(of: block.node, aspects: aspects, in: content,
                                                      gap: spec.gapMM, minSize: AlbumSpreadLayout.minCellMM)
-            return variants.map { (AlbumBlock(node: $0.node), $0.extra) }
+                .map { (block: AlbumBlock(node: $0.node), extra: $0.extra) }
+            guard let place, !spec.stretch.contains(place) else { return variants }
+            // Las casillas vacías (de relleno, «·N») pueden tomar cualquier forma: no cuentan.
+            variants = variants.filter { variant in
+                zip(variant.block.cellRects(in: content, gap: spec.gapMM), items).allSatisfy { entry, item in
+                    item.name.hasPrefix("·")
+                        || AlbumPrintRatios.isReasonable(cell: entry.rect.width / max(entry.rect.height, 0.0001), photo: item.info.aspect,
+                                                         factor: AlbumPrintRatios.keepAdaptFactor)
+                }
+            }
+            // Solo si no hay forma de llenar dentro del límite: entonces, a su tamaño natural con blanco.
+            // Cuesta mucho, para que cualquier composición que llene (dentro del límite) gane antes.
+            if variants.isEmpty, let natural = AlbumPrintRatios.natural(of: block.node, aspects: aspects, in: content,
+                                                                        gap: spec.gapMM, minSize: AlbumSpreadLayout.minCellMM) {
+                variants.append((natural, AlbumPrintRatios.naturalCost))
+            }
+            return variants
         }
 
         /// Lo que cuesta colocar `items` (en orden de lectura) en las casillas de `block`: el blanco
@@ -900,12 +934,14 @@ public enum AlbumAutoLayout {
         /// zona: la que menos pierde según lo de arriba. `nil` si no hay ninguna que quepa. No valen
         /// las que dejan alguna foto girada o hecha una tira (`AlbumPrintRatios.isReasonable`):
         /// «caben», pero quedan peor que no ajustar.
-        func bestPrintFit(_ block: AlbumBlock, full: Bool) -> AlbumBlock? {
+        func bestPrintFit(_ block: AlbumBlock, place: AlbumBlockPlace) -> AlbumBlock? {
+            let full = place == .full
             let content = full ? spec.spreadContent : spec.pageContent(.left)
-            return printFitted(block, items: photos, content: content)
+            return printFitted(block, items: photos, content: content, place: place)
                 .filter { variant in
                     zip(variant.block.cellRects(in: content, gap: spec.gapMM), photos).allSatisfy { entry, photo in
-                        AlbumPrintRatios.isReasonable(cell: entry.rect.width / max(entry.rect.height, 0.0001), photo: photo.info.aspect)
+                        photo.name.hasPrefix("·")
+                            || AlbumPrintRatios.isReasonable(cell: entry.rect.width / max(entry.rect.height, 0.0001), photo: photo.info.aspect)
                     }
                 }
                 .min { placementCost($0.block, items: photos, full: full) + $0.extra < placementCost($1.block, items: photos, full: full) + $1.extra }?
@@ -913,15 +949,17 @@ public enum AlbumAutoLayout {
         }
 
         /// Las mejores composiciones de una página con `count` fotos desde `start`, de mejor a peor.
-        func pages(start: Int, count: Int) -> [(block: AlbumBlock, cost: Double)] {
+        /// `place` es qué página (si va estirada o no; las dos se calculan en la izquierda).
+        func pages(start: Int, count: Int, place: AlbumBlockPlace = .left) -> [(block: AlbumBlock, cost: Double)] {
             guard count > 0 else { return [] }
-            let key = start * 1000 + count
+            let stretched = spec.stretch.contains(place)
+            let key = start * 1000 + count + (stretched ? 1_000_000 : 0)
             if let cached = pageCache[key] { return cached }
             let items = Array(photos[start..<start + count])
             let content = spec.pageContent(.left)
             var all: [(block: AlbumBlock, cost: Double)] = []
             for candidate in AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true) {
-                for (block, extra) in printFitted(candidate, items: items, content: content) {
+                for (block, extra) in printFitted(candidate, items: items, content: content, place: place) {
                     all.append((block, placementCost(block, items: items, full: false) + extra))
                 }
             }

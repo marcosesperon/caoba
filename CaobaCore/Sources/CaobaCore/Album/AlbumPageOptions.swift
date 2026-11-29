@@ -22,7 +22,7 @@ extension AlbumAutoLayout {
         let fillers = Set(photos.map(\.name).filter { $0.hasPrefix("·") })
         var seen = Set<[Int]>()
         var result: [AlbumBlock] = []
-        for option in Planner(photos: photos, spec: spec).pages(start: 0, count: photos.count) {
+        for option in Planner(photos: photos, spec: spec).pages(start: 0, count: photos.count, place: side == .left ? .left : .right) {
             var node = option.block.node
             for cell in node.cells where cell.photo.map(fillers.contains) ?? false {
                 node = node.updatingCell(cell.id) { $0.photo = nil }

@@ -14,15 +14,23 @@ public enum AlbumPrintRatios {
     /// Coste de la foto que se adapta si no cae en ninguna proporción de la lista.
     static let offRatioCost = 1.0
 
-    /// Lo más que se puede alejar de su foto la casilla que se adapta (2,5 veces más ancha o más alta).
-    static let maxAdaptFactor = 2.5
+    /// Lo más que se puede alejar de su foto la casilla que se adapta con «Estirar» (2,5 veces más
+    /// ancha o más alta).
+    public static let maxAdaptFactor = 2.5
+    /// Sin estirar (lo normal): la casilla que se adapta para llenar no se aleja más de un 30 % de
+    /// la proporción de su foto (una 2:3 recortada a cuadrado, no: eso es «Estirar»). Si ninguna
+    /// composición cabe así, la rejilla queda a su tamaño natural, centrada con blanco (`natural`).
+    static let keepAdaptFactor = 1.3
+    /// Lo que cuesta la rejilla a su tamaño natural con blanco: mucho, para que solo salga si
+    /// ninguna composición puede llenar dentro de `keepAdaptFactor`.
+    static let naturalCost = 10.0
 
     /// Si una casilla vale para su foto al ajustar: que no la gire (vertical en apaisada o al revés)
-    /// ni la deje hecha una tira (más de `maxAdaptFactor` de diferencia entre las dos proporciones).
-    public static func isReasonable(cell: Double, photo: Double) -> Bool {
+    /// ni se aleje de ella más de `factor` (por defecto, `maxAdaptFactor`: que no quede hecha una tira).
+    public static func isReasonable(cell: Double, photo: Double, factor: Double = maxAdaptFactor) -> Bool {
         let flipped = AlbumAutoLayout.isVertical(photo) && AlbumAutoLayout.isHorizontal(cell)
             || AlbumAutoLayout.isHorizontal(photo) && AlbumAutoLayout.isVertical(cell)
-        return !flipped && abs(log(cell / max(photo, 0.0001))) <= log(maxAdaptFactor)
+        return !flipped && abs(log(cell / max(photo, 0.0001))) <= log(factor)
     }
 
     /// La lista para una foto, sin cambiar su orientación: primero la más cercana a la suya y
@@ -100,6 +108,27 @@ public enum AlbumPrintRatios {
             offset += size + gap
         }
         return .split(axis: axis, fractions: sizes.map { $0 ?? 0 }, children: solved)
+    }
+
+    /// La rejilla con todas sus casillas en la proporción de copia de su foto (ninguna se adapta), a
+    /// su tamaño natural: lo más grande que cabe en `rect`, centrada (el blanco, igual a cada lado).
+    /// `nil` si alguna casilla quedaría demasiado pequeña.
+    static func natural(of node: AlbumNode, aspects: [Double], in rect: CGRect, gap: Double, minSize: Double) -> AlbumBlock? {
+        let cells = node.cells
+        guard cells.count == aspects.count, !cells.isEmpty, rect.width > 0, rect.height > 0 else { return nil }
+        var targets: [UUID: Double] = [:]
+        for (cell, aspect) in zip(cells, aspects) { targets[cell.id] = ladder(for: aspect)[0] }
+        // Ancho = p · alto + q: el alto más grande que cabe a lo ancho y a lo alto.
+        let line = linear(node, targets: targets, gap: gap)
+        let height = min(rect.height, line.height(width: rect.width))
+        let width = line.width(height: height)
+        guard height >= minSize, width >= minSize else { return nil }
+        let frame = CGRect(x: rect.midX - width / 2, y: rect.midY - height / 2, width: width, height: height)
+        // Sin casilla que se adapte: todas con su proporción (`free` no está en el árbol).
+        guard let solved = solve(node, in: frame, targets: targets, free: UUID(), gap: gap, minSize: minSize) else { return nil }
+        let area = CGRect(x: (frame.minX - rect.minX) / rect.width, y: (frame.minY - rect.minY) / rect.height,
+                          width: width / rect.width, height: height / rect.height)
+        return AlbumBlock(node: solved, area: area)
     }
 
     /// Las formas de ajustar un árbol a las proporciones de copia de sus fotos (`aspects`, en orden

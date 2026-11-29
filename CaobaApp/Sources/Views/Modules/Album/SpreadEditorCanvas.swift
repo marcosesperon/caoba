@@ -87,9 +87,13 @@ struct SpreadEditorCanvas: View {
                     .onTapGesture { selectedCell = nil; album.selectedText = nil }
                     .contextMenu { addTextButton }
                     // Soltar en una zona libre del pliego: a la primera casilla vacía o una foto más
-                    // (en un pliego libre, donde se suelta).
+                    // (en un pliego libre, donde se suelta). Una foto de este mismo pliego soltada en
+                    // la otra página pasa a esa página.
                     .dropDestination(for: String.self) { items, location in
                         guard let photo = Self.photo(from: items) else { return false }
+                        if !layout.isFree, spread.photos.contains(photo) {
+                            return album.movePhoto(photo, to: g.millimetres(location), inSpread: spreadIndex)
+                        }
                         album.dropOnSpread(photo, index: spreadIndex, at: layout.isFree ? g.millimetres(location) : nil)
                         return true
                     } isTargeted: { isTargeted = $0 }
@@ -251,7 +255,7 @@ struct SpreadEditorCanvas: View {
                 selectedCell = cell.id
                 croppingCell = cell.id
             }
-            .onTapGesture { selectedCell = cell.id }
+            .onTapGesture { select(cell.id) }
             .draggable("album:" + (cell.photo ?? "")) {
                 AlbumCellImage(url: cell.photo.flatMap { appState.album.url(of: $0) },
                                focus: SpreadCanvas.focus(of: cell, info: document.info), size: CGSize(width: 90, height: 90 * rect.height / max(rect.width, 1)))
@@ -427,9 +431,9 @@ struct SpreadEditorCanvas: View {
             // (El pliego se mira en el modelo al pulsar: este monitor se instaló con el de entonces.)
             let index = album.selectedSpread
             if index != AlbumExport.coverIndex, !album.listFocused, event.keyCode == 51 || event.keyCode == 117, let cell = selectedCell {
-                if let photo = album.piece(index)?.layout.cells.first(where: { $0.id == cell })?.photo {
-                    album.toggle(photo)
-                    selectedCell = nil
+                // Primero la foto (la casilla sigue elegida, ya vacía); otra vez Borrar, la casilla.
+                if album.piece(index)?.layout.cells.first(where: { $0.id == cell })?.photo != nil {
+                    album.removePhoto(inCell: cell, inSpread: index)
                     return nil
                 }
                 if album.canRemove(cell: cell, inSpread: index) {
@@ -442,6 +446,15 @@ struct SpreadEditorCanvas: View {
             album.pillCommand = command
             return nil
         }
+    }
+
+    /// Elegir una casilla pulsándola: el teclado pasa al pliego. Un campo de texto que tuviera el
+    /// foco lo suelta (si no, Borrar no llegaba) y la lista de fotos también (si no, Borrar sacaba
+    /// su foto en vez de actuar sobre la casilla).
+    private func select(_ id: UUID) {
+        selectedCell = id
+        album.listFocused = false
+        if let window = appState.window, window.firstResponder is NSText { window.makeFirstResponder(nil) }
     }
 
     // MARK: - Encuadre
@@ -758,7 +771,7 @@ extension SpreadEditorCanvas {
                     selectedCell = cell.id
                     croppingCell = cell.id
                 }
-                .onTapGesture { selectedCell = cell.id }
+                .onTapGesture { select(cell.id) }
                 .gesture(freeDragGesture(cell.id, original: rect, handle: nil, g: g))
                 .dropDestination(for: String.self) { items, _ in handleDrop(items, on: cell) }
                 .contextMenu { freeMenu(cell) }
