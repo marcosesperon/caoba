@@ -2,6 +2,12 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.38.0 — 2026-11-29
+
+- **Cortes alineados**: al repartir y al cambiar de composición, dos separaciones entre fotos que quedaban casi a la misma altura (o en la misma vertical), también de una página a la otra, se alinean; si no se puede sin estropear una foto, se separan claramente. La medida está en el tipo de álbum y en «Ajustes del álbum» («Alinear cortes»; por defecto, un 4 % del alto de la página).
+- **Botones de las pastillas**: en el centro de la fila del pliego, «Página izquierda», «Pliego entero» y «Página derecha» dejan fija su pastilla, sin pasar el ratón.
+- **Cambiar una página no toca la otra**: al subir o bajar las fotos de una página, la otra se queda con su composición si conserva las mismas fotos.
+
 ## 3.37.0 — 2026-11-29
 
 - **Pastillas sobre el pliego**: al pasar el ratón por una página sale su pastilla: cuántas fotos lleva («− 3 +»), otras composiciones solo de esa página (‹ › y al azar), «Ajustar a las fotos» y «Plantilla…». En el centro, la del pliego entero. La parte a la que afecta queda marcada.

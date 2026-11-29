@@ -141,7 +141,8 @@ public struct AlbumTemplate: Codable, Sendable, Identifiable, Equatable {
                 layout = AlbumAutoLayout.composed(photos, cells: count, document: document, spec: spreadSpec, leftCount: plan.leftCount,
                                                   division: plan.division)
             }
-            spread.layout = layout
+            // Los cortes casi alineados (al estirar a otras medidas pueden quedar así), alineados.
+            spread.layout = layout.aligningCuts(spreadSpec, tolerance: spreadSpec.alignToleranceMM, info: document.info, division: plan.division)
             result.append(spread)
         }
         // Los pliegos con candado que van más allá de la plantilla, detrás.

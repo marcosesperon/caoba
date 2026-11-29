@@ -815,7 +815,7 @@ private struct AlbumSpreadEditor: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .onChange(of: album.selectedSpread) { selectedCell = nil; croppingCell = nil }
+        .onChange(of: album.selectedSpread) { selectedCell = nil; croppingCell = nil; album.pinnedPill = nil }
         // La lista de fotos marca con un borde la foto de la casilla seleccionada.
         .onChange(of: selectedCell, initial: true) { album.selectedCell = selectedCell }
         // Al ir a un aviso de la revisión: su casilla, elegida (después de cambiar de pliego, que
@@ -848,7 +848,7 @@ private struct AlbumSpreadEditor: View {
                 || state["album.select"] != nil || state["album.pagecount"] != nil || state["album.options"] != nil
                 || state["album.pageshuffle"] != nil || state["album.templateflow"] != nil || state["album.compflow"] != nil
                 || state["album.grid"] != nil || state["album.movespread"] != nil || state["album.duplicate"] != nil
-                || state["album.division"] != nil else { return }
+                || state["album.division"] != nil || state["album.pin"] != nil else { return }
         // Se espera a que acaben el análisis y el reparto (y a que `album.spread` elija el pliego).
         try? await Task.sleep(for: .seconds(2))
         for _ in 0..<60 where appState.album.pendingAnalysis > 0 || appState.album.isRelayouting { try? await Task.sleep(for: .milliseconds(250)) }
@@ -1049,6 +1049,10 @@ private struct AlbumSpreadEditor: View {
         if let value = state["album.division"] {
             album.setDivision(AlbumSpreadDivision(rawValue: value), forSpread: index)
         }
+        // `album.pin=left|right|spine`: fija esa pastilla, como con sus botones de la fila del pliego.
+        if let value = state["album.pin"] {
+            album.pinnedPill = value == "left" ? .page(.left) : (value == "right" ? .page(.right) : .spine)
+        }
         // `album.movespread=A,B`: lleva el pliego A delante del B (empezando en 1; B = nº de pliegos + 1,
         // al final). `album.duplicate=N` duplica el pliego N. `album.grid=1` abre «Todo el álbum».
         if let pair = state["album.movespread"]?.split(separator: ",").compactMap({ Int($0) }), pair.count == 2 {
@@ -1174,6 +1178,8 @@ private struct AlbumSpreadEditor: View {
             } else {
                 Divider().frame(height: 16)
                 spreadOptions(spread: spread, index: index, spec: spec, mode: mode)
+                Spacer(minLength: 0)
+                pillButtons(spread: spread, index: index)
             }
             Spacer(minLength: 0)
             Button { appState.album.showAllSpreads = true } label: {
@@ -1184,6 +1190,39 @@ private struct AlbumSpreadEditor: View {
             rulersToggle
             statusIcon(spread: spread, isCover: isCover)
         }
+    }
+
+    /// Botones de las partes del pliego (páginas o partes de un ⅓-⅔, y el pliego entero): cada uno
+    /// fija su pastilla a la vista, la misma que sale al pasar el ratón. Pulsando otra vez, se quita.
+    private func pillButtons(spread: AlbumSpread, index: Int) -> some View {
+        let album = appState.album
+        let glued = document.singleSide(ofSpread: index).map { $0 == .left ? AlbumPageSide.right : .left }
+        let zones = AlbumPagePills.zones(of: spread, glued: glued)
+        let parts = spread.division?.isAsymmetric == true && spread.layout.divisionParts != nil
+        let name = { (zone: AlbumPillZone) -> LocalizedStringKey in
+            switch zone {
+            case .page(.left): return parts ? "Parte izquierda" : "Página izquierda"
+            case .page(.right): return parts ? "Parte derecha" : "Página derecha"
+            default: return "Pliego entero"
+            }
+        }
+        return HStack(spacing: 2) {
+            ForEach(zones, id: \.self) { zone in
+                let on = album.pinnedPill == zone
+                Button { album.pinnedPill = on ? nil : zone } label: {
+                    Text(name(zone))
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .foregroundStyle(on ? Color.white : Color.primary)
+                        .background(RoundedRectangle(cornerRadius: 5).fill(on ? Color.accentColor : Color.clear))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.06)))
+        .fixedSize()
+        .caobaTip(tip("Pastillas", "Deja a la vista la pastilla de esa página o del pliego entero, la misma que sale al pasar el ratón"))
     }
 
     /// El botón «Pliego» con sus opciones y, al lado, unos iconos pequeños con lo que tiene puesto.

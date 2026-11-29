@@ -52,6 +52,24 @@ struct AlbumSpecForm: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            LabeledRow("Alinear cortes") {
+                HStack(spacing: 6) {
+                    // Por defecto, un 4 % del alto de la página; se puede cambiar (y volver al de defecto).
+                    Stepper(value: Binding(get: { spec.alignToleranceMM.rounded() }, set: { spec.alignMM = min(max($0, 0), 40) }),
+                            in: 0...40, step: 1) {
+                        Text(verbatim: "\(Int(spec.alignToleranceMM.rounded())) mm").monospacedDigit()
+                            .fixedWidth(like: Text(verbatim: "40 mm").monospacedDigit())
+                    }
+                    .fixedSize()
+                    if spec.alignMM != nil {
+                        Button("Por defecto") { spec.alignMM = nil }
+                            .controlSize(.small)
+                    }
+                    Text("Dos cortes entre casillas a menos de esto se alinean al repartir y al cambiar de composición, para que no queden desplazados por unos milímetros. Por defecto, un 4 % del alto de la página.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             LabeledRow("Franja del lomo") { mm($spec.spineMM, help: "A cada lado del lomo: ahí no deben quedar caras.") }
             LabeledRow("Pliegos") {
                 VStack(alignment: .leading, spacing: 4) {

@@ -27,7 +27,12 @@ extension AlbumAutoLayout {
             for cell in node.cells where cell.photo.map(fillers.contains) ?? false {
                 node = node.updatingCell(cell.id) { $0.photo = nil }
             }
-            let candidate = AlbumBlock(node: node, area: option.block.area)
+            // Los cortes casi alineados de la página, alineados.
+            let info = Dictionary(photos.map { ($0.name, $0.info) }, uniquingKeysWith: { a, _ in a })
+            let aligned = AlbumSpreadLayout.pages(left: AlbumBlock(node: node, area: option.block.area), right: nil)
+                .aligningCuts(spec, tolerance: spec.alignToleranceMM, info: info)
+            guard case .pages(let alignedBlock?, _) = aligned else { continue }
+            let candidate = alignedBlock
             // Sin repetidas: dos árboles distintos pueden dejar las casillas en el mismo sitio.
             let shape = candidate.cellRects(in: spec.pageContent(.left), gap: spec.gapMM)
                 .flatMap { [$0.rect.minX, $0.rect.minY, $0.rect.width, $0.rect.height].map { Int($0.rounded()) } }

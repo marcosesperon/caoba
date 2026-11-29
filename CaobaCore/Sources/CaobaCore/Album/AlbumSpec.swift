@@ -41,6 +41,9 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     /// proporción de copia para su foto (`AlbumPrintRatios`) y que solo una por composición se
     /// adapte. Cada pliego lo puede cambiar. Los álbumes de antes se leen sin ella.
     public var keepPrintRatios: Bool
+    /// A menos de esto (mm), dos cortes entre casillas casi alineados se alinean al generar
+    /// composiciones. `nil` = el 4 % del alto de la página (ver `alignToleranceMM`).
+    public var alignMM: Double?
 
     /// Separación entre casillas por defecto (la de los álbumes de antes).
     public static let defaultGapMM = 4.0
@@ -86,6 +89,7 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
         fullBleed = try c.decodeIfPresent(Bool.self, forKey: .fullBleed) ?? false
         gapMM = try c.decodeIfPresent(Double.self, forKey: .gapMM) ?? Self.defaultGapMM
         keepPrintRatios = try c.decodeIfPresent(Bool.self, forKey: .keepPrintRatios) ?? false
+        alignMM = try c.decodeIfPresent(Double.self, forKey: .alignMM)
     }
 
     /// Las medidas con las que se maqueta este pliego: las del álbum, con su «a sangre» o no, su

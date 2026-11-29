@@ -391,6 +391,11 @@ public enum AlbumAutoLayout {
                let chosen = planner.ranked(start: start, count: end - start, limit: 1, anchor: nil, leftCount: left, division: division).first {
                 best = chosen
                 best.spread.leftCount = left
+                // Pedido por página: la página que sigue con las mismas fotos se queda como estaba.
+                if left != nil, old.indices.contains(i) {
+                    let info = Dictionary(segment.map { ($0.name, $0.info) }, uniquingKeysWith: { a, _ in a })
+                    best.spread.layout = best.spread.layout.keepingUnchangedSides(from: old[i].layout, spec: spec, division: division, info: info)
+                }
             }
             best.spread.division = division
             if let manual = required[i], manualMatch {
@@ -731,7 +736,7 @@ public enum AlbumAutoLayout {
             // ⅓-⅔ o ⅔-⅓: cada parte con sus fotos.
             if side == nil, let division, division.isAsymmetric {
                 let options = divided(start: start, count: count, division: division, leftCount: leftCount)
-                if !options.isEmpty { return finish(options, limit: limit, anchor: anchor) }
+                if !options.isEmpty { return finish(options, limit: limit, anchor: anchor, division: division) }
             }
             var options: [(layout: AlbumSpreadLayout, cost: Double)] = []
             let perPage = limit == 1 && anchor == nil ? 1 : 4
@@ -768,7 +773,8 @@ public enum AlbumAutoLayout {
 
         /// Ordena las opciones (con el coste de mover las fotos fijadas), quita las repetidas y
         /// devuelve las `limit` mejores.
-        private func finish(_ input: [(layout: AlbumSpreadLayout, cost: Double)], limit: Int, anchor: Anchor?) -> [(spread: AlbumSpread, cost: Double)] {
+        private func finish(_ input: [(layout: AlbumSpreadLayout, cost: Double)], limit: Int, anchor: Anchor?,
+                            division: AlbumSpreadDivision? = nil) -> [(spread: AlbumSpread, cost: Double)] {
             var options = input
             // Con fotos fijadas: cuanto más se aleje su casilla de donde estaba, peor.
             if let anchor {
@@ -786,11 +792,13 @@ public enum AlbumAutoLayout {
             options.sort { $0.cost < $1.cost }
             var result: [(spread: AlbumSpread, cost: Double)] = []
             var seen: [[CGRect]] = []
+            let info = Dictionary(photos.map { ($0.name, $0.info) }, uniquingKeysWith: { a, _ in a })
             for option in options {
-                let shape = option.layout.cellRects(spec).map { $0.rect.integral }
+                // Los cortes casi alineados, alineados (o separados si no se puede).
+                var layout = option.layout.aligningCuts(spec, tolerance: spec.alignToleranceMM, info: info, division: division)
+                let shape = layout.cellRects(spec).map { $0.rect.integral }
                 guard !seen.contains(shape) else { continue }
                 seen.append(shape)
-                var layout = option.layout
                 // Las fotos fijadas recuperan su encuadre y su candado en la casilla nueva.
                 if let anchor {
                     for cell in layout.cells {

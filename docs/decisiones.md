@@ -7278,3 +7278,143 @@ Antes de publicar, el usuario vio un fallo: al dividir en dos páginas un pliego
 
 ### 6. Pendiente de comprobar
 - A mano: cambiar entre divisiones y ver que se conserva o se recompone como se espera.
+
+## 2026-11-29 — Publicación de la 3.37.0: `main` sustituido en GitHub
+
+### 1. La petición tal como se ha entendido
+«Vale, ahora sí, commit, push y release», tras arreglar la división. Al publicar, el push de `main` no entró: el primer intento (parado por el usuario) ya había subido el commit `fe28015` sin el arreglo, y en local ese commit se había rehecho con el arreglo (`e278d20`).
+
+### 2. Preguntas y respuestas
+- **¿Cómo se deja?** «Sustituir en GitHub»: subir `e278d20` forzando, pero solo si GitHub seguía en `fe28015`. Descartado: un commit nuevo encima, que dejaba dos commits de la 3.37.0 y la etiqueta fuera de `main`.
+
+### 3. Fuentes analizadas
+- `git log` de `main` local y de `origin/main`, la etiqueta `v3.37.0` y las releases de GitHub.
+
+### 4. Decisiones
+- `git push --force-with-lease=main:fe28015 origin main`: `main` en GitHub queda en `e278d20`, que es de donde salió el DMG y adonde apunta `v3.37.0`.
+- Release 3.36.0 borrada (su etiqueta se queda); `gh` vuelve a la cuenta de EDISA; la rama `editor-pastillas` se pone en `e278d20`.
+
+### 5. Alternativas descartadas
+- Un commit nuevo encima de `fe28015` (ver arriba).
+
+### 6. Pendiente de comprobar
+- Nada. Este bloque queda sin commit hasta la próxima vez.
+
+## 2026-11-29 — Alinear los cortes casi alineados en el reparto (análisis)
+
+### 1. La petición tal como se ha entendido
+Que CAOBA no deje cortes casi alineados en lo que genera.
+- **Qué se alinea**: dos cortes entre casillas (separaciones horizontales de columnas vecinas, o verticales de filas vecinas) que queden a menos de una medida de seguridad se ponen exactamente alineados. Vale dentro de la misma página y de una página a la otra.
+- **Si no se puede**: cuando alinearlos deformaría de más alguna foto, se separan hasta esa medida, para que se vea que no van alineados a propósito.
+- **La medida**: es una opción del tipo de álbum (y de «Ajustes del álbum»). Por defecto, un 4 % del alto de la página (12 mm en un 30 × 30, 8 mm en un 20 × 20), y el usuario puede cambiarla.
+- **Cuándo**: en todo lo que genera CAOBA, que es el reparto, las otras composiciones (‹ › y al azar), la división, «Ajustar a las fotos» y las plantillas. Lo que se mueve a mano no se toca, y los pliegos libres tampoco.
+
+Confirmado: «si». Plan aprobado: «dale» (con alineación antes que proporción exacta).
+
+### 2. Preguntas y respuestas
+- **Petición** (con captura: la separación horizontal de dos columnas vecinas, desplazada unos milímetros): «cuando se hace reparto automático y regenera distribuciones, hay que tener en cuenta un margen de seguridad para que no pase esto de que dos ejes que deberían ir seguidos queden con una diferencia mínima; hay que calcular una medida de seguridad para que se alineen».
+- **¿Qué se hace con dos cortes casi alineados?** Alinearlos: se ponen exactamente a la misma altura (o en la misma vertical) y las casillas cambian unos milímetros. Si no pueden moverse sin deformar de más una foto, se separan lo suficiente para que se vea claramente que no van alineados. Descartadas: solo evitar esas composiciones, o las dos cosas.
+- **¿A partir de qué diferencia se alinea?** Proporcional al álbum, con un valor por defecto en el tipo de álbum que el usuario puede cambiar («con un valor por defecto en el tipo de álbum pero que el usuario puede cambiar»). Por defecto, un 4 % del alto de la página (12 mm en un 30 × 30, 8 mm en un 20 × 20). Descartadas: 5, 10 o 15 mm fijos.
+- **¿Qué cortes se alinean entre sí?** Dentro de la misma página (columnas o filas vecinas) y de una página a la otra (al abrir el álbum se ven juntos). Descartado: los marcos de los pliegos libres.
+- **¿Cuándo se alinean?** En todo lo que genera CAOBA: el reparto, las otras composiciones (‹ › y al azar), la división, «Ajustar a las fotos» y las plantillas. Lo que se mueve a mano (guías) no se toca; ahí manda el imán de siempre. Descartado: solo el reparto.
+
+### 3. Fuentes analizadas
+- `AlbumAutoLayout.candidates` / `build`: las partes de cada fila o columna salen de la proporción de cada foto (galería justificada), así que dos columnas vecinas cortan a alturas que casi nunca coinciden. `AlbumPrintRatios.solve` hace lo mismo con las proporciones de copia.
+- Al arrastrar guías ya hay imán (`AlbumFree`, guías), pero en el reparto no.
+
+### 4. Decisiones
+- **La medida**: `AlbumSpec.alignMM` (opcional) y `alignToleranceMM`, que vale esa medida o el 4 % del alto de la página. Los álbumes y tipos de antes no la tienen y usan el 4 %. En el formulario del tipo y en «Ajustes del álbum» hay un campo «Alinear cortes» (0-40 mm) con «Por defecto». Cambiarla reparte de nuevo los pliegos sin candado.
+- **`AlbumSpreadLayout.aligningCuts`** (`AlbumAlignment.swift`):
+  - busca parejas de guías de corte del mismo sentido, una al lado de la otra (sus tramos no se pisan, así que no son de la misma fila o columna), a más de 0,3 mm y a menos de la medida;
+  - las lleva a la mitad, o a donde está la otra si solo una se puede mover, con el mismo mover guías de siempre;
+  - si una no llega (su tope por el mínimo de casilla) o una foto pasaría a una casilla de la orientación contraria, la aleja hasta la medida;
+  - vale de página a página, porque las guías de las dos páginas se comparan juntas;
+  - nunca mueve la línea de un ⅓-⅔ ni toca los pliegos libres.
+- **Dónde se aplica**:
+  - en `Planner.finish`, por donde salen todas las composiciones del reparto, las otras composiciones, la división y `composed`/`emptyLayouts`, antes de quitar las repetidas;
+  - en `pageOptions`, dentro de la página;
+  - en la plantilla de álbum (`AlbumTemplate.apply`);
+  - en la app, al poner otra composición en una página, «Ajustar a las fotos», plantillas de collage y propias, con `movable` solo en la página que cambia, que se alinea a la otra sin tocarla.
+- **Con «mantener las proporciones», la alineación manda**: alguna casilla puede quedar a unos milímetros de su proporción exacta.
+- **Comprobado**:
+  - tests: alinea a 5 mm y no a 30, de página a página, solo la página que se puede mover, la medida es del álbum, y un reparto de 30 fotos variadas no deja ningún par casi alineado;
+  - captura de todo el álbum de muestra, con los cortes vecinos alineados;
+  - los tests de antes siguen pasando.
+
+### 5. Alternativas descartadas
+- **Evitar las composiciones con cortes casi alineados sin tocar las medidas**: descartado por el usuario.
+- **Una medida fija en mm**: el usuario la quiso proporcional y editable.
+
+### 6. Pendiente de comprobar
+- A mano: cambiar la medida en el tipo o en «Ajustes del álbum» y repartir.
+- El test del ritmo «el ruido sin ritmo no se considera fiable» (`RhythmTests`) falló una vez y pasó tres veces seguidas: genera ruido sin semilla fija y a veces sale algo parecido a un ritmo. No tiene que ver con esto; convendría fijarle la semilla.
+
+## 2026-11-29 — Botones en la fila del pliego para fijar las pastillas
+
+### 1. La petición tal como se ha entendido
+«En esta zona de la barra pon botones de información del pliego y páginas (si están divididas) que al pulsar abran la misma pastilla que al posicionarse con el cursor». *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumView.spreadRow`, `AlbumPagePills` (cómo se elige la pastilla que se ve).
+
+### 4. Decisiones
+- **En el hueco central de la fila del pliego**, unos botones con las partes del pliego (`AlbumPagePills.zones`):
+  - con dos páginas o en ⅓-⅔, «Página izquierda / Pliego entero / Página derecha» o «Parte izquierda / … / Parte derecha»;
+  - si el pliego cruza el lomo o es libre, solo «Pliego entero»;
+  - en un pliego de una página, solo esa página.
+- **Al pulsar uno**, su pastilla queda fija (`AlbumWorkspace.pinnedPill`) con su marco, sin pasar el ratón. El botón se ve en rojo. Se quita al pulsarlo otra vez o al cambiar de pliego, y si esa parte deja de existir (por ejemplo, el pliego pasa a cruzar el lomo) se ignora.
+- Con una pastilla fijada, manda esa sobre la del ratón.
+- Comprobado con captura (gancho `album.pin=left`).
+
+### 5. Alternativas descartadas
+- Que pasar el ratón por los botones también enseñe la pastilla: se pidió al pulsar.
+
+### 6. Pendiente de comprobar
+- A mano: fijar y quitar, y que al cambiar de pliego se quite.
+
+## 2026-11-29 — Cambiar las fotos de una página no recompone la otra
+
+### 1. La petición tal como se ha entendido
+«Si tengo esto, y elimino una foto de la página derecha… me cambia la distribución de la página izquierda, ¿por qué?». *(Arreglo claro, hecho directamente.)*
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumWorkspace.setPageCount` → `setPhotoCount(_:forSpread:leftCount:)`: a mano compone el pliego entero (`composed`) y en automático lo reparte (`solveRun` con `ranked(… leftCount:)`), que elige la mejor composición de las dos páginas juntas.
+
+### 4. Decisiones
+- **La causa**: pedir otro número de fotos en una página rehacía las dos páginas, aunque la otra tuviera exactamente las mismas fotos.
+- **`AlbumSpreadLayout.keepingUnchangedSides(from:spec:division:info:)`**: tras recomponer, la página (o parte de un ⅓-⅔) que sigue con las mismas fotos en el mismo orden recupera su composición y su encuadre de antes. La otra alinea sus cortes con ella (`aligningCuts` con `movable` solo en la que cambia).
+- **Se aplica** en el reparto cuando el pliego tiene fotos pedidas por página, y a mano en `setPhotoCount` con `leftCount`.
+- **Si cambian las dos** (subir la izquierda hace pasar una foto de la derecha a la izquierda), se recomponen las dos, porque no hay otra.
+- Test: la derecha de 3 a 2 deja la izquierda igual casilla por casilla, en automático y a mano.
+
+### 5. Alternativas descartadas
+- Recomponer solo la página con el «−» sin pasar por el reparto: en automático la foto que sobra tiene que correr a los siguientes pliegos, y eso lo hace el reparto.
+
+### 6. Pendiente de comprobar
+- A mano: quitar y poner fotos en una página y que la otra no cambie.
+
+## 2026-11-29 — Publicar la versión 3.38.0
+
+### 1. La petición tal como se ha entendido
+«ok, commit, push y release» con los cortes alineados, los botones de las pastillas y que cambiar una página no toque la otra.
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `CHANGELOG.md`, `README.md`, `project.yml` y `CaobaCore.swift`.
+
+### 4. Decisiones
+- Versión 3.38.0, una menor (funciones nuevas), con tres puntos en el CHANGELOG y uno en el README. Se publica desde `main`; la rama `editor-pastillas` se pone al día.
+
+### 5. Alternativas descartadas
+- Ninguna.
+
+### 6. Pendiente de comprobar
+- Nada.

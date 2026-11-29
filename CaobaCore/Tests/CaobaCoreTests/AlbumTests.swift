@@ -1694,4 +1694,98 @@ final class AlbumTests: XCTestCase {
         // A automática, igual.
         XCTAssertEqual(pages.converted(to: nil, spec: spec), pages)
     }
+
+    // MARK: - Cortes casi alineados
+
+    /// Una página con dos columnas, cada una con dos fotos en filas, cortadas a estas alturas (en
+    /// tantos por uno del alto de la columna).
+    private func twoColumns(_ left: Double, _ right: Double) -> AlbumBlock {
+        func column(_ cut: Double) -> AlbumNode {
+            .split(axis: .rows, fractions: [cut, 1 - cut], children: [.cell(AlbumCell(photo: nil)), .cell(AlbumCell(photo: nil))])
+        }
+        return AlbumBlock(node: .split(axis: .columns, fractions: [1, 1], children: [column(left), column(right)]))
+    }
+
+    /// Alturas de los cortes horizontales (mm), de izquierda a derecha.
+    private func horizontalCuts(_ layout: AlbumSpreadLayout) -> [Double] {
+        layout.guides(spec).filter { $0.axis == .rows }.sorted { $0.span.lowerBound < $1.span.lowerBound }.map(\.position)
+    }
+
+    func testNearlyAlignedCutsAreAligned() {
+        XCTAssertEqual(spec.alignToleranceMM, 12, accuracy: 0.001, "un 4 % de 300 mm")
+        // Cortes a unos 5 mm: se alinean.
+        let near = AlbumSpreadLayout.pages(left: twoColumns(0.5, 0.52), right: nil)
+        let cuts = horizontalCuts(near.aligningCuts(spec, tolerance: spec.alignToleranceMM))
+        XCTAssertEqual(cuts.count, 2)
+        XCTAssertEqual(cuts[0], cuts[1], accuracy: 0.01)
+        // A unos 30 mm: se dejan, son a propósito.
+        let far = AlbumSpreadLayout.pages(left: twoColumns(0.4, 0.5), right: nil)
+        XCTAssertEqual(horizontalCuts(far.aligningCuts(spec, tolerance: spec.alignToleranceMM)), horizontalCuts(far))
+    }
+
+    func testCutsAlignFromPageToPageAndOnlyTheMovablePage() {
+        func page(_ cut: Double) -> AlbumBlock {
+            AlbumBlock(node: .split(axis: .rows, fractions: [cut, 1 - cut], children: [.cell(AlbumCell(photo: nil)), .cell(AlbumCell(photo: nil))]))
+        }
+        let layout = AlbumSpreadLayout.pages(left: page(0.5), right: page(0.53))
+        // De una página a la otra.
+        let both = horizontalCuts(layout.aligningCuts(spec, tolerance: spec.alignToleranceMM))
+        XCTAssertEqual(both[0], both[1], accuracy: 0.01)
+        // Solo la derecha se mueve: la izquierda se queda donde estaba.
+        let before = horizontalCuts(layout)
+        let right = horizontalCuts(layout.aligningCuts(spec, tolerance: spec.alignToleranceMM, movable: [.right]))
+        XCTAssertEqual(right[0], before[0], accuracy: 0.01)
+        XCTAssertEqual(right[1], before[0], accuracy: 0.01)
+    }
+
+    func testAlignToleranceIsAnAlbumSetting() throws {
+        var custom = spec
+        custom.alignMM = 3
+        // Con 3 mm, unos 5 mm ya no se alinean.
+        let near = AlbumSpreadLayout.pages(left: twoColumns(0.5, 0.52), right: nil)
+        XCTAssertEqual(horizontalCuts(near.aligningCuts(custom, tolerance: custom.alignToleranceMM)), horizontalCuts(near))
+        // Se guarda; los de antes, sin ella, usan el 4 %.
+        let data = try JSONEncoder().encode(custom)
+        XCTAssertEqual(try JSONDecoder().decode(AlbumSpec.self, from: data).alignMM, 3)
+        XCTAssertNil(try JSONDecoder().decode(AlbumSpec.self, from: JSONEncoder().encode(spec)).alignMM)
+    }
+
+    func testRedistributeLeavesNoNearlyAlignedCuts() {
+        // Muchas fotos de proporciones variadas: ningún pliego con dos cortes a menos de la medida.
+        let names = (0..<30).map { "p\($0).jpg" }
+        var doc = AlbumDocument(typeName: "Prueba", spec: spec, photos: names)
+        for (i, name) in names.enumerated() {
+            doc.info[name] = AlbumPhotoInfo(aspect: [1.5, 0.67, 1.33, 0.8, 1.0][i % 5], captureDate: start.addingTimeInterval(Double(i) * 60), faces: [])
+        }
+        for spread in AlbumAutoLayout.redistribute(doc) {
+            let guides = spread.layout.guides(spec).filter { if case .split = $0.kind { return true }; return false }
+            for (i, a) in guides.enumerated() {
+                for b in guides[(i + 1)...] where a.axis == b.axis
+                    && (a.span.upperBound <= b.span.lowerBound + 0.5 || b.span.upperBound <= a.span.lowerBound + 0.5) {
+                    let d = abs(a.position - b.position)
+                    XCTAssertFalse(d > 0.3 && d < spec.alignToleranceMM - 0.01, "cortes casi alineados a \(d) mm")
+                }
+            }
+        }
+    }
+
+    func testChangingOnePageKeepsTheOther() throws {
+        var doc = spreadDocument(24)
+        // Un pliego con 3 a la izquierda y 3 a la derecha.
+        doc.spreads[1].manualCount = 6
+        doc.spreads[1].leftCount = 3
+        doc.spreads = AlbumAutoLayout.redistribute(doc, from: 1)
+        guard case .pages(let left?, _) = doc.spreads[1].layout else { return XCTFail("página a página") }
+        // La derecha pasa a 2: la izquierda (mismas fotos) se queda igual, casilla por casilla.
+        doc.spreads[1].manualCount = 5
+        let after = AlbumAutoLayout.redistribute(doc, from: 1)
+        guard case .pages(let newLeft?, let newRight?) = after[1].layout else { return XCTFail("página a página") }
+        XCTAssertEqual(newLeft, left)
+        XCTAssertEqual(newRight.cells.count, 2)
+        // A mano, igual: la que no cambia, como estaba.
+        let manual = AlbumAutoLayout.composed(Array(doc.spreads[1].photos.prefix(5)), cells: 5, document: doc, leftCount: 3)
+            .keepingUnchangedSides(from: doc.spreads[1].layout, spec: spec)
+        guard case .pages(let manualLeft?, _) = manual else { return XCTFail("página a página") }
+        XCTAssertEqual(manualLeft, left)
+    }
 }

@@ -91,6 +91,35 @@ extension AlbumSpreadLayout {
         return replacingPart(side, with: node, division: division, spec: spec)
     }
 
+    /// Tras cambiar las fotos de una página (o parte): las que siguen con las mismas fotos y en el
+    /// mismo orden que en `old` se quedan con su composición y su encuadre de antes; solo cambia la
+    /// otra, que alinea sus cortes con los de la que se queda.
+    public func keepingUnchangedSides(from old: AlbumSpreadLayout, spec: AlbumSpec, division: AlbumSpreadDivision? = nil,
+                                      info: [String: AlbumPhotoInfo] = [:]) -> AlbumSpreadLayout {
+        // Dos páginas.
+        if case .pages(let newLeft, let newRight) = self, case .pages(let oldLeft, let oldRight) = old {
+            let keepLeft = Self.samePhotos(newLeft?.cells, oldLeft?.cells)
+            let keepRight = Self.samePhotos(newRight?.cells, oldRight?.cells)
+            guard keepLeft != keepRight else { return keepLeft ? old : self }
+            let kept = AlbumSpreadLayout.pages(left: keepLeft ? oldLeft : newLeft, right: keepRight ? oldRight : newRight)
+            return kept.aligningCuts(spec, tolerance: spec.alignToleranceMM, info: info, movable: [keepLeft ? .right : .left])
+        }
+        // Dos partes de un ⅓-⅔ con la misma división.
+        if let division, division.isAsymmetric, let new = divisionParts, let before = old.divisionParts {
+            let keepLeft = Self.samePhotos(new.left.cells, before.left.cells)
+            let keepRight = Self.samePhotos(new.right.cells, before.right.cells)
+            guard keepLeft != keepRight else { return keepLeft ? old : self }
+            return .divided(division, left: keepLeft ? before.left : new.left, right: keepRight ? before.right : new.right, spec: spec)
+        }
+        return self
+    }
+
+    /// Las mismas fotos en el mismo orden (y alguna).
+    private static func samePhotos(_ a: [AlbumCell]?, _ b: [AlbumCell]?) -> Bool {
+        guard let a, let b, !a.isEmpty else { return false }
+        return a.map(\.photo) == b.map(\.photo)
+    }
+
     /// Si la composición cumple la división (para no tener que recomponer).
     public func fits(_ division: AlbumSpreadDivision?) -> Bool {
         switch division {

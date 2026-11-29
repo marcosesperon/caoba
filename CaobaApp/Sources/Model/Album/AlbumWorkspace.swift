@@ -35,6 +35,8 @@ final class AlbumWorkspace {
     var selectedCell: UUID?
     /// En el sitio del pliego en grande, la cuadrícula con todo el álbum.
     var showAllSpreads = false
+    /// Pastilla fijada desde los botones de la fila del pliego (se ve sin pasar el ratón).
+    var pinnedPill: AlbumPillZone?
     /// Casilla que el editor tiene que elegir (al ir a un aviso de la revisión); la borra al elegirla.
     var cellToSelect: UUID?
     /// Fotos que faltan por analizar (caras) en el álbum abierto.
@@ -173,6 +175,7 @@ final class AlbumWorkspace {
             || doc.spec.pageHeightMM != spec.pageHeightMM || doc.spec.safetyMM != spec.safetyMM || doc.spec.spineMM != spec.spineMM
             || doc.spec.singleFirstLast != spec.singleFirstLast || doc.spec.fullBleed != spec.fullBleed
             || doc.spec.keepPrintRatios != spec.keepPrintRatios
+            || doc.spec.alignToleranceMM != spec.alignToleranceMM
         doc.spec = spec
         // A mano, el cambio espera al siguiente reparto.
         if relayout && isManual { doc.pendingLayout = true }
@@ -901,6 +904,11 @@ final class AlbumWorkspace {
             let photos = spread.photos
             doc.spreads[index].layout = AlbumAutoLayout.composed(photos, cells: count, document: doc, keeping: spread,
                                                                  side: doc.singleSide(ofSpread: index), leftCount: leftCount, division: spread.division)
+            // Pedido por página: la página que sigue con las mismas fotos se queda como estaba.
+            if leftCount != nil {
+                doc.spreads[index].layout = doc.spreads[index].layout.keepingUnchangedSides(
+                    from: spread.layout, spec: doc.spec.forSpread(spread), division: spread.division, info: doc.info)
+            }
             doc.spreads[index].manualCount = nil
             doc.spreads[index].locked = true
             if photos.count > count { doc.pendingLayout = true }
@@ -954,6 +962,20 @@ final class AlbumWorkspace {
         }
         guard case .pages(let left, let right) = spread.layout else { return nil }
         return (left?.cells.count ?? 0, right?.cells.count ?? 0)
+    }
+
+    /// Los cortes casi alineados de un pliego, alineados. Con `place` (una página), solo se mueven
+    /// los de esa página, que se alinean a los de la otra; la otra no se toca.
+    private func aligned(_ layout: AlbumSpreadLayout, place: AlbumBlockPlace?, in spread: AlbumSpread, spec: AlbumSpec) -> AlbumSpreadLayout {
+        let movable: Set<AlbumBlockPlace>? = place.flatMap { $0 == .full || spread.division?.isAsymmetric == true ? nil : [$0] }
+        return layout.aligningCuts(spec, tolerance: spec.alignToleranceMM, info: document?.info ?? [:],
+                                   movable: movable, division: spread.division)
+    }
+
+    /// Lo mismo, para la pieza `index` (no hace nada en la portada).
+    private func alignedPiece(_ layout: AlbumSpreadLayout, place: AlbumBlockPlace, index: Int) -> AlbumSpreadLayout {
+        guard index != AlbumExport.coverIndex, let spread = piece(index), let spec = spec(ofPiece: index) else { return layout }
+        return aligned(layout, place: place, in: spread, spec: spec)
     }
 
     /// Lo que hay en un lado del pliego: su página o, en ⅓-⅔ y ⅔-⅓, su parte.
@@ -1031,7 +1053,8 @@ final class AlbumWorkspace {
     func setPage(_ block: AlbumBlock, side: AlbumPageSide, forSpread index: Int) {
         guard let spread = piece(index), let spec = spec(ofPiece: index),
               let layout = replacingSide(side, with: block, in: spread, spec: spec) else { return }
-        setLayout(layout, forSpread: index, action: L("Otra composición de la página"))
+        setLayout(aligned(layout, place: side == .left ? .left : .right, in: spread, spec: spec), forSpread: index,
+                  action: L("Otra composición de la página"))
     }
 
     /// Composiciones del pliego que cruzan el lomo, de mejor a peor.
@@ -1616,7 +1639,7 @@ final class AlbumWorkspace {
             result = spread.layout.fittingPart(place == .left ? .left : .right, division: division,
                                                aspect: { doc.info[$0]?.aspect }, spec: spec)
         }
-        setLayout(result, forSpread: index, action: L("Ajustar a las fotos"))
+        setLayout(aligned(result, place: place, in: spread, spec: spec), forSpread: index, action: L("Ajustar a las fotos"))
     }
 
     /// Aplica una plantilla de collage a una página o al pliego entero, con sus fotos en orden.
@@ -1635,16 +1658,18 @@ final class AlbumWorkspace {
             guard let current = sideBlock(side, of: spread),
                   let result = replacingSide(side, with: AlbumBlock(node: template.node(with: current.cells.compactMap(\.photo))), in: spread, spec: spec)
             else { return }
-            setLayout(result, forSpread: index, action: L("Plantilla"))
+            setLayout(aligned(result, place: place, in: spread, spec: spec), forSpread: index, action: L("Plantilla"))
             return
         }
         switch (place, layout) {
         case (.full, _):
-            setLayout(.full(block(layout.cells.compactMap(\.photo), true)), forSpread: index, action: L("Plantilla"))
+            setLayout(alignedPiece(.full(block(layout.cells.compactMap(\.photo), true)), place: .full, index: index), forSpread: index, action: L("Plantilla"))
         case (.left, .pages(let left, let right)):
-            setLayout(.pages(left: block(left?.cells.compactMap(\.photo) ?? [], false), right: right), forSpread: index, action: L("Plantilla"))
+            setLayout(alignedPiece(.pages(left: block(left?.cells.compactMap(\.photo) ?? [], false), right: right), place: .left, index: index),
+                      forSpread: index, action: L("Plantilla"))
         case (.right, .pages(let left, let right)):
-            setLayout(.pages(left: left, right: block(right?.cells.compactMap(\.photo) ?? [], false)), forSpread: index, action: L("Plantilla"))
+            setLayout(alignedPiece(.pages(left: left, right: block(right?.cells.compactMap(\.photo) ?? [], false)), place: .right, index: index),
+                      forSpread: index, action: L("Plantilla"))
         default:
             break
         }
@@ -1716,6 +1741,9 @@ final class AlbumWorkspace {
         default:
             return
         }
+        // Los cortes casi alineados, alineados (solo en la parte que cambia).
+        doc.spreads[index].layout = aligned(doc.spreads[index].layout, place: place, in: doc.spreads[index],
+                                            spec: doc.spec.forSpread(doc.spreads[index]))
         // Separación y sangre de la plantilla (si coinciden con las del álbum, nada aparte).
         doc.spreads[index].fullBleed = template.fullBleed == doc.spec.fullBleed ? nil : template.fullBleed
         doc.spreads[index].gapMM = template.gapMM == doc.spec.gapMM ? nil : template.gapMM

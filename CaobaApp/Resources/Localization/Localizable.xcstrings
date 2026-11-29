@@ -1,6 +1,46 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Pastillas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pills"
+          }
+        }
+      }
+    },
+    "Deja a la vista la pastilla de esa página o del pliego entero, la misma que sale al pasar el ratón" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keeps that page's or the whole spread's pill in view, the same one that appears on hover"
+          }
+        }
+      }
+    },
+    "Alinear cortes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Align cuts"
+          }
+        }
+      }
+    },
+    "Dos cortes entre casillas a menos de esto se alinean al repartir y al cambiar de composición, para que no queden desplazados por unos milímetros. Por defecto, un 4 % del alto de la página." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two cuts between cells closer than this are aligned when laying out and changing layouts, so they're not off by a few millimetres. By default, 4% of the page height."
+          }
+        }
+      }
+    },
     "Cómo se divide el pliego: automática, hoja entera, dos páginas, o un tercio y dos tercios. Se conserva la composición de ahora si se puede" : {
       "localizations" : {
         "en" : {

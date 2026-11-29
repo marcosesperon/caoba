@@ -60,7 +60,9 @@ struct AlbumPagePills: View {
         case "spine": .spine
         default: nil
         }
-        if let zone = templatesFor ?? forced ?? hoveredZone {
+        // La fijada desde la fila del pliego manda (si esa parte existe en el pliego); si no, la del ratón.
+        let pinned = album.pinnedPill.flatMap { Self.zones(of: spread, glued: glued).contains($0) ? $0 : nil }
+        if let zone = templatesFor ?? forced ?? pinned ?? hoveredZone {
             // La parte a la que afecta, marcada: un marco rojo fino y un velo muy suave.
             let area = area(of: zone)
             Rectangle()
@@ -75,6 +77,15 @@ struct AlbumPagePills: View {
                 .position(position(of: zone))
                 .onChange(of: hover) { shownZone = hoveredZone }
         }
+    }
+
+    /// Las partes con pastilla de un pliego: sus dos páginas (o partes de un ⅓-⅔) y el pliego
+    /// entero; si cruza el lomo o es libre, solo el pliego entero; si es de una página, solo esa.
+    static func zones(of spread: AlbumSpread, glued: AlbumPageSide?) -> [AlbumPillZone] {
+        if let glued { return [.page(glued == .left ? .right : .left)] }
+        let asymmetric = spread.division?.isAsymmetric == true && spread.layout.divisionParts != nil
+        if case .pages = spread.layout { return [.page(.left), .spine, .page(.right)] }
+        return asymmetric ? [.page(.left), .spine, .page(.right)] : [.spine]
     }
 
     /// La pastilla que toca con el ratón donde está: la que ya se ve si está encima de ella; si no,
