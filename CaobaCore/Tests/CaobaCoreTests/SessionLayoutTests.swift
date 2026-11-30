@@ -157,6 +157,10 @@ struct SessionLayoutTests {
         #expect(read.rootPath == "/Fotos")
         #expect(read.outputs[.processor] == "Web")
         #expect(read.outputs[.collage] == "Collages")
+        // La carpeta de álbumes por defecto es «ALBUMES»; quien guardó «Álbum» la conserva.
+        #expect(read.outputs[.album] == "ALBUMES")
+        let saved = Data(#"{"rootPath":"/Fotos","outputs":{"album":"Álbum"}}"#.utf8)
+        #expect(try JSONDecoder().decode(SessionLayout.self, from: saved).outputs[.album] == "Álbum")
         #expect(read.subfolders == ["RAW", "JPG", "Lightroom"])
         #expect(read.renamerPreset == nil)
     }

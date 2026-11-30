@@ -2,6 +2,13 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.45.0 — 2026-11-30
+
+- **Carpeta «ALBUMES»** por defecto para los álbumes de cada sesión (Ajustes › Sesiones). Si tus ajustes no tenían una puesta, revisa allí la carpeta de álbumes: las carpetas «Álbum» que ya tengas no se mueven.
+- **El análisis de caras del álbum termina siempre**: antes se podía quedar en «Analizando caras» sin acabar y el reparto no las tenía en cuenta.
+- **Ayuda de «Con candado»** al día: el candado solo lo pones y lo quitas tú.
+- **Web nueva**: cabecera centrada, capturas nuevas y subpasos con detalle para Slideshow, Collage y Álbum.
+
 ## 3.44.0 — 2026-11-30
 
 - **El número de pliegos fijo se respeta siempre**: si las fotos no caben, entran las primeras y las demás se quedan fuera del álbum, con un aviso. Antes el álbum crecía con los pliegos que hicieran falta.

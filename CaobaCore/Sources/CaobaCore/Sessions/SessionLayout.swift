@@ -92,8 +92,9 @@ public struct SessionLayout: Sendable, Equatable, Codable {
         .collage: "Collages",
         .slideshow: "{fecha_sesion} {sesion} - Slideshow",
         .contactSheet: "{fecha_sesion} {sesion} - Contact Sheet",
-        // Carpeta con un álbum por subcarpeta (su fichero y sus pliegos exportados).
-        .album: "Álbum",
+        // Carpeta con un álbum por subcarpeta (su fichero y sus pliegos exportados). Antes era
+        // «Álbum»: los ajustes ya guardados la conservan.
+        .album: "ALBUMES",
     ]
 
     public init() {}

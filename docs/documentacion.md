@@ -129,6 +129,34 @@ Capturas y estados usados:
 | `settings-sessions` | `--state demo.settings=1 --state settings.tab=sessions` (sale la ventana de Ajustes, 1040×1296) |
 | `windows` | Montaje de dos ventanas (añadida en la v3.28): `-caoba.windows <[WindowSeed] en hex>` con «Familia Ortega» en Collage y «Alex & Sofía» en Slideshow, y `--state windows.restore=1 --state capture.windows=1 --state slideshow.queue=1 --state collage.autocompose=content`. Salen `<png>-1.png` y `-2.png` (la segunda con la hoja «Codificando vídeo…»), que se juntan escalonadas y con sombra en un lienzo transparente de 2880×1800 con un script de CoreGraphics. |
 
+**Batería de capturas de la web (30-11-2026, v3.44).** Todas con la sesión real `Escritorio/CAOBA/2026-06-30 UN PASEO CON SAM` (67 JPG), en modo oscuro y a 1440×900.
+
+- **Arranque:** `open -n CAOBA.app --args -caoba.appearance dark --window 1440x900 --state "session.activate=<sesión>" --folder <sesión>/JPG --module <id> … --delay N --screenshot <png>`. Un script cierra la instancia de prueba si no se cierra sola y hace `defaults import` de la copia de las preferencias después de cada captura.
+- **Lo que queda en la sesión:**
+  - el montaje del Slideshow (`JPG/.caoba`), con el título «Un paseo con Sam» y dos pistas copiadas en `MUSICA/`. La música no puede estar en Descargas: macOS pide permiso y, mientras el aviso está abierto, las capturas no salen;
+  - el álbum «Sam», en `ALBUMES/Sam`, de 10 pliegos;
+  - la secuencia de collages.
+- **Estados nuevos:**
+  - `text.title` y `text.subtitle`: textos del título de `text.demo`, que ahora espera a que se lea la carpeta;
+  - `album.demoName`: nombre del álbum de muestra;
+  - `album.relayout=1`: «Repartir» al acabar el análisis de caras.
+- **Descargar tarjeta:** imagen FAT32 «EOS_R6» con 24 fotos repartidas en tres días, montada de solo lectura, con `-caoba.dev.recoveryDiskImages YES -caoba.cardImport.groups '(jpeg)'`. Antes hubo que desconectar las DMG del actualizador que seguían conectadas (`$TMPDIR/caoba/*.dmg`), porque salían en la lista.
+- **Recuperar fotos:** `recup_dir.1` y `recup_dir.2` con 24 clones (4 en HEIC).
+- **Shutter Count:** `Escritorio/CAOBA/8016365993.cr3`.
+- **Varias ventanas:** `-caoba.windows` con el álbum de SAM y Shutter Count sin sesión. Las dos ventanas se juntan al 76 % con sombra, con un script de CoreGraphics.
+
+| Subpaso | Arranque |
+| --- | --- |
+| `slideshow-video`, `slideshow-music` | `--state slideshow.tab=video` / `music` |
+| `slideshow-photo`, `slideshow-text` | `--state slideshow.select=photo` / `text` |
+| `collage-templates` | `--state collage.tab=random --state collage.photos=3` |
+| `collage-compose` | `--state collage.compose=content --state capture.sheets=1` |
+| `collage-editor` | `--state collage.autocompose=content --state collage.editor=1 --state capture.sheets=1` |
+| `collage-carousel` | `--state collage.tab=carousel --state carousel.compose=1` |
+| `album-types` | `--state demo.settings=1 --state settings.tab=albums` (ventana de Ajustes, vertical) |
+| `album-grid`, `album-edit` | `--state album.grid=1` / `--state album.spread=5 --state album.select=2` |
+| `album-options`, `album-review` | `--state album.options=1` / `album.review=1`, con `capture.sheets=1` |
+
 Las capturas de la landing están en `assets/screenshots/` a tamaño real (2880×1800) en PNG y WebP: la página usa `<picture>` con WebP y PNG de respaldo, los enlaces a la imagen completa y la imagen social (`og:image`) van en PNG.
 
 ### La web: «Lo que hace», paso a paso
@@ -138,6 +166,10 @@ La sección `#modulos` de `index.html` enseña las funcionalidades **una a una c
 Cada paso es un `<article class="step" id="…">` con todo lo suyo dentro: su captura (`<a class="shot">`, con `portrait` si es vertical), el número, el título, una frase y como mucho 3 puntos, en español e inglés. El índice y el escenario de la derecha **no se escriben a mano**: el JS del final los monta copiando los títulos y las capturas de los pasos, así cada funcionalidad se escribe en un solo sitio. El paso activo es el último cuyo principio ha pasado la mitad de la pantalla (se mira al hacer scroll, una vez por fotograma) y se marca con la clase `on` en el texto, la captura y el índice.
 
 Sin JS, en pantallas estrechas (móvil) o con la ventana de menos de 900 px, no hay índice ni escenario: cada paso enseña su propia captura encima del texto, uno debajo de otro. Con «Reducir movimiento» las capturas cambian sin fundido.
+
+**Subpasos** (2026-11-30): los módulos más potentes (Slideshow, Collage y Álbum) llevan detrás de su paso 4 o 5 `<article class="step sub">` con número con punto (`01.1`, `03.4`…), su captura y su texto. Son pasos como los demás (cambian la captura del escenario al pasar), con el título algo más pequeño y una raya a la izquierda; en el índice salen sangrados (`li.sub`, lo pone el JS al ver la clase `sub`).
+
+**Cabecera** (2026-11-30): el bloque del principio (título, texto, botones y versión) va centrado; ya no lleva las tarjetas de la derecha (25 fps, 1049 plantillas).
 
 **Añadir una funcionalidad:** copiar un `<article class="step">` en su sitio dentro de `.seq-steps` con un `id` nuevo (sirve de ancla para el índice) y su captura; si abre grupo nuevo, poner antes un `<p class="group">` con dos `span` (el nombre y el `small` de explicación). Nada más: índice y escenario salen solos.
 

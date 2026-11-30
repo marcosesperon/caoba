@@ -8182,3 +8182,78 @@ Se encontraron tres causas:
 
 ### 6. Pendiente de comprobar
 - Con listas largas (cientos de fotos), que el segundo `scrollTo` llegue siempre.
+
+## 2026-11-30 — Carpeta «ALBUMES», web con subpasos y capturas nuevas con «UN PASEO CON SAM»
+
+### 1. La petición tal como se ha entendido
+*(confirmada: el usuario contestó con el RAW que usar, `/Users/marcosesperon/Desktop/CAOBA/8016365993.cr3`)*
+
+1. **Carpeta de álbumes por defecto: «ALBUMES».** Solo cambia el valor por defecto (`SessionLayout.defaultOutputs[.album]` y la carpeta de reserva de `AlbumWorkspace`). Lo usan las instalaciones nuevas y «Restablecer» en Ajustes › Sesiones. Los ajustes ya guardados y las carpetas «Álbum» que ya existen no se tocan.
+2. **`README.md`:** al día con lo último (álbum: pliegos fijos, fotos por pliego, forma de la foto, carpeta ALBUMES…).
+3. **`index.html`, cabecera:** el bloque principal (título CAOBA, texto, botones y versión) va centrado y desaparecen las dos tarjetas de la derecha («Slideshow 25 fps · H.264» y «Collage 1049 plantillas»).
+4. **`index.html`, «Lo que hace»:** Slideshow, Collage y Álbum llevan detrás de su paso principal 3 o 4 subpasos (03.1, 03.2…). Cada subpaso:
+   - tiene su texto, en español y en inglés, y su captura;
+   - cambia la captura fija de la derecha al pasar con el scroll;
+   - sale sangrado en el índice de la izquierda, bajo su módulo.
+
+   Sin JS o en móvil se ven uno debajo de otro, como los demás. Los otros módulos quedan como están.
+5. **Todas las capturas, nuevas**, con la sesión «2026-06-30 UN PASEO CON SAM» (67 JPG):
+   - las de la web y la social (`og`);
+   - las de los subpasos;
+   - el montaje de varias ventanas.
+
+   El usuario tiene permiso para publicarlas. Se trabaja **en la sesión real** del Escritorio (`Escritorio/CAOBA/2026-06-30 UN PASEO CON SAM`): se quedan ahí el slideshow, los collages, el álbum y lo demás que se cree. Las preferencias se restauran al acabar.
+   - Tarjeta y Recuperar fotos: con imágenes y carpetas temporales hechas con fotos de esta sesión.
+   - Shutter Count: con un RAW con contador, que la sesión no tiene (su carpeta RAW está vacía).
+   - PNG y WebP como siempre.
+
+### 2. Preguntas y respuestas
+- **Petición:** «en ajustes, la subcarpeta de los albumes que se llame "ALBUMES" por defecto / actualiza el md y el index. en el index: cabecera centrada y sin las pildoras de la derecha [captura con las dos tarjetas tachadas]; en el bloque de lo que hace, en aquellas funcionalidades que son mas potentes, añade un subnivel mas de pasos con informacion y captura de pantalla / regenera todas las capturas, usa siempre la sesion "UN PASEO CON SAM"».
+- **¿Hasta dónde llega «ALBUMES»?** «Solo el valor por defecto». Descartados: cambiar también a quien tenía «Álbum» y renombrar las carpetas.
+- **¿Qué funcionalidades llevan subpasos?** Slideshow, Collage y Álbum. Descartados: Descargar tarjeta, Procesado y Metadatos.
+- **¿Cómo encajan los subpasos?** Como pasos propios con scroll. Descartado: un desplegable dentro del paso.
+- **¿Hay permiso para publicar las fotos de esa sesión?** «Sí, tengo permiso».
+- **¿Dónde se monta lo de las capturas?** «En la sesión real». Descartado: una copia temporal.
+- **¿Qué RAW se usa para Shutter Count?** `/Users/marcosesperon/Desktop/CAOBA/8016365993.cr3`.
+
+### 3. Fuentes analizadas
+- `SessionLayout.defaultOutputs`.
+- `AlbumWorkspace.folderChanged`.
+- `index.html`: cabecera, `#modulos` y el JS de la secuencia.
+- `docs/documentacion.md`: «Capturas» y «La web».
+- `README.md`.
+- `assets/screenshots/`.
+
+### 4. Decisiones
+- Plan aprobado («dale»).
+- **ALBUMES:**
+  - `SessionLayout.defaultOutputs[.album] = "ALBUMES"`, con test: por defecto ALBUMES, y quien tenía «Álbum» guardado lo conserva;
+  - la carpeta de reserva de `AlbumWorkspace` también pasa a ALBUMES.
+  - **Ojo:** los ajustes de sesiones que no tenían guardada la carpeta de álbumes (como los del usuario, guardados antes de que existiera) pasan a usar ALBUMES. Sus carpetas «Álbum» dejan de verse hasta renombrarlas o poner «Álbum» en Ajustes.
+- **Web:**
+  - cabecera centrada y sin `.side`;
+  - 13 `article.step.sub`: Slideshow 01.1-01.4, Collage 02.1-02.4 y Álbum 03.1-03.5;
+  - `li.sub` en el índice;
+  - textos al día: álbum, varias ventanas y los `alt`.
+- **Capturas:** las 18 de antes y las 13 nuevas, con SAM; el procedimiento está en `docs/documentacion.md`.
+- **Arreglos encontrados al hacer las capturas:**
+  - **Análisis de caras del álbum que no terminaba.** `folderChanged` cancelaba el análisis al volver a leer la misma carpeta y salía sin arrancarlo («Analizando caras: faltan 67» para siempre). Ahora solo se cancela al cambiar de carpeta de álbumes.
+  - **Ayuda de «Con candado».** Seguía diciendo «Se pone solo al retocarlo a mano»; ahora dice «Solo lo pones y lo quitas tú».
+- **Estados de arranque nuevos:**
+  - `text.title` y `text.subtitle`; `text.demo` ahora espera a que se lea la carpeta, porque si no la configuración pisaba los textos;
+  - `album.demoName`;
+  - `album.relayout`.
+- **En la sesión real quedan:**
+  - `JPG/.caoba`, con el título y la música;
+  - `MUSICA/`, con dos mp3 copiados de Descargas;
+  - `ALBUMES/Sam`.
+
+### 5. Alternativas descartadas
+- **Copia temporal de la sesión:** el usuario prefirió la sesión real.
+- **Música en Descargas:** macOS pide permiso y bloquea las capturas mientras el aviso está abierto.
+- **Varias ventanas con dos sesiones:** solo hay una sesión de muestra. La segunda ventana es Shutter Count, sin sesión.
+
+### 6. Pendiente de comprobar
+- **DMG del actualizador:** seguían conectadas 10 de `$TMPDIR/caoba` (CAOBA 3.28-3.44). Parece que el actualizador no las desconecta al terminar; se desconectaron a mano para la captura de la tarjeta.
+- **Simulador de iOS:** la imagen «iOS 27.0 Simulator» sigue saliendo en la lista de tarjetas con `recoveryDiskImages`.
+- **Revisión en el navegador:** que el usuario revise la web en local (subpasos y cabecera) antes de publicar.

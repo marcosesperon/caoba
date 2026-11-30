@@ -81,7 +81,7 @@
   @media (max-width: 720px) { .nav nav { display: none; } }
 
   /* ---------- Hero ---------- */
-  .hero { padding: clamp(56px, 10vw, 120px) 0 48px; position: relative; }
+  .hero { padding: clamp(56px, 10vw, 120px) 0 48px; position: relative; text-align: center; }
   /* Titular: letras claras con el rojo CAOBA subiendo en degradado desde abajo */
   .hero h1 {
     font-family: var(--display); font-weight: 900; line-height: .9; margin: 0;
@@ -89,30 +89,23 @@
     color: var(--ink);
     background: linear-gradient(to top, var(--accent) 0%, var(--accent) 22%, var(--ink) 68%);
     -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-    width: fit-content; padding-bottom: .05em;
+    width: fit-content; padding-bottom: .05em; margin-inline: auto;
   }
-  .hero .lede { max-width: 640px; font-size: clamp(20px, 2.4vw, 26px); line-height: 1.35; margin: 28px 0 0; }
+  .hero .lede { max-width: 720px; font-size: clamp(20px, 2.4vw, 26px); line-height: 1.35; margin: 28px auto 0; }
   .hero .lede strong { font-weight: 600; }
-  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; align-items: center; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; align-items: center; justify-content: center; }
   .btn { font-family: var(--mono); font-size: 14px; text-decoration: none; padding: 14px 22px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink); background: var(--surface); transition: transform .18s cubic-bezier(.25,.1,.25,1), background .18s; }
   .btn:hover { transform: translateY(-1px); }
   .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .btn.primary:hover { background: #b9141b; }
   .meta { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
-  .hero .side { position: absolute; right: 0; top: clamp(56px, 10vw, 120px); width: 300px; display: none; }
-  @media (min-width: 1000px) { .hero .side { display: block; } }
-  .side .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; transform: rotate(-2deg); }
-  .side .card + .card { margin-top: 12px; transform: rotate(1.5deg) translateX(18px); }
 
   /* Captura grande de la app bajo el hero: marco fino, sombra larga y fundido al fondo */
-  .hero-shot { margin: 56px 0 0; position: relative; }
+  .hero-shot { margin: 56px 0 0; position: relative; text-align: left; }
   .hero-shot a { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #0d0d0d; box-shadow: 0 30px 80px -30px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.04) inset; }
   .hero-shot img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; }
   .hero-shot figcaption { margin-top: 12px; font-family: var(--mono); font-size: 12px; color: var(--ink-3); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .hero-shot figcaption b { color: var(--ink-2); font-weight: 500; }
-  .side .label { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
-  .side .big { font-family: var(--display); font-weight: 700; font-size: 44px; line-height: 1; margin-top: 6px; }
-  .side .big small { font-size: 16px; color: var(--ink-2); font-family: var(--mono); margin-left: 6px; }
 
   /* Aparición escalonada al cargar */
   .reveal { opacity: 0; transform: translateY(14px); animation: rise .7s cubic-bezier(.25,.1,.25,1) forwards; }
@@ -148,6 +141,10 @@
   .shot img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; }
   .shot.portrait img { object-fit: contain; object-position: center; padding: 4% 0; }
   .step .shot { margin-bottom: 22px; }
+  /* Subpasos (03.1, 03.2…): el detalle de un módulo grande, con su captura; algo más pequeños */
+  .step.sub { padding-left: 18px; border-left: 2px solid var(--line); }
+  .step.sub h3 { font-size: clamp(22px, 2.4vw, 30px); }
+  .step.sub p { font-size: 17px; }
 
   @media (min-width: 901px) {
     .seq.js { display: grid; grid-template-columns: 170px minmax(280px, .78fr) 1.6fr; gap: 0 48px; align-items: start; }
@@ -174,6 +171,8 @@
     .seq-index a { display: block; padding: 3px 0 3px 12px; text-decoration: none; color: var(--ink-3); border-left: 2px solid var(--line); transition: color .3s, border-color .3s; }
     .seq-index a:hover { color: var(--ink); }
     .seq-index a.on { color: var(--ink); border-left-color: var(--accent); }
+    .seq-index li.sub a { padding-left: 24px; font-size: 11px; }
+    .seq.js .step.sub { min-height: 70vh; }
   }
   @media (max-width: 900px) { .seq-index, .seq-stage { display: none; } }
   @media (prefers-reduced-motion: reduce) {
@@ -253,16 +252,12 @@
       <a class="btn coffee" href="https://buymeacoffee.com/marcosesperon" target="_blank" rel="noopener"><svg class="cup" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M4 21h14"/><path d="M8 3.5v2M12 3.5v2"/></svg> <span lang-es>Invítame a un café</span><span lang-en>Buy me a coffee</span></a>
       <span class="meta" id="version-meta">macOS 14+ · Apple Silicon &amp; Intel</span>
     </div>
-    <aside class="side reveal" aria-hidden="true">
-      <div class="card"><div class="label">Slideshow</div><div class="big">25<small>fps · H.264</small></div></div>
-      <div class="card"><div class="label">Collage</div><div class="big">1049<small lang-es>plantillas</small><small lang-en>templates</small></div></div>
-    </aside>
     <figure class="hero-shot reveal">
       <a href="assets/screenshots/slideshow.png" target="_blank" rel="noopener">
-        <picture><source srcset="assets/screenshots/slideshow.webp" type="image/webp"><img src="assets/screenshots/slideshow.png" width="2880" height="1800" alt="CAOBA: módulo Slideshow de la sesión «Alex & Sofía», con el timeline de fotos y pistas de música" fetchpriority="high"></picture>
+        <picture><source srcset="assets/screenshots/slideshow.webp" type="image/webp"><img src="assets/screenshots/slideshow.png" width="2880" height="1800" alt="CAOBA: módulo Slideshow de la sesión «Un paseo con Sam», con el timeline de fotos, un título y la música" fetchpriority="high"></picture>
       </a>
       <figcaption>
-        <span><b>Slideshow</b> · <span lang-es>la sesión activa arriba; un título y dos pistas de música en el timeline</span><span lang-en>the active session on top; a title and two music tracks on the timeline</span></span>
+        <span><b>Slideshow</b> · <span lang-es>la sesión activa arriba; un título y la música en el timeline</span><span lang-en>the active session on top; a title and the music on the timeline</span></span>
         <span><span lang-es>modo oscuro</span><span lang-en>dark mode</span></span>
       </figcaption>
     </figure>
@@ -294,10 +289,10 @@
           </ul>
         </article>
         <article class="step" id="varias-ventanas">
-          <a class="shot" href="assets/screenshots/windows.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/windows.webp" type="image/webp"><img src="assets/screenshots/windows.png" width="2880" height="1800" loading="lazy" alt="Dos ventanas de CAOBA: Collage de la sesión «Familia Ortega» detrás y, delante, el vídeo de «Alex & Sofía» generándose"></picture></a>
+          <a class="shot" href="assets/screenshots/windows.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/windows.webp" type="image/webp"><img src="assets/screenshots/windows.png" width="2880" height="1800" loading="lazy" alt="Dos ventanas de CAOBA: el álbum de la sesión «Un paseo con Sam» detrás y, delante, Shutter Count sin sesión"></picture></a>
           <div class="n"><span lang-es>Varias ventanas</span><span lang-en>Multiple windows</span></div>
           <h3><span lang-es>Una ventana por sesión</span><span lang-en>One window per session</span></h3>
-          <p><span lang-es>Genera el vídeo de una boda mientras haces los collages de otra: cada ventana va con su sesión y a lo suyo.</span><span lang-en>Render one wedding’s video while you make another’s collages: each window has its own session and gets on with it.</span></p>
+          <p><span lang-es>Maqueta el álbum de una sesión mientras generas el vídeo de otra o miras los disparos de una cámara: cada ventana va con su sesión y a lo suyo.</span><span lang-en>Lay out one session’s album while you render another’s video or check a camera’s shutter count: each window has its own session and gets on with it.</span></p>
           <ul>
             <li><span lang-es>⌘N o «Abrir en ventana nueva» en la lista; una sesión nunca se abre dos veces.</span><span lang-en>⌘N or “Open in new window” in the list; a session never opens twice.</span></li>
             <li><span lang-es>Los vídeos van de uno en uno, en cola, y te avisa al terminar lo que no estás viendo.</span><span lang-en>Videos render one at a time, queued, and you get a notification when something you are not looking at finishes.</span></li>
@@ -327,6 +322,50 @@
             <li><span lang-es><b>Plantillas</b>: guarda todo menos las fotos y úsalo en otra sesión.</span><span lang-en><b>Templates</b>: save everything but the photos and reuse it in another session.</span></li>
           </ul>
         </article>
+        <article class="step sub" id="slideshow-video">
+          <a class="shot" href="assets/screenshots/slideshow-video.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/slideshow-video.webp" type="image/webp"><img src="assets/screenshots/slideshow-video.png" width="2880" height="1800" loading="lazy" alt="Slideshow: pestaña Vídeo con transiciones y Ken Burns"></picture></a>
+          <div class="n">01.1</div>
+          <h3><span lang-es>Vídeo y transiciones</span><span lang-en>Video and transitions</span></h3>
+          <p><span lang-es>Tamaño, fotogramas, duración por foto y la transición entre fotos, para todo el vídeo o una a una.</span><span lang-en>Size, frame rate, time per photo and the transition between photos, for the whole video or one by one.</span></p>
+          <ul>
+            <li><span lang-es>Fundidos, cortinillas, zoom y más, con su duración.</span><span lang-en>Crossfades, wipes, zooms and more, with their duration.</span></li>
+            <li><span lang-es>Ken Burns suave o marcado, con la cara como punto de llegada.</span><span lang-en>Subtle or strong Ken Burns, ending on the face.</span></li>
+            <li><span lang-es>Vertical, cuadrado o apaisado: el mismo montaje para cada red.</span><span lang-en>Portrait, square or landscape: the same edit for every network.</span></li>
+          </ul>
+        </article>
+        <article class="step sub" id="slideshow-foto">
+          <a class="shot" href="assets/screenshots/slideshow-photo.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/slideshow-photo.webp" type="image/webp"><img src="assets/screenshots/slideshow-photo.png" width="2880" height="1800" loading="lazy" alt="Slideshow: editor de una foto del timeline con su encuadre y movimiento"></picture></a>
+          <div class="n">01.2</div>
+          <h3><span lang-es>Cada foto, a mano</span><span lang-en>Each photo, by hand</span></h3>
+          <p><span lang-es>Pulsa una foto del timeline y su editor tapa la parte de arriba: efecto, duración, transición y pie propios, con la vista previa al lado.</span><span lang-en>Click a photo on the timeline and its editor covers the top: its own effect, duration, transition and caption, with a preview alongside.</span></p>
+          <ul>
+            <li><span lang-es>Ken Burns con encuadre de inicio y de fin que se arrastran.</span><span lang-en>Ken Burns with start and end frames you can drag.</span></li>
+            <li><span lang-es>Las caras detectadas marcan dónde acaba el zoom.</span><span lang-en>Detected faces mark where the zoom ends.</span></li>
+            <li><span lang-es>⌘Z deshace cualquier cambio del montaje.</span><span lang-en>⌘Z undoes any change to the edit.</span></li>
+          </ul>
+        </article>
+        <article class="step sub" id="slideshow-texto">
+          <a class="shot" href="assets/screenshots/slideshow-text.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/slideshow-text.webp" type="image/webp"><img src="assets/screenshots/slideshow-text.png" width="2880" height="1800" loading="lazy" alt="Slideshow: editor de la tarjeta de título con fuente, animación y fondo"></picture></a>
+          <div class="n">01.3</div>
+          <h3><span lang-es>Títulos y pies</span><span lang-en>Titles and captions</span></h3>
+          <p><span lang-es>Tarjetas de título, cierre o sección, y pies de foto automáticos con el nombre o la fecha.</span><span lang-en>Title, closing or section cards, and automatic photo captions with the name or date.</span></p>
+          <ul>
+            <li><span lang-es>Fuente, tamaño, color y animación de entrada y salida.</span><span lang-en>Font, size, colour and entry and exit animation.</span></li>
+            <li><span lang-es>Sobre fondo de color o encima de la foto, con fundido hacia la siguiente.</span><span lang-en>On a colour background or over the photo, fading into the next one.</span></li>
+            <li><span lang-es><code>{sesion}</code> y <code>{fecha_sesion}</code> se rellenan solos.</span><span lang-en><code>{sesion}</code> and <code>{fecha_sesion}</code> fill themselves in.</span></li>
+          </ul>
+        </article>
+        <article class="step sub" id="slideshow-musica">
+          <a class="shot" href="assets/screenshots/slideshow-music.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/slideshow-music.webp" type="image/webp"><img src="assets/screenshots/slideshow-music.png" width="2880" height="1800" loading="lazy" alt="Slideshow: pista de música seleccionada con su recorte y el ritmo"></picture></a>
+          <div class="n">01.4</div>
+          <h3><span lang-es>Música al ritmo</span><span lang-en>Music on the beat</span></h3>
+          <p><span lang-es>Varias pistas con cruce entre ellas, recorte de cada canción y preescucha. <b>Ajustar al ritmo</b> hace que cada cambio de foto caiga en el golpe.</span><span lang-en>Several tracks crossfading into each other, a trim for each song and preview. <b>Fit to the beat</b> makes every photo change land on the beat.</span></p>
+          <ul>
+            <li><span lang-es>Fundido final y volumen igualado entre pistas.</span><span lang-en>Fade-out at the end and matched volume between tracks.</span></li>
+            <li><span lang-es>La música se repite o se corta según dure el vídeo.</span><span lang-en>Music loops or stops depending on the video length.</span></li>
+            <li><span lang-es>«Generar vídeo» entra en una cola: puedes seguir trabajando.</span><span lang-en>“Generate video” goes into a queue: you can keep working.</span></li>
+          </ul>
+        </article>
         <article class="step" id="collage">
           <a class="shot" href="assets/screenshots/collage.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/collage.webp" type="image/webp"><img src="assets/screenshots/collage.png" width="2880" height="1800" loading="lazy" alt="Collage: plantillas de 3 fotos"></picture></a>
           <div class="n">02</div>
@@ -338,6 +377,50 @@
             <li><span lang-es>Carrusel de Instagram de hasta 10 diapositivas, ya cortadas.</span><span lang-en>Instagram carousel of up to 10 slides, already cut.</span></li>
           </ul>
         </article>
+        <article class="step sub" id="collage-plantillas">
+          <a class="shot" href="assets/screenshots/collage-templates.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/collage-templates.webp" type="image/webp"><img src="assets/screenshots/collage-templates.png" width="2880" height="1800" loading="lazy" alt="Collage: plantillas de 3 fotos con la vista previa"></picture></a>
+          <div class="n">02.1</div>
+          <h3><span lang-es>1049 plantillas</span><span lang-en>1049 templates</span></h3>
+          <p><span lang-es>Filtra por número de fotos, proporción y tipo, y mira el resultado con tus fotos antes de generar.</span><span lang-en>Filter by number of photos, ratio and type, and see the result with your photos before generating.</span></p>
+          <ul>
+            <li><span lang-es>De 1 a 9 fotos, en cuadrado, vertical, apaisado o 16:9.</span><span lang-en>From 1 to 9 photos, square, portrait, landscape or 16:9.</span></li>
+            <li><span lang-es>Borde, separación, esquinas redondeadas y sombra.</span><span lang-en>Border, gap, rounded corners and shadow.</span></li>
+            <li><span lang-es>En orden o al azar para toda la sesión.</span><span lang-en>In order or at random for the whole session.</span></li>
+          </ul>
+        </article>
+        <article class="step sub" id="collage-componer">
+          <a class="shot" href="assets/screenshots/collage-compose.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/collage-compose.webp" type="image/webp"><img src="assets/screenshots/collage-compose.png" width="2880" height="1800" loading="lazy" alt="Collage: hoja Componer según el contenido"></picture></a>
+          <div class="n">02.2</div>
+          <h3><span lang-es>Componer según el contenido</span><span lang-en>Compose by content</span></h3>
+          <p><span lang-es>CAOBA mira cada foto (caras, sujeto, vertical o apaisada) y elige plantilla y casilla para que nada importante se corte.</span><span lang-en>CAOBA looks at every photo (faces, subject, portrait or landscape) and picks the template and cell so nothing important gets cut.</span></p>
+          <ul>
+            <li><span lang-es>Puede reordenar las fotos para que encajen mejor.</span><span lang-en>It can reorder the photos so they fit better.</span></li>
+            <li><span lang-es>Es una propuesta: luego se cambia todo a mano.</span><span lang-en>It is a proposal: you can change everything afterwards.</span></li>
+            <li><span lang-es>Respeta las proporciones que elijas.</span><span lang-en>It respects the ratios you pick.</span></li>
+          </ul>
+        </article>
+        <article class="step sub" id="collage-editor">
+          <a class="shot" href="assets/screenshots/collage-editor.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/collage-editor.webp" type="image/webp"><img src="assets/screenshots/collage-editor.png" width="2880" height="1800" loading="lazy" alt="Collage: editor de un collage de la secuencia con sus casillas"></picture></a>
+          <div class="n">02.3</div>
+          <h3><span lang-es>Encuadrar y reordenar</span><span lang-en>Frame and reorder</span></h3>
+          <p><span lang-es>Toda la secuencia a la vista. Pulsa un collage para cambiar su plantilla, encuadrar cada foto o intercambiarlas.</span><span lang-en>The whole sequence on screen. Click a collage to change its template, frame each photo or swap them.</span></p>
+          <ul>
+            <li><span lang-es>Arrastra una foto a otra casilla para cambiarlas de sitio.</span><span lang-en>Drag a photo onto another cell to swap them.</span></li>
+            <li><span lang-es>Arrastra los collages para cambiar el orden.</span><span lang-en>Drag the collages to change the order.</span></li>
+            <li><span lang-es>La secuencia también sirve para el Slideshow en modo collages.</span><span lang-en>The sequence also feeds the Slideshow in collage mode.</span></li>
+          </ul>
+        </article>
+        <article class="step sub" id="collage-carrusel">
+          <a class="shot" href="assets/screenshots/collage-carousel.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/collage-carousel.webp" type="image/webp"><img src="assets/screenshots/collage-carousel.png" width="2880" height="1800" loading="lazy" alt="Collage: carrusel de Instagram con las diapositivas"></picture></a>
+          <div class="n">02.4</div>
+          <h3><span lang-es>Carrusel de Instagram</span><span lang-en>Instagram carousel</span></h3>
+          <p><span lang-es>Una tira de hasta 10 diapositivas con fotos que cruzan de una a otra, ya cortada para subir.</span><span lang-en>A strip of up to 10 slides with photos crossing from one to the next, already cut for upload.</span></p>
+          <ul>
+            <li><span lang-es>Cuadrado o 4:5, como pide Instagram.</span><span lang-en>Square or 4:5, as Instagram expects.</span></li>
+            <li><span lang-es>Composición automática o a mano.</span><span lang-en>Automatic or hand-made layout.</span></li>
+            <li><span lang-es>Cada diapositiva sale numerada en su carpeta.</span><span lang-en>Each slide comes out numbered in its folder.</span></li>
+          </ul>
+        </article>
         <article class="step" id="album">
           <a class="shot" href="assets/screenshots/album.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/album.webp" type="image/webp"><img src="assets/screenshots/album.png" width="2880" height="1800" loading="lazy" alt="Álbum: lista de fotos de la sesión, pliego en grande con reglas en cm y fila de pliegos"></picture></a>
           <div class="n">03</div>
@@ -345,8 +428,63 @@
           <p><span lang-es>Maqueta de álbumes por pliegos con las medidas de tu laboratorio, lista para exportar.</span><span lang-en>Page-spread album layout with your lab's measurements, ready to export.</span></p>
           <ul>
             <li><span lang-es><b>Reparto automático</b> según el formato de cada foto, sus caras y el momento: nada importante en el lomo ni en el corte.</span><span lang-en><b>Automatic layout</b> by each photo's format, faces and moment: nothing important on the spine or at the trim.</span></li>
-            <li><span lang-es>Todas las fotos de la sesión en una lista: arrastra entre dos para llevarla a ese pliego, o encima de otra para cambiarles el sitio.</span><span lang-en>All the session's photos in one list: drag between two to move it into that spread, or onto another to swap places.</span></li>
+            <li><span lang-es>Todas las fotos de la sesión en una lista: las del álbum con un check verde y las de fuera en rojo. Pulsa una para meterla o ir a su casilla.</span><span lang-en>All the session's photos in one list: those in the album with a green tick and the rest in red. Click one to add it or jump to its cell.</span></li>
             <li><span lang-es>Retoque a mano: plantillas, rejillas, pliego libre, fotos a sangre y proporciones de copia (2:3, 3:4, 4:5…).</span><span lang-en>Hands-on editing: templates, grids, free spread, full-bleed photos and print ratios (2:3, 3:4, 4:5…).</span></li>
+          </ul>
+        </article>
+        <article class="step sub" id="album-tipos">
+          <a class="shot portrait" href="assets/screenshots/album-types.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/album-types.webp" type="image/webp"><img src="assets/screenshots/album-types.png" width="1440" height="1456" loading="lazy" alt="Ajustes › Álbumes: tipo de álbum con las medidas del laboratorio"></picture></a>
+          <div class="n">03.1</div>
+          <h3><span lang-es>Tipos de álbum</span><span lang-en>Album types</span></h3>
+          <p><span lang-es>Las medidas de tu laboratorio una vez, en Ajustes › Álbumes, y cada álbum nuevo nace con ellas.</span><span lang-en>Your lab’s measurements once, in Settings › Albums, and every new album starts with them.</span></p>
+          <ul>
+            <li><span lang-es>Página, sangrado, margen de seguridad, lomo y resolución.</span><span lang-en>Page, bleed, safety margin, spine and resolution.</span></li>
+            <li><span lang-es>Número fijo de pliegos y <b>fotos por pliego</b>: lo que no cabe se queda fuera.</span><span lang-en>Fixed number of spreads and <b>photos per spread</b>: what does not fit stays out.</span></li>
+            <li><span lang-es>Fotos a sangre, separación y proporciones de copia.</span><span lang-en>Full-bleed photos, gap and print ratios.</span></li>
+          </ul>
+        </article>
+        <article class="step sub" id="album-todo">
+          <a class="shot" href="assets/screenshots/album-grid.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/album-grid.webp" type="image/webp"><img src="assets/screenshots/album-grid.png" width="2880" height="1800" loading="lazy" alt="Álbum: vista Todo el álbum con los pliegos en cuadrícula"></picture></a>
+          <div class="n">03.2</div>
+          <h3><span lang-es>Todo el álbum de un vistazo</span><span lang-en>The whole album at a glance</span></h3>
+          <p><span lang-es>El reparto pone cada foto donde encaja por su forma, sus caras y su momento. En «Todo el álbum» se revisan todos los pliegos.</span><span lang-en>The layout puts each photo where it fits by shape, faces and moment. “The whole album” lets you review every spread.</span></p>
+          <ul>
+            <li><span lang-es>Arrastra un pliego sobre otro para cambiar el orden.</span><span lang-en>Drag a spread onto another to change the order.</span></li>
+            <li><span lang-es>Doble clic para editar ese pliego.</span><span lang-en>Double-click to edit that spread.</span></li>
+            <li><span lang-es>Candados para que «Repartir» no toque lo que ya te gusta.</span><span lang-en>Locks so “Lay out” leaves alone what you already like.</span></li>
+          </ul>
+        </article>
+        <article class="step sub" id="album-retoque">
+          <a class="shot" href="assets/screenshots/album-edit.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/album-edit.webp" type="image/webp"><img src="assets/screenshots/album-edit.png" width="2880" height="1800" loading="lazy" alt="Álbum: casilla elegida con su barra y la forma de la foto"></picture></a>
+          <div class="n">03.3</div>
+          <h3><span lang-es>Retoque del pliego</span><span lang-en>Editing a spread</span></h3>
+          <p><span lang-es>Elige una casilla para dividirla, encuadrar la foto o cambiarla. Las guías se arrastran con imán y la lista va a su foto.</span><span lang-en>Pick a cell to split it, frame the photo or change it. Guides snap as you drag them and the list jumps to its photo.</span></p>
+          <ul>
+            <li><span lang-es>Otras composiciones con ‹ ›, al azar o con tus plantillas.</span><span lang-en>Other layouts with ‹ ›, at random or with your templates.</span></li>
+            <li><span lang-es>Hoja entera, dos páginas o ⅓-⅔, y textos encima.</span><span lang-en>Whole sheet, two pages or ⅓-⅔, and text on top.</span></li>
+            <li><span lang-es>Un rectángulo en la casilla dice si la foto es apaisada, vertical o cuadrada.</span><span lang-en>A small rectangle on the cell tells whether the photo is landscape, portrait or square.</span></li>
+          </ul>
+        </article>
+        <article class="step sub" id="album-pliego">
+          <a class="shot" href="assets/screenshots/album-options.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/album-options.webp" type="image/webp"><img src="assets/screenshots/album-options.png" width="2880" height="1800" loading="lazy" alt="Álbum: opciones del pliego con sangre, separación y proporciones"></picture></a>
+          <div class="n">03.4</div>
+          <h3><span lang-es>Cada pliego, a su manera</span><span lang-en>Each spread its own way</span></h3>
+          <p><span lang-es>Lo que dice el tipo vale para todo el álbum, pero cada pliego lo puede cambiar.</span><span lang-en>What the type says applies to the whole album, but each spread can change it.</span></p>
+          <ul>
+            <li><span lang-es>Fotos a sangre o con margen, y su separación.</span><span lang-en>Full-bleed or with margin, and their gap.</span></li>
+            <li><span lang-es><b>Mantener las proporciones</b>: cada casilla con la proporción de copia de su foto; «Estirar» llena el 100 %.</span><span lang-en><b>Keep proportions</b>: each cell with its photo’s print ratio; “Stretch” fills 100 %.</span></li>
+            <li><span lang-es>Pliego libre: marcos sueltos que se mueven y se salen del pliego.</span><span lang-en>Free spread: loose frames that move and can bleed off the spread.</span></li>
+          </ul>
+        </article>
+        <article class="step sub" id="album-revision">
+          <a class="shot" href="assets/screenshots/album-review.png" target="_blank" rel="noopener"><picture><source srcset="assets/screenshots/album-review.webp" type="image/webp"><img src="assets/screenshots/album-review.png" width="2880" height="1800" loading="lazy" alt="Álbum: revisión antes de exportar con caras en el corte y en el lomo"></picture></a>
+          <div class="n">03.5</div>
+          <h3><span lang-es>Revisión y exportación</span><span lang-en>Review and export</span></h3>
+          <p><span lang-es>Antes de exportar, la revisión avisa de lo que el laboratorio no perdona y lleva a cada pliego para arreglarlo.</span><span lang-en>Before exporting, the review flags what the lab will not forgive and takes you to each spread to fix it.</span></p>
+          <ul>
+            <li><span lang-es>Caras en el corte o en el lomo, y fotos con pocos ppp.</span><span lang-en>Faces at the trim or on the spine, and low-ppi photos.</span></li>
+            <li><span lang-es>Exporta un pliego o todo el álbum en JPEG a la resolución del tipo.</span><span lang-en>Export one spread or the whole album as JPEG at the type’s resolution.</span></li>
+            <li><span lang-es>Primer y último pliego de una página, y portada aparte.</span><span lang-en>First and last single-page spreads, and a separate cover.</span></li>
           </ul>
         </article>
         <article class="step" id="contact-sheet">
@@ -566,6 +704,8 @@
         return;
       }
       const li = document.createElement('li');
+      // Los subpasos salen sangrados bajo su módulo.
+      if (el.classList.contains('sub')) li.className = 'sub';
       const a = document.createElement('a');
       a.href = '#' + el.id;
       a.innerHTML = el.querySelector('h3').innerHTML;

@@ -132,7 +132,8 @@ struct AlbumView: View {
         // Primero, que la carpeta esté leída (sus fotos y su carpeta de álbumes).
         for _ in 0..<40 where album.library == nil || appState.files.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
         if state["album.demo"] != nil, album.names.isEmpty, let type = types.types.first {
-            album.create(named: "Alex & Sofía", type: type)
+            // `album.demoName=<nombre>` le pone otro nombre al álbum de muestra.
+            album.create(named: state["album.demoName"] ?? "Alex & Sofía", type: type)
             // `album.demo=empty` lo deja sin fotos (para ver el álbum recién creado).
             if state["album.demo"] != "empty" { album.toggleAll() }
         }
@@ -143,6 +144,12 @@ struct AlbumView: View {
                 album.toggle(file.name)
                 for _ in 0..<40 where album.isRelayouting { try? await Task.sleep(for: .milliseconds(100)) }
             }
+        }
+        // `album.relayout=1`: «Repartir» todo el álbum (p. ej., tras el análisis de caras), esperando a que acabe.
+        if state["album.relayout"] != nil, album.document != nil {
+            for _ in 0..<80 where album.pendingAnalysis > 0 { try? await Task.sleep(for: .milliseconds(250)) }
+            album.autoLayoutAll()
+            for _ in 0..<80 where album.isRelayouting { try? await Task.sleep(for: .milliseconds(250)) }
         }
         if state["album.shuffle"] == "sheet" { showShuffle = true }
         if let spread = state["album.spread"].flatMap(Int.init) {

@@ -92,16 +92,19 @@ final class AlbumWorkspace {
     /// el primero; al cambiar de sesión, el álbum en curso se cierra y no se abre ninguno.
     func folderChanged() {
         flushSave()
-        analysisTask?.cancel()
         guard let window, let source = window.sourceFolder else {
+            analysisTask?.cancel()
             library = nil; names = []; name = nil; document = nil
             clearUndo()
             return
         }
         let layout = window.sessions.layout
         let folder = layout.session(containing: source).map { layout.output(.album, in: $0) }
-            ?? source.appendingPathComponent(SessionLayout.defaultOutputs[.album] ?? "Álbum", isDirectory: true)
+            ?? source.appendingPathComponent(SessionLayout.defaultOutputs[.album] ?? "ALBUMES", isDirectory: true)
+        // La misma carpeta de álbumes (la app vuelve a leer la carpeta de fotos): el análisis de
+        // caras sigue; antes se cancelaba aquí y ya no volvía a arrancar.
         guard library?.folder != folder else { refreshPhotoInfo(); return }
+        analysisTask?.cancel()
         let firstTime = library == nil
         library = AlbumLibrary(folder: folder)
         reloadNames()

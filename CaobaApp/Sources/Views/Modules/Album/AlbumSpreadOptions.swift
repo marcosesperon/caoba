@@ -15,7 +15,7 @@ struct AlbumSpreadOptions: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Este pliego").font(.headline)
             option(Toggle("Con candado", isOn: Binding(get: { spread.locked }, set: { _ in album.toggleSpreadLock(index) })),
-                   "«Repartir» y la cascada no lo tocan. Se pone solo al retocarlo a mano.")
+                   "«Repartir» y la cascada no lo tocan. Solo lo pones y lo quitas tú.")
             option(Toggle("Fotos a sangre", isOn: Binding(get: { spec.fullBleed }, set: { _ in album.toggleSpreadBleed(index) })),
                    "Las fotos llegan hasta el filo. Desmarcada, quedan dentro del margen de seguridad.")
             option(Stepper(value: Binding(get: { spec.gapMM }, set: { album.setSpreadGap($0, forSpread: index) }),

@@ -1861,12 +1861,12 @@
         }
       }
     },
-    "«Repartir» y la cascada no lo tocan. Se pone solo al retocarlo a mano." : {
+    "«Repartir» y la cascada no lo tocan. Solo lo pones y lo quitas tú." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Lay out” and the cascade leave it alone. It's set automatically when you edit it by hand."
+            "value" : "“Lay out” and the cascade leave it alone. Only you set it or remove it."
           }
         }
       }

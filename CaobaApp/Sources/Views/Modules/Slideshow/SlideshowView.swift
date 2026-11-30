@@ -68,13 +68,19 @@ struct SlideshowView: View {
             }
             // `--state text.demo=card|overlay`: título, cierre y pies de ejemplo; `slideshow.generate=/ruta.mp4` genera una vista previa ahí.
             if let demo = appState.launchState["text.demo"] {
+              // Se espera a que esté leída la carpeta: si no, su configuración pisa los textos.
+              Task {
+                var waits = 0
+                while doc.files.isEmpty && waits < 40 { try? await Task.sleep(for: .milliseconds(250)); waits += 1 }
                 let carry = appState.launchState["text.carry"] != nil
                 // Cada tarjeta lleva su estilo: el de la app, con los retoques que pida la prueba.
                 var demoStyle = TextStyle.title
                 if carry { demoStyle.animation = .fade; demoStyle.animationDuration = 0.5; demoStyle.exitAnimation = .fade; demoStyle.exitDuration = 0.5 }
                 let animation = appState.launchState["text.animation"].flatMap(TextAnimation.init(rawValue:))
                 if let animation { demoStyle.animation = animation; demoStyle.animationDuration = 1 }
-                var title = TextCard(text: "Alex & Sofi", subtitle: "Biar, julio de 2025", background: demo == "overlay" ? nil : .black, duration: carry ? 3 : 4,
+                // `text.title` y `text.subtitle` cambian los textos del título de ejemplo.
+                var title = TextCard(text: appState.launchState["text.title"] ?? "Alex & Sofi",
+                                     subtitle: appState.launchState["text.subtitle"] ?? "Biar, julio de 2025", background: demo == "overlay" ? nil : .black, duration: carry ? 3 : 4,
                                      style: demoStyle, anchor: TextCard.startAnchor)
                 title.carryNext = carry; title.carryNextSeconds = 2
                 var closing = TextCard(text: "Gracias", subtitle: "caobafoto.com", background: .black, duration: carry ? 3 : 4, style: demoStyle, anchor: TextCard.endAnchor)
@@ -94,7 +100,8 @@ struct SlideshowView: View {
                 if carry { doc.transitionChoice = .kind(.crossfade); doc.transitionDuration = 1; doc.itemTransitions = [:] }
                 if let animation { doc.captionStyle.animation = animation; doc.captionStyle.animationDuration = 0.75 }
                 doc.captionPattern = "{n} de {total} · {nombre}"
-                tab = .extras
+                if appState.launchState["slideshow.tab"] == nil { tab = .extras }
+              }
             }
             if let path = appState.launchState["slideshow.generate"] {
                 Task {
