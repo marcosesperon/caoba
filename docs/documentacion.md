@@ -280,6 +280,21 @@ En la app (`RenamerView`):
 
 ### Collage (`CollageRenderer`, `CollageOptions`, `CollageRow`)
 
+**Mantener las proporciones de las fotos** (2026-11-30, `CollagePrintFit`): lo mismo que en el álbum, pero con los collages.
+- **Qué hace:** cada casilla toma la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1) y solo una se adapta, como mucho un 30 % (`AlbumPrintRatios.keepAdaptFactor`), para llenar el lienzo. Si no basta, la rejilla queda a su tamaño natural, centrada con borde del color de fondo. El lienzo no cambia de proporción.
+- **«Estirar»** (por collage, `SequenceItem.stretch`): llena siempre. Si ni así cabe ninguna foto con su proporción, la plantilla queda tal cual.
+- **Qué plantillas:** solo las de rejilla, 625 de las 1049. `CollagePrintFit.tree(of:)` las convierte al árbol de columnas y filas del álbum (`AlbumNode`) buscando cortes de lado a lado. Las redondas, giradas, de polígonos o superpuestas no se tocan (`canFit` es falso) y, con la opción activa, llevan una marca naranja en las miniaturas (`TemplatePicker(markUnfittable:)`).
+- **Cómo se calcula:** `fitted(_:aspects:gap:stretch:)` trabaja en un lienzo de lado mayor 1, con la separación relativa (`relativeGap(options)` = separación ÷ lado mayor), y devuelve la plantilla con las casillas recolocadas, guardadas para que `cellRect` las dibuje igual (media separación entre vecinas y la entera en el borde). `fittedRow(_:gap:stretch:)` lo hace para una fila. Las proporciones de los ficheros se leen una vez (`aspect(of:)`, con caché).
+- **Dónde se aplica:** `CollageSequenceEditor.rows(from:files:fitGap:)`, que es lo que usan la vista previa, el editor, la generación y el Slideshow en modo collages. El carrusel no.
+- **Elegir plantilla:**
+  - `ContentComposer.compose(…, fitGap:)` resta a cada grupo según cómo queda (`fitPenalty`): casi nada si llena, 0,8 por foto si queda con borde y 1,2 por foto si la plantilla no se puede ajustar;
+  - `CollageRenderer.group(…, fitGap:)`, en el reparto de Aleatorias o en «Componer» aleatorio, sortea entre las que llenan (si ninguna, entre todas).
+- **Dónde se guarda:**
+  - Collage: casilla en Salida (no en Carrusel), **activa por defecto**, guardada en el `.caoba` de la sesión (`CollageFolderSettings.keepPrintRatios`) y en los presets (`CollageSettings.keepPrintRatios`, opcional). El «Estirar» va en el editor de cada collage.
+  - Slideshow: en «Aspecto de los collages» (`SlideshowPreset.CollageSection.keepPrintRatios` y `stretchRows`), con «Estirar» en el editor del collage.
+- **Para capturas:** `--state collage.keepRatios=1|0`.
+
+
 | Opción | Valores | Notas |
 |---|---|---|
 | `longestSide` | 100-15.000 px | Lado mayor del lienzo |

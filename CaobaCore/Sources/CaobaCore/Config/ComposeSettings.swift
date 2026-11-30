@@ -48,10 +48,13 @@ public struct CollageFolderSettings: Codable, Sendable, Equatable {
     public var compose: ComposeSettings?
     /// Modo Carrusel: formato y ajustes de Componer (con los tramos marcados, sin formato).
     public var carousel: CarouselSettings?
+    /// «Mantener las proporciones de las fotos» en esta sesión (`nil` en las de antes: apagada).
+    public var keepPrintRatios: Bool?
 
-    public init(compose: ComposeSettings? = nil, carousel: CarouselSettings? = nil) {
+    public init(compose: ComposeSettings? = nil, carousel: CarouselSettings? = nil, keepPrintRatios: Bool? = nil) {
         self.compose = compose
         self.carousel = carousel
+        self.keepPrintRatios = keepPrintRatios
     }
 
     public static func load(from folder: URL) -> CollageFolderSettings? {

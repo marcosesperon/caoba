@@ -256,6 +256,8 @@ final class SlideshowDocument {
     var csGap = 10.0
     var csRadius = 0.0
     var csShadow = 50.0
+    /// «Mantener las proporciones de las fotos» en los collages del vídeo.
+    var csKeepPrintRatios = false
     // Pantalla
     var selection: TimelineSelection = .none
     var pixelsPerSecond = 40.0
@@ -312,7 +314,10 @@ final class SlideshowDocument {
         photoDurations[name] = seconds
     }
 
-    var rows: [CollageRow] { CollageSequenceEditor.rows(from: sequence, files: files) }
+    var rows: [CollageRow] { CollageSequenceEditor.rows(from: sequence, files: files, fitGap: fitGap) }
+
+    /// «Mantener las proporciones»: la separación en partes del lado mayor, o `nil` si está apagada.
+    var fitGap: Double? { csKeepPrintRatios ? CollagePrintFit.relativeGap(collageOptions.collage) : nil }
 
     var collageOptions: CollageSlideshow.Options {
         let longest = max(format.size.width, format.size.height)
@@ -961,7 +966,7 @@ final class SlideshowDocument {
         let templates = selectedTemplates.compactMap(CollageTemplates.template(id:))
         selection = .none
         guard composeSheet.mode == .content else {
-            let (grouped, _) = CollageRenderer.group(files: files, templates: templates, mode: .random)
+            let (grouped, _) = CollageRenderer.group(files: files, templates: templates, mode: .random, fitGap: fitGap)
             sequence = grouped.map { SequenceItem(templateID: $0.template.id, focusPoints: $0.focusPoints) }
             return
         }
@@ -972,7 +977,8 @@ final class SlideshowDocument {
         composeTask = Task {
             defer { composeProgress = nil; composeTask = nil }
             do {
-                let result = try await ContentComposition.compose(files: snapshot, templates: templates, allowReorder: composeSheet.allowReorder, detector: detector) { done in
+                let result = try await ContentComposition.compose(files: snapshot, templates: templates, allowReorder: composeSheet.allowReorder,
+                                                                  detector: detector, fitGap: fitGap) { done in
                     self.composeProgress = ComposeProgress(done: done, total: snapshot.count)
                 }
                 app.reorderCheckedFiles(to: result.order)
@@ -1276,6 +1282,7 @@ final class SlideshowDocument {
         var tracks: [AudioTrack]; var fadeOut: Bool; var normalize: Bool; var loopPlaylist: Bool; var crossfade: Double; var fadeOutDuration: Double
         var kb: KenBurnsSettings; var choices: [String: EffectChoice]; var points: [String: KenBurnsPoints]
         var sequence: [SequenceItem]; var reveal: Double; var hold: Double; var bg: CanvasColor; var gap: Double; var radius: Double; var shadow: Double
+        var keepPrintRatios: Bool
         var sortMode: SortMode; var manualOrder: Bool; var orientation: OrientationFilter; var order: [String]; var excluded: Set<String>
     }
 
@@ -1289,6 +1296,7 @@ final class SlideshowDocument {
                  durations: photoDurations, tracks: tracks, fadeOut: fadeOut, normalize: normalize, loopPlaylist: loopPlaylist, crossfade: crossfade, fadeOutDuration: fadeOutDuration,
                  kb: kbSettings, choices: kbChoices, points: kbPoints,
                  sequence: sequence, reveal: reveal, hold: hold, bg: csBackground, gap: csGap, radius: csRadius, shadow: csShadow,
+                 keepPrintRatios: csKeepPrintRatios,
                  sortMode: app.sortMode, manualOrder: app.isManualOrder, orientation: app.orientationFilter, order: app.files.map(\.name), excluded: app.excludedNames)
     }
 
@@ -1351,6 +1359,9 @@ final class SlideshowDocument {
         cs.gap = csGap
         cs.borderRadius = csRadius
         cs.shadowIntensity = csShadow
+        cs.keepPrintRatios = csKeepPrintRatios ? true : nil
+        let stretched = sequence.indices.filter { sequence[$0].stretch }
+        cs.stretchRows = stretched.isEmpty ? nil : stretched
         cs.sequence = sequence.compactMap { $0.template?.id }
         var holds: [String: Double] = [:]
         for (i, item) in sequence.enumerated() { if let h = item.hold { holds[String(i)] = h } }
@@ -1521,6 +1532,8 @@ final class SlideshowDocument {
             if let holds = cs.holdByRow {
                 for (key, value) in holds { if let i = Int(key), sequence.indices.contains(i) { sequence[i].hold = value } }
             }
+            csKeepPrintRatios = cs.keepPrintRatios ?? false
+            for i in cs.stretchRows ?? [] where sequence.indices.contains(i) { sequence[i].stretch = true }
             rhythmItems = restoredRhythmItems(rhythmItems)
             if let focus = cs.focusPoints {
                 for (key, cells) in focus {

@@ -73,6 +73,7 @@ Convierte una colección de fotos en un vídeo con música, montado en un **time
 - **Secuencia** de collages: Componer al azar entre las plantillas elegidas, Añadir uno a uno, reordenar arrastrando.
 - **Editor de encuadre**: arrastra cada foto dentro de su celda; cambia la plantilla sin perder las fotos.
 - **Ajustar foco** automático por saliencia o por caras.
+- **Mantener las proporciones de las fotos** (activa por defecto): en las plantillas de rejilla, cada casilla con la proporción de copia de su foto y solo una recortada, como mucho un 30 %; si no llena, queda centrado con borde. Con «Estirar», un collage llena siempre. «Componer» y Aleatorias prefieren las plantillas que llenan. También en el Slideshow en modo collages.
 - Lado mayor configurable, separación, esquinas redondeadas, fondo, título, calidad y logo con posición y opacidad.
 - Salida a carpeta con nombres automáticos (`collage_01.jpg`, `collage_02.jpg`…).
 

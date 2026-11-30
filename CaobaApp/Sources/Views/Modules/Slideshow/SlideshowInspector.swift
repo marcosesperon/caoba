@@ -130,6 +130,8 @@ struct VideoTab: View {
                     LabeledSlider(title: "Separación", value: $doc.csGap, in: 0...60, step: 1) { Text("\(Int(doc.csGap)) px") }
                     LabeledSlider(title: "Esquinas", value: $doc.csRadius, in: 0...100, step: 1) { Text("\(Int(doc.csRadius)) px") }
                     LabeledSlider(title: "Sombra", value: $doc.csShadow, in: 0...100, step: 5) { Text("\(Int(doc.csShadow)) %") }
+                    Toggle("Mantener las proporciones de las fotos", isOn: $doc.csKeepPrintRatios)
+                        .help("Cada casilla con la proporción de copia de su foto y solo una recortada, como mucho un 30 %; si no, el collage queda centrado con borde. Solo en las plantillas de rejilla.")
                 }
             }
         }
@@ -1291,6 +1293,15 @@ struct CollageInspector: View {
                 Button { showTemplates = true } label: { Label("Cambiar", systemImage: "rectangle.3.group") }
                     .help("Cambiar la plantilla por otra con el mismo número de fotos")
                     .popover(isPresented: $showTemplates, arrowEdge: .bottom) { templatePicker }
+                // Con «Mantener las proporciones», este collage puede llenar el 100 % (solo rejillas).
+                if doc.fitGap != nil, let i = doc.sequence.firstIndex(where: { $0.id == row.id }),
+                   let template = doc.sequence[i].template, CollagePrintFit.canFit(template) {
+                    Toggle(isOn: Binding(get: { doc.sequence[i].stretch }, set: { doc.sequence[i].stretch = $0 })) {
+                        Label("Estirar", systemImage: "arrow.up.left.and.arrow.down.right")
+                    }
+                    .toggleStyle(.button)
+                    .help("Llena todo el collage aunque alguna foto se recorte más de la cuenta")
+                }
             }
             Button(role: .destructive) { doc.removeCollage(row.id) } label: { Label("Quitar", systemImage: "trash") }
                 .help("Quitar este collage del vídeo")

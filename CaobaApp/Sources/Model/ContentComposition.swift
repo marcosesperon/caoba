@@ -82,11 +82,12 @@ enum ContentComposition {
 
     /// Analiza y reparte. El orden devuelto incluye las fotos sobrantes al final,
     /// para que la lista de la app siga siendo la fuente de verdad.
-    static func compose(files: [URL], templates: [CollageTemplate], allowReorder: Bool, detector: FocusDetector,
+    /// Con `fitGap` («Mantener las proporciones») prefiere las plantillas que, ajustadas, llenan.
+    static func compose(files: [URL], templates: [CollageTemplate], allowReorder: Bool, detector: FocusDetector, fitGap: Double? = nil,
                         progress: @escaping @MainActor (Int) -> Void) async throws -> Result {
         let profiles = try await profiles(for: files, detector: detector, progress: progress)
         try Task.checkCancellation()
-        let (rows, leftover) = ContentComposer.compose(profiles: profiles, templates: templates, allowReorder: allowReorder)
+        let (rows, leftover) = ContentComposer.compose(profiles: profiles, templates: templates, allowReorder: allowReorder, fitGap: fitGap)
         let order = (rows.flatMap(\.photoIndices) + leftover).map { files[$0] }
         let sequence = rows.map { SequenceItem(templateID: $0.template.id, focusPoints: $0.focusPoints) }
         return Result(order: order, sequence: sequence)

@@ -10,6 +10,9 @@ struct SequenceItem: Identifiable, Equatable {
     var manualCells: Set<Int> = []
     /// Segundos que se mantiene el collage completo en el slideshow; `nil` = valor global.
     var hold: Double? = nil
+    /// Con «Mantener las proporciones»: este collage llena el 100 % aunque una foto se aleje mucho
+    /// de su proporción («Estirar» del editor).
+    var stretch = false
 
     var template: CollageTemplate? { CollageTemplates.template(id: templateID) }
 }
@@ -60,6 +63,9 @@ struct CollageView: View {
     @State private var logoPosition: OverlayPosition = .bottomRight
     @State private var logoSize = 20.0
     @State private var logoOpacity = 80.0
+    /// «Mantener las proporciones de las fotos» (Salida). Activa por defecto; se guarda con la
+    /// sesión y en los presets.
+    @State private var keepPrintRatios = true
 
     @State private var presetWarning: String?
     private let detector = FocusDetector()
@@ -67,7 +73,8 @@ struct CollageView: View {
     /// Ajustes de salida actuales, para presets y para recordarlos entre sesiones.
     private var settings: CollageSettings {
         CollageSettings(longestSide: longestSide, gap: gap, background: background, cornerRadius: cornerRadius, shadow: shadow, title: title, quality: quality,
-                        logoPath: logoURL?.path, logoPosition: logoPosition, logoSize: logoSize, logoOpacity: logoOpacity)
+                        logoPath: logoURL?.path, logoPosition: logoPosition, logoSize: logoSize, logoOpacity: logoOpacity,
+                        keepPrintRatios: keepPrintRatios)
     }
 
     /// Aplica un preset; si su logo ya no existe, se aplica el resto y se avisa.
@@ -75,6 +82,8 @@ struct CollageView: View {
         longestSide = s.longestSide; gap = s.gap; background = s.background; cornerRadius = s.cornerRadius
         shadow = s.shadow; title = s.title; quality = s.quality
         logoPosition = s.logoPosition; logoSize = s.logoSize; logoOpacity = s.logoOpacity
+        // Los presets de antes no la traen: entonces, activa (lo de por defecto).
+        keepPrintRatios = s.keepPrintRatios ?? true
         if let path = s.logoPath {
             if FileManager.default.fileExists(atPath: path) {
                 logoURL = URL(fileURLWithPath: path)
@@ -90,8 +99,10 @@ struct CollageView: View {
     }
 
     private var files: [URL] { appState.checkedFiles }
-    private var rows: [CollageRow] { CollageSequenceEditor.rows(from: sequence, files: files) }
-    private var randomRows: [CollageRow] { CollageSequenceEditor.rows(from: randomSequence, files: files) }
+    /// «Mantener las proporciones»: la separación en partes del lado mayor, o `nil` si está apagada.
+    private var fitGap: Double? { keepPrintRatios ? CollagePrintFit.relativeGap(options) : nil }
+    private var rows: [CollageRow] { CollageSequenceEditor.rows(from: sequence, files: files, fitGap: fitGap) }
+    private var randomRows: [CollageRow] { CollageSequenceEditor.rows(from: randomSequence, files: files, fitGap: fitGap) }
     private var carouselRows: [CollageRow] { CollageSequenceEditor.rows(from: carouselSequence, files: files) }
     private var visibleTemplates: [CollageTemplate] { CollageTemplates.filter(photos: photosFilter, aspectLabel: aspectFilter, type: typeFilter) }
 
@@ -130,7 +141,7 @@ struct CollageView: View {
             }
         }
         .sheet(item: randomEditingTarget) { target in
-            FocusEditorSheet(sequence: $randomSequence, rows: randomRows, index: target.index, options: options)
+            FocusEditorSheet(sequence: $randomSequence, rows: randomRows, index: target.index, options: options, fitGap: fitGap)
         }
         .onAppear(perform: setUp)
         .onChange(of: appState.sourceFolder) { loadFolderSettings() }
@@ -145,6 +156,8 @@ struct CollageView: View {
         .onChange(of: focusMode) { randomInputsChanged() }
         .onChange(of: mode, modeChanged)
         .onChange(of: carouselSettings) { saveFolderSettings() }
+        // Mantener las proporciones: se guarda con la sesión y el reparto de Aleatorias se sortea de nuevo.
+        .onChange(of: keepPrintRatios) { saveFolderSettings(); if mode == .random { drawRandom() } }
         .onChange(of: settings) { PresetStore.shared.saveLast(settings, module: .collage) }
     }
 
@@ -224,6 +237,14 @@ struct CollageView: View {
                             Text(estimate).font(.caption).foregroundStyle(.secondary)
                         }
                         LabeledSlider(title: "Separación", value: $gap, in: 0...100, step: 1) { Text("\(Int(gap)) px") }
+                        if mode != .carousel {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Toggle("Mantener las proporciones de las fotos", isOn: $keepPrintRatios)
+                                Text("Cada casilla con la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1) y solo una recortada, como mucho un 30 %, para llenar; si no, queda centrado con borde. Solo en las plantillas de rejilla.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
                         LabeledRow("Fondo") {
                             BackgroundPicker(selection: $background)
                         }
@@ -246,7 +267,8 @@ struct CollageView: View {
     private var sequenceBlock: some View {
         switch mode {
         case .sequential:
-            CollageSequenceEditor(sequence: $sequence, selectedTemplates: $randomSelection, composeState: $composeSheet, files: files, options: options)
+            CollageSequenceEditor(sequence: $sequence, selectedTemplates: $randomSelection, composeState: $composeSheet, files: files, options: options,
+                                  fitGap: fitGap)
         case .random:
             SequenceBlock(title: "Reparto") {
                 Button("Otro reparto") { drawRandom() }
@@ -288,6 +310,10 @@ struct CollageView: View {
         carouselComposeMode = carousel?.mode.flatMap(ComposeMode.init(rawValue:)) ?? .random
         carouselReorder = carousel?.allowReorder ?? false
         carouselBases = Set(carousel?.templates ?? CarouselTemplates.templates(for: .portrait4x5).map(CarouselTemplates.baseID(of:)))
+        // Lo de la sesión manda sobre lo último usado (si la sesión lo tiene guardado).
+        if let keep = folderSettings?.keepPrintRatios { keepPrintRatios = keep }
+        // `collage.keepRatios=1|0`: enciende o apaga «Mantener las proporciones» (para capturas).
+        if let keep = appState.launchState["collage.keepRatios"] { keepPrintRatios = keep == "1" }
     }
 
     /// Lo que el carrusel guarda en la carpeta.
@@ -298,7 +324,8 @@ struct CollageView: View {
     /// Guarda los ajustes de Componer en el `.caoba` de la carpeta (sección `collage`).
     private func saveFolderSettings() {
         guard let folder = appState.sourceFolder, folder == loadedFolder else { return }
-        let settings = CollageFolderSettings(compose: composeSheet.settings(selectedTemplates: randomSelection), carousel: carouselSettings)
+        let settings = CollageFolderSettings(compose: composeSheet.settings(selectedTemplates: randomSelection), carousel: carouselSettings,
+                                             keepPrintRatios: keepPrintRatios)
         if (try? settings.save(in: folder)) != nil { appState.markFolderConfigSaved() }
     }
 
@@ -323,7 +350,7 @@ struct CollageView: View {
                     set: { on in if on { randomSelection.formUnion(visibleTemplates.map(\.id)) } else { randomSelection.subtract(visibleTemplates.map(\.id)) } }
                 )).toggleStyle(.checkbox).controlSize(.small)
             }
-            TemplatePicker(templates: visibleTemplates, selected: randomSelection) { template in
+            TemplatePicker(templates: visibleTemplates, selected: randomSelection, markUnfittable: keepPrintRatios) { template in
                 if randomSelection.contains(template.id) { randomSelection.remove(template.id) } else { randomSelection.insert(template.id) }
             }
             .frame(height: 260)
@@ -378,7 +405,7 @@ struct CollageView: View {
         drawTask?.cancel()
         drawTask = nil
         let templates = randomSelection.compactMap(CollageTemplates.template(id:))
-        let grouped = CollageRenderer.group(files: files, templates: templates, mode: .random).rows
+        let grouped = CollageRenderer.group(files: files, templates: templates, mode: .random, fitGap: fitGap).rows
         randomSequence = grouped.map { SequenceItem(id: $0.id, templateID: $0.template.id, focusPoints: $0.focusPoints) }
         guard focusMode != .center, !grouped.isEmpty else { return }
         let mode = focusMode
@@ -448,8 +475,16 @@ struct FocusEditorSheet: View {
     /// Opciones reales de salida, para la vista «Resultado».
     let options: CollageOptions
     var includeOverlap = false
+    /// «Mantener las proporciones» activa (sale el botón «Estirar» de este collage).
+    var fitGap: Double? = nil
     @State private var showTemplates = false
     @State private var showResult = false
+
+    /// «Estirar» un collage de la secuencia.
+    private func setStretch(_ on: Bool, for id: UUID) {
+        guard let i = sequence.firstIndex(where: { $0.id == id }) else { return }
+        sequence[i].stretch = on
+    }
 
     private var row: CollageRow? { rows.indices.contains(index) ? rows[index] : nil }
     private var item: SequenceItem? { row.flatMap { r in sequence.first { $0.id == r.id } } }
@@ -462,6 +497,13 @@ struct FocusEditorSheet: View {
                 Button { index += 1 } label: { Image(systemName: "chevron.right") }.disabled(index >= rows.count - 1)
                 CollageViewModePicker(showResult: $showResult).padding(.leading, 8)
                 Spacer()
+                // Con «Mantener las proporciones», este collage puede llenar el 100 % aunque una foto
+                // se aleje mucho de su proporción (solo en las plantillas de rejilla).
+                if fitGap != nil, let row, let template = CollageTemplates.template(id: item?.templateID ?? ""), CollagePrintFit.canFit(template) {
+                    Toggle("Estirar", isOn: Binding(get: { item?.stretch ?? false }, set: { on in setStretch(on, for: row.id) }))
+                        .toggleStyle(.button)
+                        .help("Llena todo el collage aunque alguna foto se recorte más de la cuenta")
+                }
                 if !showResult {
                     Toggle("Cambiar plantilla", isOn: $showTemplates).toggleStyle(.button)
                     Button("Centrar celdas") { resetFocus() }
@@ -485,7 +527,7 @@ struct FocusEditorSheet: View {
                 if showTemplates, !showResult, let row {
                     VStack(alignment: .leading) {
                         Text("Plantillas de \(row.template.photos) fotos").font(.callout).foregroundStyle(.secondary)
-                        TemplatePicker(templates: CollageTemplates.filter(photos: row.template.photos, includeOverlap: includeOverlap), selected: [row.template.id]) { template in
+                        TemplatePicker(templates: CollageTemplates.filter(photos: row.template.photos, includeOverlap: includeOverlap), selected: [row.template.id], markUnfittable: fitGap != nil) { template in
                             changeTemplate(template)
                         }
                     }

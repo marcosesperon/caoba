@@ -1,6 +1,46 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Cada casilla con la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1) y solo una recortada, como mucho un 30 %, para llenar; si no, queda centrado con borde. Solo en las plantillas de rejilla." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each cell takes its photo's print ratio (2:3, 3:4, 4:5, 5:7 or 1:1) and only one is cropped, by 30 % at most, to fill; otherwise it is centred with a border. Grid templates only."
+          }
+        }
+      }
+    },
+    "Llena todo el collage aunque alguna foto se recorte más de la cuenta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fills the whole collage even if a photo gets cropped more than it should"
+          }
+        }
+      }
+    },
+    "No mantiene las proporciones: sus fotos se recortan como siempre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Does not keep proportions: its photos are cropped as usual"
+          }
+        }
+      }
+    },
+    "Cada casilla con la proporción de copia de su foto y solo una recortada, como mucho un 30 %; si no, el collage queda centrado con borde. Solo en las plantillas de rejilla." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each cell takes its photo's print ratio and only one is cropped, by 30 % at most; otherwise the collage is centred with a border. Grid templates only."
+          }
+        }
+      }
+    },
     "Fotos que no caben" : {
       "localizations" : {
         "en" : {

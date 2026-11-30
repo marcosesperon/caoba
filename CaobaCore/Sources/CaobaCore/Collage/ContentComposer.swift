@@ -150,11 +150,28 @@ public enum ContentComposer {
     static let varietyTolerance = 0.12
 
     /// Puntuación de un grupo con una plantilla, con la penalización de single ya aplicada.
-    static func groupScore(photos: [Int], profiles: [PhotoProfile], template: CollageTemplate) -> (indices: [Int], total: Double) {
+    static func groupScore(photos: [Int], profiles: [PhotoProfile], template: CollageTemplate, fitGap: Double? = nil) -> (indices: [Int], total: Double) {
         var (indices, total) = bestAssignment(photos: photos, profiles: profiles, template: template)
         if template.photos == 1, profiles[photos[0]].importance < standoutImportance { total -= singlePenalty }
+        if let fitGap { total -= fitPenalty(indices: indices, profiles: profiles, template: template, gap: fitGap) }
         return (indices, total)
     }
+
+    /// Con «Mantener las proporciones» (`fitGap`, la separación en partes del lado mayor): lo que se
+    /// resta a un grupo según cómo quede su plantilla ajustada a sus fotos. Casi nada si llena;
+    /// mucho si queda con borde; más aún si la plantilla no se puede ajustar (recorta las fotos).
+    static func fitPenalty(indices: [Int], profiles: [PhotoProfile], template: CollageTemplate, gap: Double) -> Double {
+        let n = Double(template.photos)
+        guard let result = CollagePrintFit.fitted(template, aspects: indices.map { profiles[$0].aspectRatio }, gap: gap) else {
+            return unfittablePenalty * n
+        }
+        return result.fills ? 0.1 * result.cost : borderPenalty * n
+    }
+    /// Lo que resta por foto una plantilla ajustada que no llena (queda con borde).
+    static let borderPenalty = 0.8
+    /// Lo que resta por foto una plantilla que no se puede ajustar: más que el borde, porque
+    /// recorta las fotos (justo lo que la opción quiere evitar). Se usa solo si no hay otra.
+    static let unfittablePenalty = 1.2
 
     /// Reparte las fotos (en el orden dado) entre las plantillas permitidas.
     /// Programación dinámica sobre la posición y la plantilla del grupo anterior:
@@ -162,7 +179,10 @@ public enum ContentComposer {
     /// maximiza la suma de puntuaciones, penalizando repetir plantilla (o tamaño)
     /// respecto al grupo anterior. Así el tamaño de cada grupo también lo decide
     /// el contenido. Las fotos que no quepan se quedan fuera al final (`leftover`).
-    public static func compose(profiles: [PhotoProfile], templates: [CollageTemplate], allowReorder: Bool) -> (rows: [ComposedRow], leftover: [Int]) {
+    /// Con `fitGap` («Mantener las proporciones»), prefiere las plantillas que, ajustadas a las
+    /// proporciones de copia de sus fotos, llenan el lienzo.
+    public static func compose(profiles: [PhotoProfile], templates: [CollageTemplate], allowReorder: Bool,
+                               fitGap: Double? = nil) -> (rows: [ComposedRow], leftover: [Int]) {
         let n = profiles.count
         guard n > 0, !templates.isEmpty else { return ([], Array(0..<n)) }
         let t = templates.count
@@ -171,7 +191,7 @@ public enum ContentComposer {
         var memo: [[(indices: [Int], total: Double)?]] = Array(repeating: Array(repeating: nil, count: t), count: n)
         func scoreAt(_ i: Int, _ ti: Int) -> (indices: [Int], total: Double) {
             if let cached = memo[i][ti] { return cached }
-            let result = groupScore(photos: Array(i..<(i + templates[ti].photos)), profiles: profiles, template: templates[ti])
+            let result = groupScore(photos: Array(i..<(i + templates[ti].photos)), profiles: profiles, template: templates[ti], fitGap: fitGap)
             memo[i][ti] = result
             return result
         }
@@ -206,8 +226,8 @@ public enum ContentComposer {
         }
         let leftover = Array(i..<n)
 
-        if allowReorder { improveBySwapping(&groups, profiles: profiles, templates: templates) }
-        diversify(&groups, profiles: profiles, templates: templates)
+        if allowReorder { improveBySwapping(&groups, profiles: profiles, templates: templates, fitGap: fitGap) }
+        diversify(&groups, profiles: profiles, templates: templates, fitGap: fitGap)
 
         let rows = groups.map { group in
             ComposedRow(template: group.template, photoIndices: group.photos,
@@ -219,16 +239,17 @@ public enum ContentComposer {
     /// Pasada de variedad: si una plantilla ya salió en los últimos grupos, se
     /// prueba otra del mismo número de fotos que no haya salido hace poco (ni
     /// venga justo después) y se cambia si pierde poca puntuación.
-    static func diversify(_ groups: inout [(template: CollageTemplate, photos: [Int])], profiles: [PhotoProfile], templates: [CollageTemplate]) {
+    static func diversify(_ groups: inout [(template: CollageTemplate, photos: [Int])], profiles: [PhotoProfile], templates: [CollageTemplate],
+                          fitGap: Double? = nil) {
         for g in groups.indices {
             let before = groups[max(0, g - varietyWindow)..<g].map(\.template.id)
             guard before.contains(groups[g].template.id) else { continue }
             let after = groups[(g + 1)..<min(groups.count, g + 1 + varietyWindow)].map(\.template.id)
             let recent = Set(before + after)
-            let current = groupScore(photos: groups[g].photos, profiles: profiles, template: groups[g].template)
+            let current = groupScore(photos: groups[g].photos, profiles: profiles, template: groups[g].template, fitGap: fitGap)
             var best: (template: CollageTemplate, indices: [Int], total: Double)?
             for template in templates where template.photos == groups[g].photos.count && !recent.contains(template.id) {
-                let candidate = groupScore(photos: groups[g].photos, profiles: profiles, template: template)
+                let candidate = groupScore(photos: groups[g].photos, profiles: profiles, template: template, fitGap: fitGap)
                 if best == nil || candidate.total > best!.total { best = (template, candidate.indices, candidate.total) }
             }
             if let best, best.total >= current.total - varietyTolerance * Double(groups[g].photos.count) {
@@ -240,9 +261,10 @@ public enum ContentComposer {
     /// Con reordenación permitida: prueba a intercambiar fotos entre collages
     /// vecinos (el siguiente y el que va después) mientras suba la puntuación, y
     /// al final deja que cada grupo vuelva a elegir plantilla de su tamaño.
-    static func improveBySwapping(_ groups: inout [(template: CollageTemplate, photos: [Int])], profiles: [PhotoProfile], templates: [CollageTemplate]) {
+    static func improveBySwapping(_ groups: inout [(template: CollageTemplate, photos: [Int])], profiles: [PhotoProfile], templates: [CollageTemplate],
+                                  fitGap: Double? = nil) {
         func total(_ g: (template: CollageTemplate, photos: [Int])) -> Double {
-            groupScore(photos: g.photos, profiles: profiles, template: g.template).total
+            groupScore(photos: g.photos, profiles: profiles, template: g.template, fitGap: fitGap).total
         }
         var pass = 0
         var improved = true
@@ -277,7 +299,7 @@ public enum ContentComposer {
             let candidates = templates.filter { $0.photos == groups[g].photos.count }
             var best = (template: groups[g].template, indices: groups[g].photos, total: -Double.infinity)
             for template in candidates {
-                let (indices, sum) = groupScore(photos: groups[g].photos, profiles: profiles, template: template)
+                let (indices, sum) = groupScore(photos: groups[g].photos, profiles: profiles, template: template, fitGap: fitGap)
                 if sum > best.total { best = (template, indices, sum) }
             }
             groups[g] = (best.template, best.indices)

@@ -37,6 +37,9 @@ struct CollageSettings: Codable, Equatable {
     var logoPosition: OverlayPosition = .bottomRight
     var logoSize = 20.0
     var logoOpacity = 80.0
+    /// «Mantener las proporciones de las fotos» (opcional: los presets de antes no lo traen y
+    /// entonces vale activa, que es lo de por defecto).
+    var keepPrintRatios: Bool? = true
 }
 
 /// Ajustes del modo Patrón del Renombrador.

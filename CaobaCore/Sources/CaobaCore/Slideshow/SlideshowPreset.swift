@@ -108,6 +108,10 @@ public struct SlideshowPreset: Codable, Sendable, Equatable {
         public var holdByRow: [String: Double]?
         /// Nuevo: ajustes de la hoja «Componer secuencia».
         public var compose: ComposeSettings?
+        /// Nuevo: «Mantener las proporciones de las fotos» en los collages.
+        public var keepPrintRatios: Bool?
+        /// Nuevo: collages (por su posición) que se estiran para llenar.
+        public var stretchRows: [Int]?
         public init() {}
     }
 

@@ -185,6 +185,9 @@ struct CellPhotoView: View {
 struct TemplatePicker: View {
     let templates: [CollageTemplate]
     var selected: Set<String> = []
+    /// Con «Mantener las proporciones»: las que no se pueden ajustar (redondas, giradas,
+    /// superpuestas…) llevan una marca pequeña; se usan igual, recortando las fotos.
+    var markUnfittable = false
     let onPick: (CollageTemplate) -> Void
 
     private let columns = [GridItem(.adaptive(minimum: 96), spacing: 10)]
@@ -197,6 +200,17 @@ struct TemplatePicker: View {
                         TemplateView(template: template)
                             .frame(width: 90, height: 90)
                             .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(selected.contains(template.id) ? Color.accentColor : .clear, lineWidth: 2))
+                            .overlay(alignment: .topTrailing) {
+                                if markUnfittable && !CollagePrintFit.canFit(template) {
+                                    Image(systemName: "aspectratio")
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .padding(3)
+                                        .background(Color.orange, in: Circle())
+                                        .padding(3)
+                                        .help("No mantiene las proporciones: sus fotos se recortan como siempre")
+                                }
+                            }
                         Text("\(template.photos) · \(template.aspectLabel)").font(.caption2).foregroundStyle(.secondary)
                     }
                     .contentShape(Rectangle())

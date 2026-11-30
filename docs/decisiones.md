@@ -8257,3 +8257,71 @@ Se encontraron tres causas:
 - **DMG del actualizador:** seguían conectadas 10 de `$TMPDIR/caoba` (CAOBA 3.28-3.44). Parece que el actualizador no las desconecta al terminar; se desconectaron a mano para la captura de la tarjeta.
 - **Simulador de iOS:** la imagen «iOS 27.0 Simulator» sigue saliendo en la lista de tarjetas con `recoveryDiskImages`.
 - **Revisión en el navegador:** que el usuario revise la web en local (subpasos y cabecera) antes de publicar.
+
+## 2026-11-30 — «Mantener las proporciones» en Collage
+
+### 1. La petición tal como se ha entendido
+*(confirmada: «si»; plan aprobado: «dale»)*
+
+Una opción «Mantener las proporciones» en Collage que funcione como la del álbum:
+1. **Qué hace:** en cada collage, las casillas toman la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1). Solo una foto se adapta para llenar, como mucho un 30 %. Si no basta, la rejilla queda centrada en el lienzo, con borde del color de fondo.
+   - El lienzo **mantiene su proporción** de salida (1:1, 16:9…).
+   - Se usa el mismo motor que el álbum (`AlbumPrintRatios`).
+2. **Dónde vale:**
+   - la Secuencia: los collages que crea «Componer», aleatorio o según el contenido, y los que se editan a mano;
+   - la pestaña Aleatorias;
+   - los collages del Slideshow en modo collages.
+   - **No** vale en el carrusel.
+3. **Plantillas que no se pueden ajustar** (círculos, fotos giradas, polígonos o fotos superpuestas): se siguen usando como siempre, con sus fotos recortadas, y llevan un aviso pequeño en su miniatura.
+4. **Elegir plantilla:** con la opción activa, «Componer» y Aleatorias prefieren entre las plantillas permitidas la que, ya ajustada, llena el lienzo. Si ninguna llena, la que deja menos borde.
+5. **Dónde se activa:**
+   - una casilla «Mantener las proporciones de las fotos» en Salida, guardada con la configuración de Collage de la sesión y en los presets;
+   - en el editor de cada collage, un **«Estirar»** que llena el 100 % solo ese collage, aunque una foto se aleje mucho de su proporción;
+   - apagada, todo queda como ahora.
+
+### 2. Preguntas y respuestas
+- **Petición:** «en la funcionalidad de collage, ¿podríamos tener algún parámetro similar al mantener proporciones que implementamos en el álbum con la misma funcionalidad?». Se explicó cómo podía hacerse y el usuario contestó «dale».
+- **¿Qué pasa con el lienzo si no llena?** Se mantiene, como el álbum. Descartados: un lienzo que se adapta y uno que se adapta dentro de un margen.
+- **¿Dónde se aplica?** Secuencia, Aleatorias y Slideshow en modo collages. Descartado: el carrusel.
+- **¿Y las plantillas que no se pueden ajustar?** Se quedan como están. Descartado: ocultarlas.
+- **¿Cómo se activa y si lleva «Estirar»?** Casilla general y «Estirar» en cada collage. Descartados: solo la casilla general, y un «Estirar» general.
+- **¿«Componer» y Aleatorias prefieren las plantillas que llenan?** Sí.
+
+### 3. Fuentes analizadas
+- `CollageTemplate` y `CollageCell`: rectángulos relativos, más círculos, giros, polígonos y superpuestas.
+- `templates.json`, con 1049 plantillas.
+- `CollageRenderer`: `assignByAspect` y el recorte con `CropGeometry`.
+- `ContentComposer`.
+- En el álbum: `AlbumPrintRatios`, `AlbumNode` y `Planner.printFitted`.
+- Versión 3.45.0.
+
+### 4. Decisiones
+- **Motor nuevo, `CollagePrintFit`**, que reutiliza `AlbumPrintRatios`: `variants`, `natural`, `isReasonable` y los mismos límites (30 % sin estirar y 2,5 veces estirando).
+  - Las plantillas de rejilla se pasan al árbol del álbum buscando cortes de lado a lado; son 625 de 1049.
+  - Las casillas recolocadas se guardan en la misma plantilla (`CollageRow.template`), así que el render, la vista previa, el editor y el Slideshow no cambian.
+- **Al elegir plantilla:**
+  - «Componer» según el contenido resta por cómo queda cada grupo: casi nada si llena, 0,8 por foto con borde y 1,2 por foto si no se puede ajustar;
+  - Aleatorias y «Componer» aleatorio sortean entre las que llenan.
+- **Cambio sobre el plan:** al principio las no ajustables restaban menos que el borde (0,2) y «Componer» elegía círculos y fotos giradas, que recortan. Ahora restan más que el borde (1,2), porque recortar es justo lo que la opción evita. Se siguen pudiendo elegir a mano y se usan si no hay otra.
+- **Dónde se guarda:**
+  - la casilla, en el `.caoba` de la sesión y en los presets (campo opcional: los presets de antes se leen sin la opción);
+  - «Estirar», en cada collage (`SequenceItem.stretch`); en el Slideshow se guarda (`stretchRows`), y en Collage dura lo que la secuencia, que no se guarda.
+- **Tests (`CollagePrintFitTests`):**
+  - rejillas a árbol;
+  - solo una se adapta y el lienzo no cambia;
+  - centrada con borde si no llena, y «Estirar»;
+  - las no ajustables quedan tal cual;
+  - «Componer» prefiere la que llena.
+- **Comprobado con SAM:** con la opción, «Componer» según el contenido deja rejillas que llenan, sin círculos ni fotos giradas. Aleatorias también, y el editor enseña «Estirar».
+- **Estado de arranque nuevo:** `collage.keepRatios`. Se aplica después de leer la configuración de la sesión; antes esta lo pisaba.
+
+### 5. Alternativas descartadas
+- **Aplicarlo al carrusel:** descartado por el usuario.
+- **Ocultar las plantillas no ajustables:** el usuario prefirió dejarlas, con una marca.
+- **Un lienzo que se adapta a las fotos:** el usuario prefirió mantener la proporción de salida.
+- **Penalizar poco las no ajustables:** «Componer» las elegía en lugar de rejillas, y recortaban.
+
+### 6. Pendiente de comprobar
+- Probarlo con más sesiones: si el borde de las rejillas que no llenan se ve bien con fondos de color y esquinas redondeadas.
+- Con separaciones muy pequeñas, una rejilla centrada a menos del 1 % del borde se dibuja con la separación entera en ese lado (`cellRect` la trata como de borde): un desplazamiento mínimo.
+- **Cambio posterior** (petición: «deja por defecto activa la check de mantener las proporciones de las fotos en la salida de collage»): en Collage la casilla viene marcada. Los presets y lo último usado sin el campo también la dejan activa. Una sesión que la tenga guardada apagada la conserva apagada. El Slideshow no cambia: allí sigue apagada por defecto.

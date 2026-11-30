@@ -15,6 +15,8 @@ struct CollageSequenceEditor: View {
     let options: CollageOptions
     /// Si se ofrecen las plantillas superpuestas (marco y sombra). Solo en el slideshow.
     var includeOverlap = false
+    /// «Mantener las proporciones» (la separación en partes del lado mayor) o `nil` si está apagada.
+    var fitGap: Double? = nil
 
     @State private var showComposePicker = false
     @State private var showAddPicker = false
@@ -26,18 +28,23 @@ struct CollageSequenceEditor: View {
     private let detector = FocusDetector()
 
     /// Filas con las fotos repartidas en orden.
-    static func rows(from sequence: [SequenceItem], files: [URL]) -> [CollageRow] {
+    /// Con `fitGap` («Mantener las proporciones», la separación en partes del lado mayor), cada
+    /// plantilla de rejilla se ajusta a las proporciones de copia de sus fotos (o se estira, si el
+    /// collage lo pide). Todo lo que dibuja o genera collages usa estas filas.
+    static func rows(from sequence: [SequenceItem], files: [URL], fitGap: Double? = nil) -> [CollageRow] {
         var index = 0
         var result: [CollageRow] = []
         for item in sequence {
             guard let template = item.template, index + template.photos <= files.count else { break }
-            result.append(CollageRow(id: item.id, template: template, files: Array(files[index..<(index + template.photos)]), focusPoints: item.focusPoints, hold: item.hold))
+            var row = CollageRow(id: item.id, template: template, files: Array(files[index..<(index + template.photos)]), focusPoints: item.focusPoints, hold: item.hold)
+            if let fitGap { row = CollagePrintFit.fittedRow(row, gap: fitGap, stretch: item.stretch) }
+            result.append(row)
             index += template.photos
         }
         return result
     }
 
-    var rows: [CollageRow] { Self.rows(from: sequence, files: files) }
+    var rows: [CollageRow] { Self.rows(from: sequence, files: files, fitGap: fitGap) }
     private var assignedCount: Int { rows.reduce(0) { $0 + $1.files.count } }
     private var visibleTemplates: [CollageTemplate] { CollageTemplates.filter(photos: composeState.filters.photos, aspectLabel: composeState.filters.aspect, includeOverlap: includeOverlap, type: composeState.filters.type) }
 
@@ -81,7 +88,8 @@ struct CollageSequenceEditor: View {
         .sheet(isPresented: $showComposePicker) { composeSheet }
         .sheet(isPresented: $showAddPicker) { addSheet }
         .sheet(item: Binding(get: { editingIndex.map { EditorTarget(index: $0) } }, set: { editingIndex = $0?.index })) { target in
-            FocusEditorSheet(sequence: $sequence, rows: rows, index: target.index, options: options, includeOverlap: includeOverlap)
+            FocusEditorSheet(sequence: $sequence, rows: rows, index: target.index, options: options, includeOverlap: includeOverlap,
+                             fitGap: fitGap)
         }
     }
 
@@ -94,7 +102,7 @@ struct CollageSequenceEditor: View {
                 .font(.callout).foregroundStyle(.secondary)
             ComposeModeControls(mode: $composeState.mode, allowReorder: $composeState.allowReorder)
             TemplateFilters(filters: $composeState.filters, showType: includeOverlap)
-            TemplatePicker(templates: visibleTemplates, selected: selectedTemplates) { template in
+            TemplatePicker(templates: visibleTemplates, selected: selectedTemplates, markUnfittable: fitGap != nil) { template in
                 if selectedTemplates.contains(template.id) { selectedTemplates.remove(template.id) } else { selectedTemplates.insert(template.id) }
             }
             .frame(minHeight: 320)
@@ -119,7 +127,7 @@ struct CollageSequenceEditor: View {
             Text("Añadir collage").font(.headline)
             Text("Quedan \(files.count - assignedCount) fotos sin asignar.").font(.callout).foregroundStyle(.secondary)
             TemplateFilters(filters: $composeState.filters, showType: includeOverlap)
-            TemplatePicker(templates: visibleTemplates.filter { $0.photos <= files.count - assignedCount }) { template in
+            TemplatePicker(templates: visibleTemplates.filter { $0.photos <= files.count - assignedCount }, markUnfittable: fitGap != nil) { template in
                 sequence.append(SequenceItem(templateID: template.id, focusPoints: Array(repeating: nil, count: template.photos)))
                 showAddPicker = false
                 editingIndex = rows.count - 1
@@ -134,7 +142,7 @@ struct CollageSequenceEditor: View {
     private func compose() {
         let templates = selectedTemplates.compactMap(CollageTemplates.template(id:))
         guard composeState.mode == .content else {
-            let (grouped, _) = CollageRenderer.group(files: files, templates: templates, mode: .random)
+            let (grouped, _) = CollageRenderer.group(files: files, templates: templates, mode: .random, fitGap: fitGap)
             sequence = grouped.map { SequenceItem(templateID: $0.template.id, focusPoints: $0.focusPoints) }
             return
         }
@@ -150,7 +158,8 @@ struct CollageSequenceEditor: View {
         composeTask = Task {
             defer { composeProgress = nil; composeTask = nil }
             do {
-                let result = try await ContentComposition.compose(files: snapshot, templates: templates, allowReorder: composeState.allowReorder, detector: detector) { done in
+                let result = try await ContentComposition.compose(files: snapshot, templates: templates, allowReorder: composeState.allowReorder,
+                                                                  detector: detector, fitGap: fitGap) { done in
                     composeProgress = ComposeProgress(done: done, total: snapshot.count)
                 }
                 appState.reorderCheckedFiles(to: result.order)

@@ -74,12 +74,17 @@ public enum CollageRenderer {
     /// Reparte las fotos en grupos consumiéndolas en orden; la plantilla de cada
     /// grupo se elige en ciclo o al azar. Las fotos que no completen un grupo se
     /// quedan fuera (se informa en `leftover`).
+    /// Con `fitGap` («Mantener las proporciones», la separación en partes del lado mayor), al azar
+    /// se sortea entre las plantillas que, ajustadas a las proporciones de copia de sus fotos,
+    /// llenan el lienzo (si ninguna llena, entre todas).
     public static func group(files: [URL], templates: [CollageTemplate], mode: TemplateSelectionMode,
-                             generator: inout some RandomNumberGenerator) -> (rows: [CollageRow], leftover: Int) {
+                             generator: inout some RandomNumberGenerator, fitGap: Double? = nil) -> (rows: [CollageRow], leftover: Int) {
         guard !templates.isEmpty else { return ([], files.count) }
         var rows: [CollageRow] = []
         var index = 0
         var cycle = 0
+        // La proporción de cada foto, leída una vez (solo hace falta para mantener proporciones).
+        let allAspects = fitGap == nil ? [] : files.map(CollagePrintFit.aspect(of:))
         while index < files.count {
             let remaining = files.count - index
             let chosen: CollageTemplate?
@@ -90,7 +95,16 @@ public enum CollageRenderer {
             case .random:
                 // Preferimos plantillas que quepan en lo que queda, para no dejar fotos fuera.
                 let fitting = templates.filter { $0.photos <= remaining }
-                chosen = (fitting.isEmpty ? templates : fitting).randomElement(using: &generator)
+                var pool = fitting.isEmpty ? templates : fitting
+                if let fitGap {
+                    let aspects = Array(allAspects[index...])
+                    let filling = pool.filter { template in
+                        guard template.photos <= aspects.count else { return false }
+                        return CollagePrintFit.fitted(template, aspects: Array(aspects.prefix(template.photos)), gap: fitGap)?.fills ?? false
+                    }
+                    if !filling.isEmpty { pool = filling }
+                }
+                chosen = pool.randomElement(using: &generator)
             }
             guard let template = chosen, template.photos <= remaining else { break }
             let slice = Array(files[index..<(index + template.photos)])
@@ -100,9 +114,10 @@ public enum CollageRenderer {
         return (rows, files.count - index)
     }
 
-    public static func group(files: [URL], templates: [CollageTemplate], mode: TemplateSelectionMode) -> (rows: [CollageRow], leftover: Int) {
+    public static func group(files: [URL], templates: [CollageTemplate], mode: TemplateSelectionMode,
+                             fitGap: Double? = nil) -> (rows: [CollageRow], leftover: Int) {
         var generator = SystemRandomNumberGenerator()
-        return group(files: files, templates: templates, mode: mode, generator: &generator)
+        return group(files: files, templates: templates, mode: mode, generator: &generator, fitGap: fitGap)
     }
 
     /// Asigna fotos a celdas por parecido de proporción: primero las celdas más
