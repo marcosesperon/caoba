@@ -775,10 +775,17 @@ public enum AlbumAutoLayout {
             if count <= (division == .whole ? maxPerPage * 2 : maxFullSpread) && leftCount == nil && division != .pages {
                 let items = Array(photos[start..<start + count])
                 let content = spec.spreadContent
-                for candidate in AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true) {
-                    for (block, extra) in printFitted(candidate, items: items, content: content, place: .full) {
-                        let cost = placementCost(block, items: items, full: true) + extra + (count > 1 ? fullSpreadBias : 0)
-                        options.append((.full(block), cost))
+                let candidates = AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true,
+                                                            nested: spec.keepPrintRatios && spec.extendedFits)
+                var filled = false
+                // Con el parámetro interno, si ninguna llena, otra pasada con otras proporciones de copia.
+                for extended in [false, true] where !extended || (!filled && spec.keepPrintRatios && spec.extendedFits && !spec.stretch.contains(.full)) {
+                    for candidate in candidates {
+                        for (block, extra) in printFitted(candidate, items: items, content: content, place: .full, extended: extended) {
+                            let cost = placementCost(block, items: items, full: true) + extra + (count > 1 ? fullSpreadBias : 0)
+                            options.append((.full(block), cost))
+                            if block.area == AlbumBlock.wholeArea { filled = true }
+                        }
                     }
                 }
             }
@@ -889,7 +896,8 @@ public enum AlbumAutoLayout {
         /// Sin «Estirar» en esa parte (`place`; `nil` = siempre estirada, como las partes de un
         /// ⅓-⅔), solo las que no alejan la foto que se adapta más de `keepAdaptFactor` de su
         /// proporción; si ninguna, la rejilla a su tamaño natural, centrada con blanco.
-        func printFitted(_ block: AlbumBlock, items: [Photo], content: CGRect, place: AlbumBlockPlace?) -> [(block: AlbumBlock, extra: Double)] {
+        func printFitted(_ block: AlbumBlock, items: [Photo], content: CGRect, place: AlbumBlockPlace?,
+                         extended: Bool = false) -> [(block: AlbumBlock, extra: Double)] {
             guard spec.keepPrintRatios else { return [(block, 0)] }
             let aspects = items.map(\.info.aspect)
             var variants = AlbumPrintRatios.variants(of: block.node, aspects: aspects, in: content,
@@ -897,12 +905,20 @@ public enum AlbumAutoLayout {
                 .map { (block: AlbumBlock(node: $0.node), extra: $0.extra) }
             guard let place, !spec.stretch.contains(place) else { return variants }
             // Las casillas vacías (de relleno, «·N») pueden tomar cualquier forma: no cuentan.
-            variants = variants.filter { variant in
-                zip(variant.block.cellRects(in: content, gap: spec.gapMM), items).allSatisfy { entry, item in
+            let gap = spec.gapMM
+            let withinLimit = { (variant: (block: AlbumBlock, extra: Double)) -> Bool in
+                zip(variant.block.cellRects(in: content, gap: gap), items).allSatisfy { entry, item in
                     item.name.hasPrefix("·")
                         || AlbumPrintRatios.isReasonable(cell: entry.rect.width / max(entry.rect.height, 0.0001), photo: item.info.aspect,
                                                          factor: AlbumPrintRatios.keepAdaptFactor)
                 }
+            }
+            variants = variants.filter(withinLimit)
+            // Con `extended` (parámetro interno, solo cuando ninguna composición de esa parte llena):
+            // si no llena así, se prueba con una o dos fotos en otra proporción de copia de su
+            // lista (la 2.ª o la 3.ª más cercana), primero una y luego dos.
+            if variants.isEmpty, extended {
+                variants = extendedVariants(block.node, items: items, content: content).filter(withinLimit)
             }
             // Solo si no hay forma de llenar dentro del límite: entonces, a su tamaño natural con blanco.
             // Cuesta mucho, para que cualquier composición que llene (dentro del límite) gane antes.
@@ -911,6 +927,42 @@ public enum AlbumAutoLayout {
                 variants.append((natural, AlbumPrintRatios.naturalCost))
             }
             return variants
+        }
+
+        /// Las formas de llenar `node` con algunas fotos en otra proporción de copia de su lista: una
+        /// foto con su 2.ª o 3.ª proporción y, si no sale ninguna, dos. Las casillas vacías no cambian.
+        func extendedVariants(_ node: AlbumNode, items: [Photo], content: CGRect) -> [(block: AlbumBlock, extra: Double)] {
+            let aspects = items.map(\.info.aspect)
+            let movable = items.indices.filter { !items[$0].name.hasPrefix("·") }
+            var result: [(block: AlbumBlock, extra: Double)] = []
+            func attempt(_ rungs: [Int]) {
+                for variant in AlbumPrintRatios.variants(of: node, aspects: aspects, in: content, gap: spec.gapMM,
+                                                         minSize: AlbumSpreadLayout.minCellMM, rungs: rungs) {
+                    result.append((AlbumBlock(node: variant.node), variant.extra))
+                }
+            }
+            for i in movable {
+                for rung in 1...2 {
+                    var rungs = Array(repeating: 0, count: items.count)
+                    rungs[i] = rung
+                    attempt(rungs)
+                }
+            }
+            if result.isEmpty, movable.count >= 3 {
+                for (a, i) in movable.enumerated() {
+                    for j in movable.dropFirst(a + 1) {
+                        for ri in 1...2 {
+                            for rj in 1...2 {
+                                var rungs = Array(repeating: 0, count: items.count)
+                                rungs[i] = ri
+                                rungs[j] = rj
+                                attempt(rungs)
+                            }
+                        }
+                    }
+                }
+            }
+            return result
         }
 
         /// Lo que cuesta colocar `items` (en orden de lectura) en las casillas de `block`: el blanco
@@ -958,9 +1010,15 @@ public enum AlbumAutoLayout {
             let items = Array(photos[start..<start + count])
             let content = spec.pageContent(.left)
             var all: [(block: AlbumBlock, cost: Double)] = []
-            for candidate in AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true) {
-                for (block, extra) in printFitted(candidate, items: items, content: content, place: place) {
-                    all.append((block, placementCost(block, items: items, full: false) + extra))
+            let candidates = AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true,
+                                                        nested: spec.keepPrintRatios && spec.extendedFits)
+            // Con el parámetro interno, si ninguna llena la página, otra pasada con otras proporciones de copia.
+            for extended in [false, true] where !extended || (spec.keepPrintRatios && spec.extendedFits && !stretched
+                                                               && !all.contains { $0.block.area == AlbumBlock.wholeArea }) {
+                for candidate in candidates {
+                    for (block, extra) in printFitted(candidate, items: items, content: content, place: place, extended: extended) {
+                        all.append((block, placementCost(block, items: items, full: false) + extra))
+                    }
                 }
             }
             all.sort { $0.cost < $1.cost }
@@ -988,7 +1046,8 @@ public enum AlbumAutoLayout {
     /// sale dos veces: estirada hasta llenar la zona (recortando algo las fotos) y a su
     /// proporción natural, centrada con blanco alrededor. Con `templates`, también las
     /// plantillas de collage con ese número de fotos, estiradas a la zona.
-    static func candidates(_ items: [Photo], content: CGRect, gap: Double = AlbumSpec.defaultGapMM, templates: Bool = false) -> [AlbumBlock] {
+    static func candidates(_ items: [Photo], content: CGRect, gap: Double = AlbumSpec.defaultGapMM, templates: Bool = false,
+                           nested: Bool = false) -> [AlbumBlock] {
         let cells = items.map { AlbumCell(photo: $0.name) }
         var result: [AlbumBlock] = []
         let shapes: [([Int], AlbumSplitAxis)] = items.count == 1 ? [([1], .rows)]
@@ -1002,6 +1061,61 @@ public enum AlbumAutoLayout {
         if templates, items.count > 1 {
             for template in AlbumTemplates.templates(photos: items.count) {
                 result.append(AlbumBlock(node: template.node(with: items.map(\.name))))
+            }
+        }
+        // Parámetro interno (con «Mantener las proporciones», que recalcula las medidas): formas de
+        // tres niveles, hasta `maxNestedPhotos` fotos.
+        if nested, (3...maxNestedPhotos).contains(items.count) {
+            result += nestedShapes(cells).map { AlbumBlock(node: $0) }
+        }
+        return result
+    }
+
+    /// Hasta cuántas fotos se prueban las formas de tres niveles.
+    static let maxNestedPhotos = 6
+
+    /// Formas de tres niveles con las casillas en orden: grupos seguidos en un sentido (filas o
+    /// columnas) y, en alguno, una rejilla pequeña en el otro sentido (p. ej. una grande a la
+    /// izquierda y, a la derecha, una arriba y dos abajo). Sin las de dos niveles, que ya están.
+    /// Las medidas salen iguales: las recalcula «Mantener las proporciones».
+    static func nestedShapes(_ cells: [AlbumCell]) -> [AlbumNode] {
+        func line(_ group: ArraySlice<AlbumCell>, _ axis: AlbumSplitAxis) -> AlbumNode {
+            group.count == 1 ? .cell(group.first!) : .split(axis: axis, fractions: Array(repeating: 1, count: group.count), children: group.map { .cell($0) })
+        }
+        var result: [AlbumNode] = []
+        for axis in [AlbumSplitAxis.rows, .columns] {
+            let other: AlbumSplitAxis = axis == .rows ? .columns : .rows
+            for groups in compositions(cells.count) where groups.count >= 2 {
+                // Para cada grupo: en línea (en el otro sentido) o, si tiene 3 o más, una rejilla
+                // de dos o más líneas en el otro sentido, alguna con 2 o más fotos.
+                var options: [[AlbumNode]] = []
+                var start = 0
+                for size in groups {
+                    let group = cells[start..<start + size]
+                    var choices = [line(group, other)]
+                    if size >= 3 {
+                        for parts in compositions(size) where parts.count >= 2 && parts.contains(where: { $0 >= 2 }) {
+                            var children: [AlbumNode] = []
+                            var at = group.startIndex
+                            for part in parts {
+                                children.append(line(cells[at..<at + part], axis))
+                                at += part
+                            }
+                            choices.append(.split(axis: other, fractions: Array(repeating: 1, count: children.count), children: children))
+                        }
+                    }
+                    options.append(choices)
+                    start += size
+                }
+                // Todas las combinaciones con al menos un grupo en rejilla.
+                func combine(_ index: Int, _ picked: [AlbumNode], _ nestedSome: Bool) {
+                    guard index < options.count else {
+                        if nestedSome { result.append(.split(axis: axis, fractions: Array(repeating: 1, count: picked.count), children: picked)) }
+                        return
+                    }
+                    for (k, choice) in options[index].enumerated() { combine(index + 1, picked + [choice], nestedSome || k > 0) }
+                }
+                combine(0, [], false)
             }
         }
         return result

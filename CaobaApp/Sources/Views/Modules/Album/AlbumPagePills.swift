@@ -414,8 +414,13 @@ struct AlbumSpreadActions: View {
                 guard case .pages(let left, let right) = layout, let block = side == .left ? left : right else { return nil }
                 return Self.shape(block.cellRects(in: spec.pageContent(.left), gap: spec.gapMM).map(\.rect))
             }()
+            // Con «Mantener las proporciones», cada una ya ajustada (como quedará tras el ajuste
+            // automático): así no salen dos seguidas que acaban siendo la misma.
+            let place: AlbumBlockPlace = side == .left ? .left : .right
+            var seen: Set<[Int]> = current.map { [$0] } ?? []
             options = album.pageOptions(forSpread: spreadIndex, side: side)
-                .filter { Self.shape($0.cellRects(in: spec.pageContent(.left), gap: spec.gapMM).map(\.rect)) != current }
+                .map { spec.keepPrintRatios ? AlbumAutoLayout.printFitted($0, place: place, document: document, spec: spec) ?? $0 : $0 }
+                .filter { seen.insert(Self.shape($0.cellRects(in: spec.pageContent(.left), gap: spec.gapMM).map(\.rect))).inserted }
                 .map(Option.page)
         case .spine:
             // Libre: vuelve a una rejilla (cualquiera). Con una división elegida, las que la cumplen;
@@ -429,7 +434,12 @@ struct AlbumSpreadActions: View {
             } else {
                 all = album.spineOptions(forSpread: spreadIndex)
             }
-            options = all.filter { layout.isFree || Self.shape($0.cellRects(spec).map(\.rect)) != current }.map(Option.layout)
+            // Con «Mantener las proporciones», ya ajustadas y sin repetidas (ni la que se ve).
+            var seen: Set<[Int]> = layout.isFree ? [] : [current]
+            options = all
+                .map { spec.keepPrintRatios && !$0.isFree ? AlbumAutoLayout.printFitted($0, document: document, spec: spec) ?? $0 : $0 }
+                .filter { layout.isFree || seen.insert(Self.shape($0.cellRects(spec).map(\.rect))).inserted }
+                .map(Option.layout)
         }
         optionsKey = key
         optionIndex = -1

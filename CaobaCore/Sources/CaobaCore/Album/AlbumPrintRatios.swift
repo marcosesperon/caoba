@@ -134,16 +134,23 @@ public enum AlbumPrintRatios {
     /// Las formas de ajustar un árbol a las proporciones de copia de sus fotos (`aspects`, en orden
     /// de lectura), una por cada casilla que se adapta. Cada una con lo que cuesta su lista (los
     /// puestos que se bajan y la casilla que no cae en ninguna proporción).
-    static func variants(of node: AlbumNode, aspects: [Double], in rect: CGRect, gap: Double, minSize: Double) -> [(node: AlbumNode, extra: Double)] {
+    /// Con `rungs` (puesto de la lista de cada casilla, en orden; 0 = la más cercana), algunas fotos
+    /// usan otra proporción de copia de su lista, y cada puesto que bajan cuesta `rankCost`.
+    static func variants(of node: AlbumNode, aspects: [Double], in rect: CGRect, gap: Double, minSize: Double,
+                         rungs: [Int]? = nil) -> [(node: AlbumNode, extra: Double)] {
         let cells = node.cells
         guard cells.count == aspects.count, !cells.isEmpty else { return [] }
         var targets: [UUID: Double] = [:]
-        for (cell, aspect) in zip(cells, aspects) { targets[cell.id] = ladder(for: aspect)[0] }
+        for (i, (cell, aspect)) in zip(cells, aspects).enumerated() {
+            let list = ladder(for: aspect)
+            targets[cell.id] = list[min(rungs?[i] ?? 0, list.count - 1)]
+        }
         var result: [(node: AlbumNode, extra: Double)] = []
-        for free in cells {
+        for (index, free) in cells.enumerated() {
             guard let solved = solve(node, in: rect, targets: targets, free: free.id, gap: gap, minSize: minSize) else { continue }
-            // Lo que cuesta: la casilla que se adapta, según caiga o no en la lista de su foto.
-            var extra = 0.0
+            // Lo que cuesta: las fotos que bajan de puesto (menos la que se adapta) y la que se
+            // adapta, según caiga o no en la lista de su foto.
+            var extra = (rungs ?? []).enumerated().filter { $0.offset != index }.map { Double($0.element) * rankCost }.reduce(0, +)
             for (entry, aspect) in zip(solved.cellRects(in: rect, gap: gap), aspects) where entry.cell.id == free.id {
                 let cellAspect = entry.rect.width / max(entry.rect.height, 0.0001)
                 extra += rank(of: cellAspect, for: aspect).map { Double($0) * rankCost } ?? offRatioCost

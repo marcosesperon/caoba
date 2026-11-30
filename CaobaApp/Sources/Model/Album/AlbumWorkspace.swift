@@ -32,7 +32,22 @@ final class AlbumWorkspace {
         // A mano, una foto o está en un pliego o no está en el álbum: las que se queden fuera de
         // todos los pliegos (al quitar su casilla, soltar otra encima, quitar un pliego…) salen.
         // Mientras se reparte no, que el reparto las está colocando.
-        didSet { dropUnplacedIfManual() }
+        didSet {
+            applyExtendedFits()
+            dropUnplacedIfManual()
+        }
+    }
+
+    /// Parámetro interno (en pruebas): con «Mantener las proporciones», buscar más composiciones que
+    /// llenen (otras proporciones de copia y formas de tres niveles). Preferencia oculta, apagada:
+    /// `defaults write com.marcosesperon.caoba caoba.album.extendedFits -bool YES`.
+    static let extendedFitsKey = "caoba.album.extendedFits"
+
+    /// Pasa el parámetro interno a las medidas del álbum abierto (no se guarda con el álbum).
+    private func applyExtendedFits() {
+        let enabled = UserDefaults.standard.bool(forKey: Self.extendedFitsKey)
+        guard let doc = document, doc.spec.extendedFits != enabled else { return }
+        document?.spec.extendedFits = enabled
     }
     /// Pliego que se ve en grande.
     var selectedSpread = 0
@@ -116,14 +131,47 @@ final class AlbumWorkspace {
         guard let library else { return }
         let newName = library.uniqueName(requested.isEmpty ? type.name : requested)
         var doc = AlbumDocument(typeName: type.name, spec: type.spec)
-        // Nace con sus pliegos en blanco (uno si el tipo no fija cuántos): se ven desde el principio
-        // y cualquiera se puede pasar a libre antes de meter fotos.
-        // De hoja entera, salvo el primero y el último si son de una página.
-        doc.spreads = (0..<(type.spec.spreads ?? 1)).map { _ in AlbumSpread() }
-        for i in doc.spreads.indices where doc.singleSide(ofSpread: i) == nil { doc.spreads[i].division = AlbumSpreadDivision.forNewSpreads }
+        doc.spreads = Self.blankSpreads(for: doc)
+        // Nace con el reparto a mano: nada se coloca solo hasta pulsar «Repartir».
+        doc.autoLayout = false
         write(doc, as: newName)
         reloadNames()
         open(newName)
+    }
+
+    /// Los pliegos de un álbum recién hecho: en blanco (uno si el tipo no fija cuántos), así se ven
+    /// desde el principio y cualquiera se puede pasar a libre antes de meter fotos. De hoja entera,
+    /// salvo el primero y el último si son de una página.
+    private static func blankSpreads(for doc: AlbumDocument) -> [AlbumSpread] {
+        var probe = doc
+        probe.spreads = (0..<(doc.spec.spreads ?? 1)).map { _ in AlbumSpread() }
+        for i in probe.spreads.indices where probe.singleSide(ofSpread: i) == nil {
+            probe.spreads[i].division = AlbumSpreadDivision.forNewSpreads
+        }
+        return probe.spreads
+    }
+
+    /// «Restablecer el álbum»: como recién creado con su tipo. Conserva el nombre y la lista de
+    /// fotos (su origen, orden y lo analizado), pero ninguna en el álbum; los pliegos, en blanco;
+    /// las medidas y opciones, las del tipo (si ya no existe, las de ahora); sin textos, portada
+    /// retocada ni plantilla pendiente; reparto a mano. Se deshace con ⌘Z.
+    func resetAlbum() {
+        guard let doc = document, !isRelayouting else { return }
+        record(L("Restablecer el álbum"))
+        let type = AlbumTypeStore.shared.types.first { $0.name == doc.typeName }
+        var fresh = AlbumDocument(typeName: doc.typeName, spec: type?.spec ?? doc.spec)
+        fresh.order = doc.order
+        fresh.listFollowsFolder = doc.listFollowsFolder
+        fresh.listOrigin = doc.listOrigin
+        fresh.listSortByDate = doc.listSortByDate
+        fresh.info = doc.info
+        fresh.spreads = Self.blankSpreads(for: fresh)
+        fresh.autoLayout = false
+        relayoutTask?.cancel()
+        revision += 1
+        selectedSpread = 0
+        document = Self.withCover(fresh)
+        scheduleSave()
     }
 
     /// Álbum nuevo desde una plantilla de álbum: con sus medidas y sus pliegos en blanco. Cuando

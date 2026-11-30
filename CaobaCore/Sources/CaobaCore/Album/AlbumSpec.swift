@@ -48,6 +48,10 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     /// aunque la foto que se adapta se aleje mucho de su proporción). Lo pone `forSpread` desde el
     /// pliego (`AlbumSpread.stretch`); no se guarda con las medidas.
     public var stretch: Set<AlbumBlockPlace> = []
+    /// Parámetro interno (en pruebas): con «Mantener las proporciones», buscar más composiciones
+    /// que llenen: otras proporciones de copia para algunas fotos y formas de tres niveles. Lo pone
+    /// la app desde una preferencia oculta; no se guarda con las medidas.
+    public var extendedFits = false
 
     /// Lo que se guarda (sin `stretch`, que es del pliego).
     enum CodingKeys: String, CodingKey {

@@ -17,6 +17,8 @@ struct AlbumView: View {
     @State private var showSettings = false
     @State private var renameText: String?
     @State private var confirmDelete = false
+    /// Pregunta antes de restablecer el álbum.
+    @State private var confirmReset = false
     /// Guardar el álbum como plantilla (su nombre) y elegir una para aplicarla.
     @State private var albumTemplateName: String?
     @State private var showApplyTemplate = false
@@ -96,6 +98,11 @@ struct AlbumView: View {
             TextField("Nombre", text: Binding(get: { renameText ?? "" }, set: { renameText = $0 }))
             Button("Renombrar") { if let text = renameText { album.rename(to: text) } }
             Button("Cancelar", role: .cancel) {}
+        }
+        .confirmationDialog(Text("¿Restablecer el álbum «\(album.name ?? "")»?"), isPresented: $confirmReset) {
+            Button("Restablecer", role: .destructive) { album.resetAlbum() }
+        } message: {
+            Text("Queda como recién creado: pliegos en blanco, ajustes del tipo y ninguna foto en el álbum. La lista de fotos se conserva. Se puede deshacer con ⌘Z.")
         }
         .confirmationDialog(Text("¿Borrar el álbum «\(album.name ?? "")»?"), isPresented: $confirmDelete) {
             Button("Mover a la Papelera", role: .destructive) { album.deleteCurrent() }
@@ -188,6 +195,7 @@ struct AlbumView: View {
                 Button("Aplicar plantilla de álbum…") { showApplyTemplate = true }
                     .disabled(AlbumTemplateStore.shared.albums.isEmpty)
                 Divider()
+                Button("Restablecer…") { confirmReset = true }
                 Button("Borrar…", role: .destructive) { confirmDelete = true }
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -831,7 +839,7 @@ private struct AlbumSpreadEditor: View {
                 || state["album.pageshuffle"] != nil || state["album.templateflow"] != nil || state["album.compflow"] != nil
                 || state["album.grid"] != nil || state["album.movespread"] != nil || state["album.duplicate"] != nil
                 || state["album.division"] != nil || state["album.pin"] != nil || state["album.key"] != nil
-                || state["album.addtext"] != nil || state["album.removecell"] != nil || state["album.clearspread"] != nil || state["album.stretch"] != nil || state["album.movephoto"] != nil else { return }
+                || state["album.addtext"] != nil || state["album.removecell"] != nil || state["album.clearspread"] != nil || state["album.stretch"] != nil || state["album.movephoto"] != nil || state["album.reset"] != nil else { return }
         // Se espera a que acaben el análisis y el reparto (y a que `album.spread` elija el pliego).
         try? await Task.sleep(for: .seconds(2))
         for _ in 0..<60 where appState.album.pendingAnalysis > 0 || appState.album.isRelayouting { try? await Task.sleep(for: .milliseconds(250)) }
@@ -924,6 +932,8 @@ private struct AlbumSpreadEditor: View {
             let target = spec.pageRect(side)
             album.movePhoto(photo, to: CGPoint(x: target.midX, y: target.midY), inSpread: index)
         }
+        // `album.reset=1`: restablece el álbum (como «Restablecer…» del menú).
+        if state["album.reset"] != nil { album.resetAlbum() }
         // `album.clearspread=1`: vacía el pliego que se ve (como «Vaciar pliego»).
         if state["album.clearspread"] != nil { album.clearSpread(index) }
         if state["album.swaptest"] != nil, let doc = album.document, doc.spreads.count > 1,

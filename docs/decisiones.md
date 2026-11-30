@@ -7851,3 +7851,67 @@ Los pliegos que se crean a partir de ahora nacen con la división «Hoja entera�
 - **A veces Borrar no hacía nada con una casilla elegida** (aviso del usuario): dos causas posibles en el código. (1) Un campo de texto que se había usado (texto del pliego, buscador de fuentes, separación…) seguía con el foco del teclado al pulsar una casilla, porque el lienzo no lo coge, y el editor no atiende Borrar mientras hay un campo con el foco. (2) Tras pulsar una foto en la lista, la lista seguía con el foco si luego se pulsaba en el pliego la misma casilla que ya estaba elegida, y Borrar iba a la lista. Arreglo: al pulsar una casilla (`SpreadEditorCanvas.select`), se suelta el campo de texto con el foco (`makeFirstResponder(nil)`) y la lista lo suelta (`album.listFocused = false`, que la lista sigue).
 - **Al borrar la foto de una casilla, las demás perdían su proporción** (capturas del usuario: tres verticales en hoja entera con «Mantener las proporciones»; al borrar la foto de la última, las otras dos se quedaban con las medidas de antes, con una adaptada): con el reparto a mano y «Mantener las proporciones», Borrar saca la foto y después ajusta esa parte (`AlbumWorkspace.removePhoto(inCell:inSpread:)`, con `fitToPhotos(…, recordingUndo: false)`): las fotos que quedan vuelven a su proporción de copia y se adapta la casilla vacía (cuenta como 3:2). Un solo paso de deshacer; la casilla sigue elegida (el ajuste conserva las casillas).
 - **Las casillas vacías no cuentan para el límite de proporción** (mismo caso): la casilla vacía cuenta como 3:2 al ajustar, pero puede tomar cualquier forma; si se le aplicaba el límite del 30 %, el ajuste acababa centrado con blanco en vez de llenar. Ahora el límite (y el de «Estirar») solo mira las casillas con foto. Test `testEmptyCellTakesTheSlackWhenFitting`.
+
+## 2026-11-30 — Reparto a mano al crear y «Restablecer» el álbum
+
+### 1. La petición tal como se ha entendido
+1. Un álbum nuevo nace con «Reparto automático» desmarcado.
+2. En el menú ⋯ del álbum, «Restablecer…»: deja el álbum como recién creado. Conserva el nombre y la lista de fotos (sin ninguna en el álbum); todo lo demás vuelve a como al crearlo. (Confirmado con la respuesta a la pregunta.)
+
+### 2. Preguntas y respuestas
+- **Petición**: «desactiva el reparto automatico por defecto al crear un album / añade en el menu contextual de opciones del album una opcion para restablecer todo como si fuera nuevo».
+- **¿Qué conserva «Restablecer»?** «Solo nombre y lista»: el nombre y la lista de fotos (sin ninguna en el álbum); los pliegos en blanco del tipo, los ajustes del tipo, sin textos ni portada retocada, reparto a mano. Descartados: conservar también los «Ajustes del álbum», o volver también la lista a la de origen.
+
+### 3. Fuentes analizadas
+- `AlbumWorkspace.create(named:type:)`, `AlbumDocument` (campos y `autoLayout`), `AlbumTypeStore`, el menú ⋯ y los diálogos de `AlbumView`.
+
+### 4. Decisiones
+- `create` pone `autoLayout = false`. Al meter fotos con «Todas» en un álbum nuevo, como sus pliegos están en blanco (sin casillas), se reparten igual (lo que no cabe en casillas vacías se reparte).
+- `AlbumWorkspace.resetAlbum()`: documento nuevo con el tipo del álbum (buscado por nombre; si ya no existe, con las medidas de ahora), conservando `order`, `listFollowsFolder`, `listOrigin`, `listSortByDate` e `info` (lo analizado, para no volver a buscar caras); pliegos en blanco como al crear (`blankSpreads(for:)`, compartido con `create`); reparto a mano; portada inicial. Se deshace con ⌘Z.
+- **Pide confirmación** («¿Restablecer el álbum…?»), porque se pierde todo lo maquetado.
+- Para capturas: `--state album.reset=1`.
+
+### 5. Alternativas descartadas
+- **Conservar los ajustes del álbum o volver también la lista a su origen**: descartado por el usuario.
+- **Restablecer sin preguntar**: es fácil pulsarlo sin querer y se pierde mucho trabajo (aunque se pueda deshacer).
+
+### 6. Pendiente de comprobar
+- Un álbum cuyo tipo se ha renombrado o borrado: se restablece con sus medidas actuales.
+- **Pasar de una composición a la siguiente no cambiaba nada** (capturas del usuario: de la 8/23 a la 9/23, iguales; con «Mantener las proporciones»): tras aplicar cada composición se ajustan las fotos solas, y dos composiciones distintas de la lista quedaban iguales después del ajuste. Arreglo: con «Mantener las proporciones», la lista de ‹ › y al azar (`AlbumSpreadActions.loadOptions`) se calcula ya ajustada (`AlbumAutoLayout.printFitted`) y sin repetidas, ni la que se ve.
+
+## 2026-11-30 — Más composiciones que llenen con «Mantener las proporciones» (análisis)
+
+### 1. La petición tal como se ha entendido
+Con «Mantener las proporciones», que más composiciones llenen el 100 % sin recortar de más:
+1. **Otras proporciones de copia (punto 2)**: al ajustar una composición, cada foto puede usar cualquier proporción de copia de su lista (2:3, 3:4, 4:5, 5:7 o 1:1, sin cambiar su orientación), no solo la más cercana; todas quedan en tamaños de copia exactos salvo una, que se adapta para llenar como ahora (hasta un 30 % sin «Estirar»). Se prefieren las que menos se alejan de la foto. Si ninguna combinación llena, la composición queda centrada con blanco, como ahora.
+2. **Formas de tres niveles (punto 1)**: además de filas o columnas de fotos y las plantillas, se prueban formas anidadas un nivel más (p. ej. una grande a un lado y, al otro, una fila arriba y dos debajo), con las fotos en su orden. Valen en el reparto, ‹ › / al azar y plantillas, hasta 6 fotos por página o pliego.
+3. **Velocidad**: se mide el reparto antes y después; si se nota más lento, se acota (menos fotos o menos combinaciones).
+4. El orden de las fotos sigue fijo (punto 3, para más adelante). Sin «Mantener las proporciones», nada cambia.
+
+Confirmado: «sí, implementalo bajo un parametro interno, luego si vemos que funciona bien lo dejamos activo siempre... o que desde ajustes se pueda cambiar». Todo esto va detrás de un **parámetro interno**, apagado por defecto; si funciona bien, se deja siempre activo o se pone en Ajustes.
+
+### 2. Preguntas y respuestas
+- **Pregunta del usuario**: «con la check de mantener proporciones, es posible que haya otras composiciones de fotos que aprovechen mejor el 100% del espacio pero que como no estan definidas como plantilla el programa no lo aplica?». Respuesta (mirado en el código): sí; (1) solo se prueban rejillas de dos niveles (filas o columnas de fotos, en orden) y las plantillas de collage; (2) al ajustar, todas las casillas van a la proporción de copia más cercana a su foto y solo una se adapta para llenar (hasta un 30 %); (3) el orden de las fotos es fijo. Propuesta: empezar por (2) y luego (1), dejando (3).
+- **Petición**: «sí, empieza por la 2 y luego la 1».
+- **Punto 2: ¿qué se permite a las demás fotos?** «Otra proporción de copia»: cualquier foto puede pasar a otra proporción de copia de la lista (2:3, 3:4, 4:5, 5:7 o 1:1, sin girarla), todas en tamaños de copia exactos, y una se adapta como ahora (hasta un 30 %); si aun así no llena, centrada con blanco. Descartados: repartir el recorte entre dos fotos (sin proporción exacta), o las dos cosas.
+- **Punto 1: ¿dónde se usan las formas de tres niveles?** «En todo, acotado»: en el reparto, ‹ › / al azar y plantillas, pero solo hasta 6 fotos por página o pliego; se mide que repartir siga siendo rápido y, si no, se acota más. Descartado: solo en ‹ › y al azar.
+
+### 3. Fuentes analizadas
+- `AlbumPrintRatios.variants`/`solve`/`ladder`, `AlbumAutoLayout.candidates`/`compositions`/`build`, `Planner.printFitted`/`pages`/`ranked`, `AlbumSpec`, `AlbumWorkspace.document`.
+
+### 4. Decisiones
+- **Parámetro interno**: `AlbumSpec.extendedFits` (no se guarda con las medidas), que la app pone desde la preferencia oculta `caoba.album.extendedFits` (apagada) en el `didSet` de `AlbumWorkspace.document`. Apagado, todo igual que antes (los tests de siempre pasan sin cambios). Se enciende con `defaults write com.marcosesperon.caoba caoba.album.extendedFits -bool YES` (o `-caoba.album.extendedFits YES` al lanzar).
+- **Formas de tres niveles** (`AlbumAutoLayout.nestedShapes`, desde `candidates(…, nested:)`): grupos seguidos en un sentido y, en alguno de 3 o más fotos, una rejilla en el otro sentido con alguna línea de 2 o más; sin las de dos niveles, que ya estaban; hasta 6 fotos (`maxNestedPhotos`). Solo con «Mantener las proporciones», que recalcula las medidas.
+- **Otras proporciones de copia** (`AlbumPrintRatios.variants(…, rungs:)`, `Planner.extendedVariants`): una foto con su 2.ª o 3.ª proporción de la lista y, si no sale, dos; cada puesto que bajan cuesta `rankCost`. **Solo se prueban cuando ninguna composición de esa página o pliego llena** (una segunda pasada en `pages` y en el pliego entero de `ranked`).
+- **Medidas** (reparto de 36 fotos en 20 × 20 con «Mantener las proporciones»; motor optimizado, como en la app): apagado 0,6 s, encendido 1,2 s. Por páginas, el relleno pasa del 77 % al 96 %; en hoja entera, del 98 % al 96 %. Sin número de pliegos fijo, el reparto mete más fotos por pliego (36 fotos: 6 pliegos en vez de 9), porque encuentra formas que llenan con 6.
+- Probar las otras proporciones en todas las candidatas hacía el reparto unas 20 veces más lento sin mejorar el relleno en el caso medido: por eso solo entran cuando no hay ninguna que llene.
+- Tests: `testExtendedFitsUseAnotherPrintRatioToFill`, `testNestedShapesHaveThreeLevelsAndNoDuplicates`, `testExtendedFitsFillPagesBetterAndOffChangesNothing`.
+
+### 5. Alternativas descartadas
+- **Otras proporciones de copia en todas las candidatas**: unas 20 veces más lento y sin mejora medible (ver arriba).
+- **Repartir el recorte entre dos fotos** o **cambiar el orden** de las fotos: descartados por ahora (preguntas de arriba).
+- **Activarlo ya para todos**: el usuario prefirió probarlo detrás de un parámetro.
+
+### 6. Pendiente de comprobar
+- Probarlo con álbumes reales encendiendo el parámetro; decidir si se deja siempre activo o se pone en Ajustes.
+- Si el reparto con más fotos por pliego (sin número fijo) gusta o hay que compensarlo.

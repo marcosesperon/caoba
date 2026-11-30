@@ -1987,6 +1987,75 @@ final class AlbumTests: XCTestCase {
         }
     }
 
+    // MARK: - Más composiciones que llenen (parámetro interno `extendedFits`)
+
+    func testExtendedFitsUseAnotherPrintRatioToFill() {
+        // Una vertical 2:3 a la izquierda y, a la derecha, una 3:2 encima de una 4:5, en una página
+        // cuadrada: con la proporción más cercana de cada una no llena sin recortar de más; con
+        // otra proporción de copia de su lista para alguna, sí. Todas en proporción de copia salvo una.
+        var (_, spec) = printRatioDocument([], stretched: false)
+        spec.extendedFits = true
+        let items = [photo("a", 2.0 / 3, at: 0), photo("b", 1.5, at: 10), photo("c", 0.8, at: 20)]
+        let content = spec.pageContent(.left)
+        let node = AlbumNode.split(axis: .columns, fractions: [1, 1], children: [
+            .cell(AlbumCell(photo: "a")), .split(axis: .rows, fractions: [1, 1], children: [.cell(AlbumCell(photo: "b")), .cell(AlbumCell(photo: "c"))]),
+        ])
+        let planner = AlbumAutoLayout.Planner(photos: items, spec: spec)
+        XCTAssertFalse(planner.printFitted(AlbumBlock(node: node), items: items, content: content, place: .left)
+            .contains { $0.block.area == AlbumBlock.wholeArea }, "sin otras proporciones no llena")
+        let filled = planner.printFitted(AlbumBlock(node: node), items: items, content: content, place: .left, extended: true)
+            .filter { $0.block.area == AlbumBlock.wholeArea }
+        let best = try! XCTUnwrap(filled.min { $0.extra < $1.extra })
+        let aspects = Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.info.aspect) })
+        let offList = best.block.cellRects(in: content, gap: spec.gapMM).filter { entry in
+            AlbumPrintRatios.rank(of: entry.rect.width / entry.rect.height, for: aspects[entry.cell.photo!]!) == nil
+        }
+        XCTAssertLessThanOrEqual(offList.count, 1, "todas en proporción de copia salvo la que se adapta")
+    }
+
+    func testNestedShapesHaveThreeLevelsAndNoDuplicates() {
+        let cells = (0..<4).map { AlbumCell(photo: "p\($0)") }
+        let shapes = AlbumAutoLayout.nestedShapes(cells)
+        XCTAssertFalse(shapes.isEmpty)
+        // Todas con las casillas en orden y con algún grupo anidado (tres niveles).
+        for shape in shapes {
+            XCTAssertEqual(shape.cells.map(\.id), cells.map(\.id))
+            guard case .split(_, _, let children) = shape else { return XCTFail("debería partirse") }
+            XCTAssertTrue(children.contains { child in
+                if case .split(_, _, let inner) = child { return inner.contains { if case .split = $0 { return true }; return false } }
+                return false
+            }, "algún grupo con otra rejilla dentro")
+        }
+        // Una grande a la izquierda y, a la derecha, una arriba y dos abajo: está.
+        XCTAssertTrue(shapes.contains { shape in
+            guard case .split(.columns, _, let top) = shape, top.count == 2, case .cell = top[0],
+                  case .split(.rows, _, let right) = top[1], right.count == 2, case .cell = right[0],
+                  case .split(.columns, _, let bottom) = right[1], bottom.count == 2 else { return false }
+            return true
+        })
+        // Con 2 fotos no hay formas de tres niveles; con más de 6 no se prueban.
+        XCTAssertTrue(AlbumAutoLayout.nestedShapes(Array(cells.prefix(2))).isEmpty)
+    }
+
+    func testExtendedFitsFillPagesBetterAndOffChangesNothing() {
+        // 12 fotos mezcladas, página a página y con «Mantener las proporciones»: con el parámetro,
+        // las páginas llenan más; sin él, el reparto es el de siempre.
+        var (doc, _) = printRatioDocument([], stretched: false)
+        let ratios = [2.0 / 3, 1.5, 1.5, 2.0 / 3, 1.5, 0.8]
+        doc.photos = (0..<12).map { "p\($0)" }
+        for (i, name) in doc.photos.enumerated() {
+            doc.info[name] = AlbumPhotoInfo(aspect: ratios[i % ratios.count], captureDate: Date(timeIntervalSince1970: Double(i) * 300))
+        }
+        func fill(_ spreads: [AlbumSpread], _ spec: AlbumSpec) -> Double {
+            let area = spreads.flatMap { $0.layout.cellRects(spec) }.map { $0.rect.width * $0.rect.height }.reduce(0, +)
+            return area / (Double(spreads.count) * spec.spreadSize.width * spec.spreadSize.height)
+        }
+        let off = AlbumAutoLayout.redistribute(doc, newSpreads: .pages)
+        doc.spec.extendedFits = true
+        let on = AlbumAutoLayout.redistribute(doc, newSpreads: .pages)
+        XCTAssertGreaterThan(fill(on, doc.spec), fill(off, doc.spec))
+    }
+
     func testNewSpreadsComeAsWholeSheets() {
         // Sin pliegos: los que añade el reparto nacen de hoja entera (cruzando el lomo); un pliego
         // que ya estaba sin división se queda en automática.

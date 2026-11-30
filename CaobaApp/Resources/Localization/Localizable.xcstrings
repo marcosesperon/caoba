@@ -1,6 +1,46 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Restablecer…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset…"
+          }
+        }
+      }
+    },
+    "Restablecer el álbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset album"
+          }
+        }
+      }
+    },
+    "¿Restablecer el álbum «%@»?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset the album “%@”?"
+          }
+        }
+      }
+    },
+    "Queda como recién creado: pliegos en blanco, ajustes del tipo y ninguna foto en el álbum. La lista de fotos se conserva. Se puede deshacer con ⌘Z." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It goes back to how it was when created: blank spreads, the type's settings and no photos in the album. The photo list is kept. You can undo it with ⌘Z."
+          }
+        }
+      }
+    },
     "Estirar" : {
       "localizations" : {
         "en" : {

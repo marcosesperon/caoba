@@ -2,6 +2,12 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.41.0 — 2026-11-30
+
+- **Álbum nuevo con reparto a mano**: «Reparto automático» viene desmarcado; nada se recoloca solo hasta pulsar «Repartir».
+- **Restablecer el álbum**: en el menú ⋯, «Restablecer…» lo deja como recién creado (pliegos en blanco, ajustes del tipo, ninguna foto dentro) conservando el nombre y la lista de fotos. Se puede deshacer.
+- **Otras composiciones sin repetidas**: con «Mantener las proporciones», ‹ › y al azar ya no pasan por composiciones que, una vez ajustadas, quedan iguales.
+
 ## 3.40.0 — 2026-11-29
 
 - **Mantener las proporciones sin estirar**: con la opción marcada, la foto que se adapta para llenar ya no se recorta más de un 30 %; si no cabe, la composición queda con todas sus fotos en su proporción, centrada con blanco alrededor. El reparto sigue prefiriendo las que llenan.
