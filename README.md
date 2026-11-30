@@ -5,6 +5,10 @@
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/marcosesperon)
 [![Descargar](https://img.shields.io/badge/Descargar-macOS%2014%2B-D71921?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/marcosesperon/caoba/releases/latest)
 
+[![CAOBA: módulo Slideshow de la sesión «Un paseo con Sam», con el timeline de fotos, un título y la música](assets/screenshots/slideshow.png)](https://marcosesperon.github.io/caoba/)
+
+<sub>Slideshow en modo oscuro: la sesión activa arriba y el montaje en el timeline. Más capturas, módulo a módulo, en la [web de CAOBA](https://marcosesperon.github.io/caoba/).</sub>
+
 ## 👥 Acerca de
 
 CAOBA es un proyecto del estudio de fotografía **[CAOBA](https://caobafoto.com/)**, especializado en fotografía profesional y herramientas para fotógrafos. Visita [caobafoto.com](https://caobafoto.com/) para conocer más sobre nuestro trabajo.

@@ -8326,3 +8326,27 @@ Una opción «Mantener las proporciones» en Collage que funcione como la del á
 - Con separaciones muy pequeñas, una rejilla centrada a menos del 1 % del borde se dibuja con la separación entera en ese lado (`cellRect` la trata como de borde): un desplazamiento mínimo.
 - **Cambio posterior** (petición: «deja por defecto activa la check de mantener las proporciones de las fotos en la salida de collage»): en Collage la casilla viene marcada. Los presets y lo último usado sin el campo también la dejan activa. Una sesión que la tenga guardada apagada la conserva apagada. El Slideshow no cambia: allí sigue apagada por defecto.
 - **Cambio posterior** (petición: «sí, déjala activa por defecto también en el slideshow»): en el Slideshow también viene marcada (`csKeepPrintRatios = true`, también al reiniciar la configuración). Ahora se guarda siempre, también apagada, porque antes apagada no se escribía. Un montaje guardado sin el campo, de antes o de la 3.46.0 apagado, se lee activo.
+
+## 2026-11-30 — Imagen principal en el README
+
+*(arreglo claro, hecho directamente)*
+
+### 1. La petición tal como se ha entendido
+Que el `README.md` enseñe al menos la imagen principal de la web (la captura del Slideshow), para que se vea en la portada del repositorio en GitHub.
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `README.md` y la cabecera de `index.html` (versión 3.46.1).
+
+### 4. Decisiones
+- Debajo de las insignias va `assets/screenshots/slideshow.png`, la misma de la cabecera de la web, enlazada a la web.
+- Debajo, un pie pequeño que lleva a la web para ver el resto de capturas.
+- PNG y no WebP, por compatibilidad con cualquier visor de Markdown.
+
+### 5. Alternativas descartadas
+- **Poner todas las capturas en el README:** lo alargarían mucho; ya están en la web, paso a paso.
+
+### 6. Pendiente de comprobar
+- Que se vea bien en GitHub tras el push.
