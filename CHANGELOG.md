@@ -2,6 +2,10 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.46.1 — 2026-11-30
+
+- **Slideshow en modo collages**: «Mantener las proporciones de las fotos» viene activa por defecto, como en Collage.
+
 ## 3.46.0 — 2026-11-30
 
 - **Collage: mantener las proporciones de las fotos** (activa por defecto, en Salida): cada casilla con la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1) y solo una recortada, como mucho un 30 %, para llenar; si no basta, el collage queda centrado con borde. «Componer» y Aleatorias prefieren las plantillas que llenan. Vale para las plantillas de rejilla; las demás llevan una marca y se usan como siempre.

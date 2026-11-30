@@ -256,8 +256,8 @@ final class SlideshowDocument {
     var csGap = 10.0
     var csRadius = 0.0
     var csShadow = 50.0
-    /// «Mantener las proporciones de las fotos» en los collages del vídeo.
-    var csKeepPrintRatios = false
+    /// «Mantener las proporciones de las fotos» en los collages del vídeo (activa por defecto).
+    var csKeepPrintRatios = true
     // Pantalla
     var selection: TimelineSelection = .none
     var pixelsPerSecond = 40.0
@@ -1359,7 +1359,8 @@ final class SlideshowDocument {
         cs.gap = csGap
         cs.borderRadius = csRadius
         cs.shadowIntensity = csShadow
-        cs.keepPrintRatios = csKeepPrintRatios ? true : nil
+        // Se guarda siempre (también apagada): sin el campo, vale activa.
+        cs.keepPrintRatios = csKeepPrintRatios
         let stretched = sequence.indices.filter { sequence[$0].stretch }
         cs.stretchRows = stretched.isEmpty ? nil : stretched
         cs.sequence = sequence.compactMap { $0.template?.id }
@@ -1532,7 +1533,7 @@ final class SlideshowDocument {
             if let holds = cs.holdByRow {
                 for (key, value) in holds { if let i = Int(key), sequence.indices.contains(i) { sequence[i].hold = value } }
             }
-            csKeepPrintRatios = cs.keepPrintRatios ?? false
+            csKeepPrintRatios = cs.keepPrintRatios ?? true
             for i in cs.stretchRows ?? [] where sequence.indices.contains(i) { sequence[i].stretch = true }
             rhythmItems = restoredRhythmItems(rhythmItems)
             if let focus = cs.focusPoints {
@@ -1568,7 +1569,7 @@ final class SlideshowDocument {
         crossfade = AudioOptions.crossfadeSeconds; fadeOutDuration = AudioOptions.fadeOutSeconds
         beatTracks = [:]; beatsPerCut = nil; rhythmItems = []; rhythmMessage = nil; crossfadeMessage = nil
         kbSettings = KenBurnsSettings(); kbChoices = [:]; kbPoints = [:]
-        sequence = []; reveal = 1.5; hold = 3; csBackground = .white; csGap = 10; csRadius = 0; csShadow = 50
+        sequence = []; reveal = 1.5; hold = 3; csBackground = .white; csGap = 10; csRadius = 0; csShadow = 50; csKeepPrintRatios = true
         composeSheet = ComposeSheetState(); selectedTemplates = []; addFilters = TemplateFilterState()
         // Por defecto, plantillas de la proporción del vídeo.
         composeSheet.filters.aspect = format.label; addFilters.aspect = format.label

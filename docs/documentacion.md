@@ -291,7 +291,7 @@ En la app (`RenamerView`):
   - `CollageRenderer.group(…, fitGap:)`, en el reparto de Aleatorias o en «Componer» aleatorio, sortea entre las que llenan (si ninguna, entre todas).
 - **Dónde se guarda:**
   - Collage: casilla en Salida (no en Carrusel), **activa por defecto**, guardada en el `.caoba` de la sesión (`CollageFolderSettings.keepPrintRatios`) y en los presets (`CollageSettings.keepPrintRatios`, opcional). El «Estirar» va en el editor de cada collage.
-  - Slideshow: en «Aspecto de los collages» (`SlideshowPreset.CollageSection.keepPrintRatios` y `stretchRows`), con «Estirar» en el editor del collage.
+  - Slideshow: en «Aspecto de los collages», también **activa por defecto** (`SlideshowPreset.CollageSection.keepPrintRatios`, que se guarda siempre, y `stretchRows`), con «Estirar» en el editor del collage.
 - **Para capturas:** `--state collage.keepRatios=1|0`.
 
 
