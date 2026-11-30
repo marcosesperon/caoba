@@ -113,8 +113,8 @@ public enum AlbumAutoLayout {
         for spread in rest {
             defer { placedBefore += spread.photos.count }
             // Con candado y algo dentro (fotos o, en un pliego maquetado a mano, casillas vacías), o
-            // un pliego libre aunque aún no tenga fotos.
-            if spread.locked && (!spread.layout.cells.isEmpty || spread.layout.isFree) {
+            // un pliego libre (con o sin candado: lo libre siempre es a mano) aunque aún no tenga fotos.
+            if (spread.locked && !spread.layout.cells.isEmpty) || spread.layout.isFree {
                 runs[runs.count - 1].locked = spread
                 runs[runs.count - 1].before = placedBefore
                 runs.append(Run(spreads: [], locked: nil))

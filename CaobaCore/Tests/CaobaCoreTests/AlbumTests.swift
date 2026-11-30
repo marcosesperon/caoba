@@ -1029,9 +1029,10 @@ final class AlbumTests: XCTestCase {
 
     func testEmptyFreeSpreadSurvivesTheRelayout() {
         // Un álbum con su primer pliego libre y aún vacío: al repartir las fotos, ese pliego sigue
-        // ahí (libre y vacío) y las fotos van a los de detrás.
+        // ahí (libre y vacío) y las fotos van a los de detrás. Sin candado: lo libre siempre es a
+        // mano y el reparto no lo toca (el candado lo pone solo el usuario).
         var doc = document(8)
-        doc.spreads.insert(AlbumSpread(layout: .free([]), locked: true), at: 0)
+        doc.spreads.insert(AlbumSpread(layout: .free([])), at: 0)
         let spreads = AlbumAutoLayout.redistribute(doc)
         XCTAssertTrue(spreads[0].layout.isFree)
         XCTAssertTrue(spreads[0].photos.isEmpty)
@@ -1588,7 +1589,7 @@ final class AlbumTests: XCTestCase {
         let result = template.apply(to: target)
         for (plan, spread) in zip(template.spreads, result.spreads) {
             XCTAssertEqual(spread.layout.cells.count, plan.layout.cells.count)
-            XCTAssertTrue(spread.locked)
+            XCTAssertFalse(spread.locked, "el candado lo pone solo el usuario")
         }
         XCTAssertGreaterThan(result.spreads.count, template.spreads.count, "las fotos que sobran, en pliegos nuevos")
         XCTAssertEqual(Set(result.spreads.flatMap(\.photos)), Set(target.photos))
@@ -1599,11 +1600,11 @@ final class AlbumTests: XCTestCase {
         XCTAssertEqual(short.spreads.count, template.spreads.count)
         XCTAssertTrue(short.spreads.last?.photos.isEmpty ?? false)
         XCTAssertEqual(short.spreads.last?.layout.cells.count, template.spreads.last?.layout.cells.count)
-        // Un álbum recién creado desde la plantilla (pliegos vacíos con candado): al aplicarla con
-        // fotos, esos pliegos se rellenan, no se saltan.
+        // Un álbum recién creado desde la plantilla (pliegos vacíos): al aplicarla con fotos, esos
+        // pliegos se rellenan, no se saltan.
         var created = spreadDocument(12)
         created.spreads = template.apply(to: AlbumDocument(typeName: "Prueba", spec: spec)).spreads
-        XCTAssertTrue(created.spreads.allSatisfy { $0.locked && $0.photos.isEmpty })
+        XCTAssertTrue(created.spreads.allSatisfy { !$0.locked && $0.photos.isEmpty })
         let filled = template.apply(to: created)
         XCTAssertEqual(filled.spreads.count, template.spreads.count)
         XCTAssertEqual(filled.spreads.flatMap(\.photos).count, 12)
@@ -1631,7 +1632,11 @@ final class AlbumTests: XCTestCase {
         // El primero, al final.
         let moved = try XCTUnwrap(doc.movingSpread(from: 0, to: doc.spreads.count))
         XCTAssertEqual(moved.spreads.last?.photos, first.photos)
-        XCTAssertTrue(moved.spreads.last?.locked ?? false)
+        XCTAssertFalse(moved.spreads.last?.locked ?? true, "moverlo no le pone candado")
+        // Si el usuario se lo había puesto, lo conserva.
+        var lockedDoc = doc
+        lockedDoc.spreads[0].locked = true
+        XCTAssertTrue(lockedDoc.movingSpread(from: 0, to: doc.spreads.count)?.spreads.last?.locked ?? false)
         XCTAssertEqual(moved.photos, moved.spreads.flatMap(\.photos), "la tira sigue a los pliegos")
         XCTAssertEqual(Set(moved.photos), Set(doc.photos))
         // Los demás, iguales y en su orden.
@@ -1658,7 +1663,7 @@ final class AlbumTests: XCTestCase {
         XCTAssertEqual(copy.spreads.count, doc.spreads.count + 1)
         let new = copy.spreads[1]
         XCTAssertTrue(new.photos.isEmpty)
-        XCTAssertTrue(new.locked)
+        XCTAssertFalse(new.locked, "el candado lo pone solo el usuario")
         XCTAssertEqual(new.layout.cellRects(spec).map(\.rect), doc.spreads[0].layout.cellRects(spec).map(\.rect))
         XCTAssertEqual(copy.photos, doc.photos)
     }

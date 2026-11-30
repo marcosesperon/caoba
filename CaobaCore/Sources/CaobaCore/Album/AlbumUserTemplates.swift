@@ -121,12 +121,11 @@ public struct AlbumTemplate: Codable, Sendable, Identifiable, Equatable {
     /// orden (la tira del álbum). Los pliegos con candado y con fotos del álbum se quedan en su
     /// sitio con ellas. Si una foto no encaja en su casilla (vertical en apaisada), ese pliego toma la mejor
     /// composición con el mismo número. Si sobran fotos, van a pliegos nuevos con el reparto de
-    /// siempre; si faltan, los últimos se quedan con las casillas vacías. Los de la plantilla llevan
-    /// candado, para que «Repartir» no los deshaga. Devuelve los pliegos, la tira en su orden nuevo
+    /// siempre; si faltan, los últimos se quedan con las casillas vacías. Los de la plantilla van
+    /// sin candado (lo pone solo el usuario) pero con su número fijado. Devuelve los pliegos, la tira en su orden nuevo
     /// y la portada.
     public func apply(to document: AlbumDocument) -> (spreads: [AlbumSpread], photos: [String], cover: AlbumSpread?) {
-        // Se respetan los pliegos con candado que tienen fotos (los de un álbum recién creado desde
-        // una plantilla también llevan candado, pero están vacíos: esos se rellenan).
+        // Se respetan los pliegos con candado que tienen fotos (uno con candado pero vacío se rellena).
         let kept = Set(document.spreads.indices.filter { document.spreads[$0].locked && !document.spreads[$0].photos.isEmpty })
         let keptPhotos = Set(kept.flatMap { document.spreads[$0].photos })
         var queue = document.photos.filter { !keptPhotos.contains($0) }[...]
@@ -140,7 +139,7 @@ public struct AlbumTemplate: Codable, Sendable, Identifiable, Equatable {
             let photos = Array(queue.prefix(count))
             queue = queue.dropFirst(photos.count)
             var spread = AlbumSpread(manualCount: photos.isEmpty ? nil : count, reason: photos.isEmpty ? nil : .manualCount,
-                                     locked: true, fullBleed: plan.fullBleed)
+                                     fullBleed: plan.fullBleed)
             spread.gapMM = plan.gapMM
             spread.keepPrintRatios = plan.keepPrintRatios
             spread.leftCount = plan.leftCount

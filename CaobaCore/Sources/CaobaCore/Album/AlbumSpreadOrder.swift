@@ -19,13 +19,12 @@ extension AlbumDocument {
     }
 
     /// El álbum con el pliego `index` delante del que está en `destination`, entero (con sus fotos
-    /// y su composición) y con candado. La tira cambia con él: va en el orden de los pliegos, y las
-    /// fotos sin colocar, al final en su orden. `nil` si no se puede mover.
+    /// y su composición; su candado no se toca, lo pone solo el usuario). La tira cambia con él: va
+    /// en el orden de los pliegos, y las fotos sin colocar, al final en su orden. `nil` si no se puede mover.
     public func movingSpread(from index: Int, to destination: Int) -> AlbumDocument? {
         guard canMoveSpread(from: index, to: destination) else { return nil }
         var doc = self
         var spread = doc.spreads.remove(at: index)
-        spread.locked = true
         doc.spreads.insert(spread, at: destination > index ? destination - 1 : destination)
         let placed = doc.spreads.flatMap(\.photos)
         let inSpreads = Set(placed)
@@ -34,12 +33,12 @@ extension AlbumDocument {
     }
 
     /// El álbum con una copia del pliego `index` detrás: la misma composición y opciones, con las
-    /// casillas vacías y candado (una foto no puede estar dos veces).
+    /// casillas vacías (una foto no puede estar dos veces) y sin candado.
     public func duplicatingSpread(at index: Int) -> AlbumDocument? {
         guard spreads.indices.contains(index) else { return nil }
         var doc = self
         let original = spreads[index]
-        var copy = AlbumSpread(layout: original.layout.withoutPhotos, locked: true, fullBleed: original.fullBleed)
+        var copy = AlbumSpread(layout: original.layout.withoutPhotos, fullBleed: original.fullBleed)
         copy.gapMM = original.gapMM
         copy.keepPrintRatios = original.keepPrintRatios
         doc.spreads.insert(copy, at: index + 1)

@@ -480,7 +480,6 @@ private struct AlbumPhotoPicker: View {
         let list = album.photoList
         let files = Dictionary(appState.files.enumerated().map { ($1.name, (index: $0, url: $1.url)) }, uniquingKeysWith: { a, _ in a })
         let spreadOf = spreadIndexByPhoto
-        let fixed = album.fixedPhotos
         // La foto de la casilla seleccionada en el pliego en grande.
         let selectedPhoto = album.selectedCell.flatMap { id in album.piece(album.selectedSpread)?.layout.cells.first { $0.id == id }?.photo }
         // Los botones de la cabecera: cargar, ordenar y todas o ninguna.
@@ -548,7 +547,6 @@ private struct AlbumPhotoPicker: View {
                         ForEach(list, id: \.self) { name in
                             HStack(spacing: 0) {
                                 thumbnail(name, url: files[name]?.url, chosen: inAlbum.contains(name),
-                                          inSelected: spreadOf[name] == album.selectedSpread, fixed: fixed.contains(name),
                                           selected: (listSelected ?? selectedPhoto) == name,
                                           spread: spreadOf[name], viewerIndex: files[name]?.index)
                             }
@@ -640,11 +638,10 @@ private struct AlbumPhotoPicker: View {
         }
     }
 
-    /// Una miniatura con sus marcas: el círculo (arriba a la derecha) mete o saca la foto, «sin
-    /// colocar» arriba a la izquierda, el candado abajo a la izquierda y la lupa (con el ratón
-    /// encima) abajo a la derecha. Detrás, el color de la app si es del pliego que se ve; con un
-    /// borde de ese color si es la de la casilla seleccionada.
-    private func thumbnail(_ name: String, url: URL?, chosen: Bool, inSelected: Bool, fixed: Bool,
+    /// Una miniatura con sus marcas: el check verde (arriba a la derecha) dice que está en el
+    /// álbum y la lupa (con el ratón encima) abre el visor. Detrás, fondo rojo si la foto no está
+    /// en el álbum; con un borde del color de la app si es la de la casilla seleccionada.
+    private func thumbnail(_ name: String, url: URL?, chosen: Bool,
                            selected: Bool, spread: Int?, viewerIndex: Int?) -> some View {
         let album = appState.album
         let missing = album.missingPhotos.contains(name)
@@ -668,14 +665,6 @@ private struct AlbumPhotoPicker: View {
                         .allowsHitTesting(false)
                 }
             }
-            .overlay(alignment: .bottomLeading) {
-                // Fijada (o en un pliego con candado): no se mueve al reordenar.
-                if fixed {
-                    Image(systemName: "lock.fill").font(.system(size: 9))
-                        .padding(2).background(.ultraThinMaterial, in: Circle())
-                        .padding(3)
-                }
-            }
             .overlay(alignment: .bottomTrailing) {
                 if hovered == name, let viewerIndex {
                     Image(systemName: "magnifyingglass")
@@ -691,7 +680,7 @@ private struct AlbumPhotoPicker: View {
             }
             .onHover { inside in hovered = inside ? name : (hovered == name ? nil : hovered) }
             .padding(2)
-            .background(RoundedRectangle(cornerRadius: 5).fill(inSelected ? Color.accentColor.opacity(0.35) : .clear))
+            .background(RoundedRectangle(cornerRadius: 5).fill(chosen ? Color.clear : Color.red.opacity(0.45)))
             .overlay {
                 // La de la casilla seleccionada (o donde se va a soltar): borde del color de la app.
                 if selected {

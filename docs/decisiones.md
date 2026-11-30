@@ -7915,3 +7915,79 @@ Confirmado: «sí, implementalo bajo un parametro interno, luego si vemos que fu
 ### 6. Pendiente de comprobar
 - Probarlo con álbumes reales encendiendo el parámetro; decidir si se deja siempre activo o se pone en Ajustes.
 - Si el reparto con más fotos por pliego (sin número fijo) gusta o hay que compensarlo.
+
+
+## 2026-11-30 — Marcas de la lista de fotos del álbum
+
+*(arreglo claro, hecho directamente)*
+
+### 1. La petición tal como se ha entendido
+En la lista de fotos del álbum: no marcar con fondo las fotos del pliego seleccionado, marcar con fondo rojo las fotos que no están en el álbum y quitar el icono de candado de las miniaturas.
+
+### 2. Preguntas y respuestas
+- Ninguna: la petición era clara.
+
+### 3. Fuentes analizadas
+- `CaobaApp/Sources/Views/Modules/Album/AlbumView.swift` (`AlbumPhotoPicker.thumbnail`), versión 3.41.0.
+
+### 4. Decisiones
+- El fondo de la miniatura pasa de «color de la app si es del pliego que se ve» a «rojo (45 % de opacidad) si no está en el álbum». Así el rojo y el check verde se complementan: o una marca o la otra.
+- Se quitan los parámetros `inSelected` y `fixed` de `thumbnail`; el borde de la casilla seleccionada se mantiene.
+
+### 5. Alternativas descartadas
+- Tintar la foto entera de rojo: taparía la imagen; con el fondo basta para distinguirla.
+
+### 6. Pendiente de comprobar
+- Que el tono de rojo se vea bien en modo claro y oscuro.
+
+## 2026-11-30 — El candado solo lo pone el usuario
+
+### 1. La petición tal como se ha entendido
+*(confirmada por el usuario: «si»)*
+
+El candado de un pliego deja de ponerse y quitarse automáticamente: solo lo pone y lo quita el usuario.
+- **Poner:** se elimina el candado automático en todos los sitios donde hoy aparece solo:
+  - al editar casillas, cambiar de composición, poner a sangre, proporciones, división, textos…;
+  - al arrastrar o intercambiar fotos entre casillas;
+  - al mover o duplicar pliegos;
+  - al aplicar plantillas de álbum o de composición.
+- **Quitar:** tampoco se quita solo. Sacar o mover una foto de un pliego con candado, o pedirle otro número de fotos, deja el candado puesto: el pliego se queda con su hueco y el reparto no lo toca. Las únicas excepciones son las acciones explícitas de candado:
+  - «Vaciar pliego», como se pidió el 2026-11-29;
+  - «Quitar candado»;
+  - «Quitar todos los candados».
+- **Pliegos sin candado:** el reparto (automático o «Repartir») puede rehacerlos aunque se hayan editado a mano. Para protegerlos, el usuario les pone el candado.
+- **Casillas:** el candado de casilla («Fijar la foto en esta casilla») ya lo pone solo el usuario; no cambia.
+- **Álbumes ya guardados:** conservan los candados que tengan; se quitan con «Quitar todos los candados».
+
+### 2. Preguntas y respuestas
+- **P:** Si el candado lo pone solo el usuario, ¿qué pasa con un pliego editado a mano y sin candado cuando se reparte?
+  **R:** Se rehace. Si se quiere protegerlo, se le pone el candado.
+- **P:** ¿El candado de casilla («foto fijada») también solo lo pone el usuario?
+  **R:** Sí, también. Al revisar el código resultó que ya era así: el candado de casilla solo se pone desde su menú.
+- **P:** Hoy el candado se quita solo al sacar o mover una foto de un pliego con candado o al pedir otro número de fotos. ¿Qué se hace?
+  **R:** Se mantiene el candado. «Vaciar pliego» lo sigue quitando.
+
+### 3. Fuentes analizadas
+- `CaobaApp/Sources/Model/Album/AlbumWorkspace.swift`, versión 3.41.0: unas 25 asignaciones de `locked = true` y 8 de `locked = false`.
+- `CaobaCore/Sources/CaobaCore/Album/AlbumSpreadOrder.swift` (`movingSpread`, `duplicatingSpread`).
+- `CaobaCore/Sources/CaobaCore/Album/AlbumUserTemplates.swift` (pliegos de plantilla con `locked: true`).
+- `CaobaCore/Sources/CaobaCore/Album/AlbumAutoLayout.swift`: tramos entre pliegos con candado; las fotos fijadas conservan su candado.
+
+### 4. Decisiones
+- Plan aprobado («dale»).
+- `AlbumWorkspace`:
+  - se quitan todos los `locked = true` automáticos y el parámetro `lock` de `setLayout`;
+  - se quitan también los `locked = false` automáticos (sacar o mover una foto, «Ninguna», pedir otro número);
+  - se mantienen los de «Vaciar pliego», `toggleSpreadLock` y `unlockAll`.
+- `AlbumDocument.movingSpread` conserva el candado que tuviera; `duplicatingSpread` y `AlbumTemplate.apply` crean pliegos sin candado (con `manualCount`, que no es candado).
+- **Pliegos libres:** antes dependían del candado automático para que el reparto no los deshiciera. Ahora `AlbumAutoLayout` los trata siempre como fijos, con o sin candado, porque un pliego libre es a mano por definición. Sin esto, el primer «Repartir» convertiría en rejilla un pliego libre.
+- El candado de casilla de las fotos que salen del álbum se sigue quitando: no tiene sentido fijar una foto que ya no está.
+- Tests: plantillas, mover y duplicar comprueban ahora que no hay candado; mover conserva el del usuario; el pliego libre vacío sobrevive al reparto sin candado.
+
+### 5. Alternativas descartadas
+- **Marca interna invisible que el reparto respete:** se prefirió la regla sencilla, «sin candado se puede rehacer».
+- **Candado automático solo en modo automático:** misma razón.
+- **Seguir quitándolo solo:** contradice que el candado sea cosa del usuario.
+
+### 6. Pendiente de comprobar
+- Qué tests de CaobaCore dependen del candado automático (mover, duplicar, plantillas) y hay que ajustar.

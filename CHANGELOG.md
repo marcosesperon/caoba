@@ -2,6 +2,11 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.42.0 — 2026-11-30
+
+- **El candado lo pones tú**: retocar, mover, duplicar o aplicar plantillas ya no pone candado a los pliegos, y sacar fotos o cambiar su número ya no lo quita. Un pliego sin candado se puede rehacer al repartir; los pliegos libres no se rehacen nunca. Los álbumes guardados conservan sus candados («Quitar todos los candados» los quita).
+- **Lista de fotos más clara**: las fotos que no están en el álbum llevan fondo rojo, las del pliego que ves ya no se resaltan y las miniaturas no llevan candado.
+
 ## 3.41.0 — 2026-11-30
 
 - **Álbum nuevo con reparto a mano**: «Reparto automático» viene desmarcado; nada se recoloca solo hasta pulsar «Repartir».
