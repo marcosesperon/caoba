@@ -78,7 +78,7 @@ Convierte una colección de fotos en un vídeo con música, montado en un **time
 
 ### 📖 Álbum
 
-- **Tipos de álbum** en Ajustes › Álbumes con las medidas de tu laboratorio: página, sangrado, margen de seguridad, franja del lomo, separación entre fotos, número de pliegos (opcional), resolución, primer y último pliego de una página y portada.
+- **Tipos de álbum** en Ajustes › Álbumes con las medidas de tu laboratorio: página, sangrado, margen de seguridad, franja del lomo, separación entre fotos, número de pliegos (opcional, y si no caben las fotos se quedan fuera), máximo de fotos por pliego, resolución, primer y último pliego de una página y portada.
 - **Varios álbumes por sesión** (por personas, localizaciones o versiones), cada uno guardado solo en `Álbum/<nombre>`. Se pueden duplicar, renombrar o restablecer como recién creados.
 - **Reparto automático** según el formato de cada foto, sus caras y el momento en que se hizo: las verticales en casillas verticales, nada importante en el lomo y caras que no queden diminutas. Se ve el álbum según eliges las fotos; desmarcando «Reparto automático», nada se mueve hasta pulsar «Repartir». Una foto o está colocada en un pliego o no está en el álbum.
 - **Todas las fotos en una lista**, siempre ordenada por nombre o por fecha: las del álbum llevan un check verde y las de fuera, fondo rojo. Pulsar una foto de fuera la mete (en una casilla vacía o en el pliego que ves); pulsar una del álbum lleva a su pliego y elige su casilla; Borrar la saca. Para ponerla en una casilla concreta, se arrastra hasta ella (si ya estaba en otra, se intercambian). Un control como el de Finder cambia el tamaño de las miniaturas.

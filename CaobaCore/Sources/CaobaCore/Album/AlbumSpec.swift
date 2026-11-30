@@ -44,6 +44,9 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     /// A menos de esto (mm), dos cortes entre casillas casi alineados se alinean al generar
     /// composiciones. `nil` = el 4 % del alto de la página (ver `alignToleranceMM`).
     public var alignMM: Double?
+    /// Máximo de fotos en un pliego (cada página, la mitad). `nil` = 12, lo de siempre. Con número
+    /// fijo de pliegos, las fotos que no caben se quedan fuera del álbum.
+    public var maxPhotosPerSpread: Int?
     /// Partes del pliego que van «estiradas» (con «Mantener las proporciones», llenan su zona
     /// aunque la foto que se adapta se aleje mucho de su proporción). Lo pone `forSpread` desde el
     /// pliego (`AlbumSpread.stretch`); no se guarda con las medidas.
@@ -56,7 +59,7 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     /// Lo que se guarda (sin `stretch`, que es del pliego).
     enum CodingKeys: String, CodingKey {
         case pageWidthMM, pageHeightMM, bleedMM, safetyMM, spineMM, spreads, singleFirstLast, singlePageExport, cover, ppi
-        case spineWidthMM, fullBleed, gapMM, keepPrintRatios, alignMM
+        case spineWidthMM, fullBleed, gapMM, keepPrintRatios, alignMM, maxPhotosPerSpread
     }
 
     /// Separación entre casillas por defecto (la de los álbumes de antes).
@@ -64,6 +67,16 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     /// Lo que se puede elegir de separación (mm).
     public static let gapRange = 0.0...10.0
     public static let ppiRange = 300...600
+    /// Máximo de fotos por pliego: por defecto y lo que se puede elegir.
+    public static let defaultPhotosPerSpread = 12
+    public static let photosPerSpreadRange = 2...24
+
+    /// Máximo de fotos en un pliego (de hoja entera o repartidas en sus dos páginas).
+    public var photosPerSpread: Int {
+        min(max(maxPhotosPerSpread ?? Self.defaultPhotosPerSpread, Self.photosPerSpreadRange.lowerBound), Self.photosPerSpreadRange.upperBound)
+    }
+    /// Máximo de fotos en una página: la mitad del pliego.
+    public var photosPerPage: Int { max(1, photosPerSpread / 2) }
 
     public init(pageWidthMM: Double = 300, pageHeightMM: Double = 300, bleedMM: Double = 3, safetyMM: Double = 10,
                 spineMM: Double = 10, spreads: Int? = nil, singleFirstLast: Bool = false, cover: AlbumCover? = nil, ppi: Int = 300,
@@ -104,6 +117,7 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
         gapMM = try c.decodeIfPresent(Double.self, forKey: .gapMM) ?? Self.defaultGapMM
         keepPrintRatios = try c.decodeIfPresent(Bool.self, forKey: .keepPrintRatios) ?? false
         alignMM = try c.decodeIfPresent(Double.self, forKey: .alignMM)
+        maxPhotosPerSpread = try c.decodeIfPresent(Int.self, forKey: .maxPhotosPerSpread)
     }
 
     /// Las medidas con las que se maqueta este pliego: las del álbum, con su «a sangre» o no, su

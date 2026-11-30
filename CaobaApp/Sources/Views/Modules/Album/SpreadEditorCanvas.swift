@@ -28,6 +28,8 @@ struct SpreadEditorCanvas: View {
     @State private var dragInfo: AlbumGuideMove?
     @State private var dragSnapped = false
     @State private var hoveredGuide: String?
+    /// Casilla bajo el ratón: enseña la forma de su foto (`AlbumPhotoShapeBadge`).
+    @State private var hoveredCell: UUID?
     /// Foto soltada sobre una casilla ocupada, a la espera de elegir qué hacer.
     @State private var pendingDrop: PendingDrop?
     /// Se está arrastrando una foto por encima de una zona libre del pliego.
@@ -240,15 +242,19 @@ struct SpreadEditorCanvas: View {
                 .padding(4)
             }
             .overlay(alignment: .topTrailing) {
-                if cell.locked {
-                    Image(systemName: "lock.fill")
-                        .font(.caption)
-                        .padding(4)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .padding(4)
-                        .help("Foto fijada en esta casilla")
+                HStack(spacing: 4) {
+                    shapeBadge(for: cell)
+                    if cell.locked {
+                        Image(systemName: "lock.fill")
+                            .font(.caption)
+                            .padding(4)
+                            .background(.ultraThinMaterial, in: Circle())
+                            .help("Foto fijada en esta casilla")
+                    }
                 }
+                .padding(4)
             }
+            .onHover { inside in hoveredCell = inside ? cell.id : (hoveredCell == cell.id ? nil : hoveredCell) }
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {
                 guard cell.photo != nil, !album.isRelayouting else { return }
@@ -341,6 +347,17 @@ struct SpreadEditorCanvas: View {
         guard let item = items.first, item.hasPrefix("album:") || item.hasPrefix("folder:") || item.hasPrefix("list:") else { return nil }
         let photo = String(item.drop(while: { $0 != ":" }).dropFirst())
         return photo.isEmpty ? nil : photo
+    }
+
+    /// La forma de la foto original de una casilla, solo con el ratón encima o elegida (y nunca en
+    /// la portada ni mientras se encuadra o se arrastra una guía).
+    @ViewBuilder
+    private func shapeBadge(for cell: AlbumCell) -> some View {
+        if !isCover, croppingCell == nil, activeGuide == nil,
+           hoveredCell == cell.id || selectedCell == cell.id,
+           let photo = cell.photo, let aspect = album.photoAspect(photo) {
+            AlbumPhotoShapeBadge(aspect: aspect)
+        }
     }
 
     /// Lo que llega al soltar: «album:<foto>» (de la tira o de otra casilla) o «folder:<foto>».
@@ -458,6 +475,7 @@ struct SpreadEditorCanvas: View {
     /// su foto en vez de actuar sobre la casilla).
     private func select(_ id: UUID) {
         selectedCell = id
+        album.cellTapCount += 1
         album.listFocused = false
         if let window = appState.window, window.firstResponder is NSText { window.makeFirstResponder(nil) }
     }
@@ -691,6 +709,31 @@ private extension View {
     }
 }
 
+// MARK: - Forma de la foto
+
+/// Un rectángulo pequeño con la proporción original de la foto (apaisada, vertical o cuadrada),
+/// para verla sin abrir la foto. Sin fondo: una sombra lo separa de las fotos claras.
+struct AlbumPhotoShapeBadge: View {
+    let aspect: Double
+
+    var body: some View {
+        // El lado largo mide siempre 14 pt; el corto, lo que toque (con un mínimo para que se vea).
+        let long: CGFloat = 14
+        let width = aspect >= 1 ? long : max(4, long * aspect)
+        let height = aspect >= 1 ? max(4, long / aspect) : long
+        return RoundedRectangle(cornerRadius: 1.5)
+            .fill(.white.opacity(0.25))
+            .overlay(RoundedRectangle(cornerRadius: 1.5).stroke(.white, lineWidth: 1.5))
+            .frame(width: width, height: height)
+            .shadow(color: .black.opacity(0.7), radius: 1.5)
+            .frame(width: 22, height: 22)
+            .help(aspect > 1.02 ? LocalizedStringKey("Proporción de la foto: apaisada")
+                  : aspect < 0.98 ? LocalizedStringKey("Proporción de la foto: vertical")
+                  : LocalizedStringKey("Proporción de la foto: cuadrada"))
+            .allowsHitTesting(true)
+    }
+}
+
 // MARK: - Pliego libre
 
 extension SpreadEditorCanvas {
@@ -776,6 +819,8 @@ extension SpreadEditorCanvas {
                     selectedCell = cell.id
                     croppingCell = cell.id
                 }
+                .overlay(alignment: .topTrailing) { shapeBadge(for: cell).padding(4) }
+                .onHover { inside in hoveredCell = inside ? cell.id : (hoveredCell == cell.id ? nil : hoveredCell) }
                 .onTapGesture { select(cell.id) }
                 .gesture(freeDragGesture(cell.id, original: rect, handle: nil, g: g))
                 .dropDestination(for: String.self) { items, _ in handleDrop(items, on: cell) }

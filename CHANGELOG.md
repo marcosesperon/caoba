@@ -2,6 +2,14 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.44.0 — 2026-11-30
+
+- **El número de pliegos fijo se respeta siempre**: si las fotos no caben, entran las primeras y las demás se quedan fuera del álbum, con un aviso. Antes el álbum crecía con los pliegos que hicieran falta.
+- **Fotos por pliego**: nuevo ajuste en el tipo de álbum y en «Ajustes del álbum» (de 2 a 24, 12 por defecto); cada página admite la mitad.
+- **Forma de la foto**: con el ratón encima de una casilla, o con la casilla elegida, un rectángulo pequeño en su esquina enseña si la foto original es apaisada, vertical o cuadrada.
+- **Cambiar de sesión cierra el álbum** en curso, sin abrir ninguno de la sesión nueva.
+- **La lista va siempre a la foto de la casilla pulsada**, también si la casilla ya estaba elegida o la foto está lejos en la lista.
+
 ## 3.43.0 — 2026-11-30
 
 - **Arrastrar desde la lista sin preguntas**: soltar una foto de la lista sobre una casilla ocupada intercambia las dos si la foto ya estaba en un pliego; si no estaba en el álbum, la sustituye y la de antes sale del álbum.

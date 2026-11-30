@@ -114,6 +114,11 @@ struct AlbumView: View {
         } message: {
             Text(album.lastError ?? "")
         }
+        .alert("Fotos que no caben", isPresented: Binding(get: { album.notice != nil }, set: { if !$0 { album.notice = nil } })) {
+            Button("Aceptar", role: .cancel) {}
+        } message: {
+            Text(album.notice ?? "")
+        }
         .onDisappear { album.flushSave() }
         .onAppear { album.undoManager = undoManager }
         .onChange(of: undoManager) { album.undoManager = undoManager }
@@ -594,11 +599,16 @@ private struct AlbumPhotoPicker: View {
                 .onChange(of: album.selectedCell) {
                     guard album.selectedCell != nil else { return }
                     // Si la casilla se ha elegido pulsando su foto en la lista, la lista sigue con el
-                    // foco (para que Borrar saque la foto del álbum).
-                    if selectedPhoto != nil, selectedPhoto == listSelected { return }
-                    listSelected = nil
-                    listFocused = false
-                    if let selectedPhoto { withAnimation { proxy.scrollTo(selectedPhoto, anchor: .center) } }
+                    // foco (para que Borrar saque la foto del álbum); si no, lo suelta.
+                    if selectedPhoto == nil || selectedPhoto != listSelected {
+                        listSelected = nil
+                        listFocused = false
+                    }
+                    if let selectedPhoto { scrollToPhoto(selectedPhoto, proxy: proxy) }
+                }
+                // Pulsar otra vez la casilla ya elegida (tras mover la lista a mano) también lleva a su foto.
+                .onChange(of: album.cellTapCount) {
+                    if let selectedPhoto { scrollToPhoto(selectedPhoto, proxy: proxy) }
                 }
             }
             // Abajo a la derecha, el tamaño de las miniaturas (como en Finder).
@@ -628,6 +638,16 @@ private struct AlbumPhotoPicker: View {
             PhotoViewerSheet(target: target, inclusion: ("En el álbum",
                                                          { appState.album.contains($0.name) },
                                                          { appState.album.toggle($0.name) }))
+        }
+    }
+
+    /// Lleva la lista hasta una foto. La rejilla es perezosa: si la foto está lejos aún no existe
+    /// y el primer `scrollTo` puede quedarse corto, así que se repite cuando ya se ha dibujado.
+    private func scrollToPhoto(_ name: String, proxy: ScrollViewProxy) {
+        Task { @MainActor in
+            withAnimation { proxy.scrollTo(name, anchor: .center) }
+            try? await Task.sleep(for: .milliseconds(250))
+            withAnimation { proxy.scrollTo(name, anchor: .center) }
         }
     }
 

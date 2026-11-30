@@ -84,7 +84,21 @@ struct AlbumSpecForm: View {
                     }
                     Text(spec.spreads == nil
                          ? "Sin número, el reparto automático añade los pliegos que hagan falta."
-                         : "El reparto automático reparte las fotos entre estos pliegos.")
+                         : "El reparto automático reparte las fotos entre estos pliegos. Las que no caben se quedan fuera del álbum.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            LabeledRow("Fotos por pliego") {
+                HStack(spacing: 6) {
+                    // De 2 a 24; sin tocar, 12 (lo de siempre). Cada página admite la mitad.
+                    Stepper(value: Binding(get: { spec.photosPerSpread }, set: { spec.maxPhotosPerSpread = $0 == AlbumSpec.defaultPhotosPerSpread ? nil : $0 }),
+                            in: AlbumSpec.photosPerSpreadRange) {
+                        Text(verbatim: "\(spec.photosPerSpread)").monospacedDigit()
+                            .fixedWidth(like: Text(verbatim: "24").monospacedDigit())
+                    }
+                    .fixedSize()
+                    Text("Máximo de fotos en un pliego; cada página admite la mitad. Con número fijo de pliegos, las fotos que no caben se quedan fuera del álbum.")
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

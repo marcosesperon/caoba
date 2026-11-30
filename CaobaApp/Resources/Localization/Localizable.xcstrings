@@ -1,6 +1,86 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Fotos que no caben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos that don't fit"
+          }
+        }
+      }
+    },
+    "Fotos por pliego" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos per spread"
+          }
+        }
+      }
+    },
+    "El reparto automático reparte las fotos entre estos pliegos. Las que no caben se quedan fuera del álbum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The automatic layout spreads the photos across these spreads. Those that don't fit are left out of the album."
+          }
+        }
+      }
+    },
+    "Máximo de fotos en un pliego; cada página admite la mitad. Con número fijo de pliegos, las fotos que no caben se quedan fuera del álbum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximum photos in a spread; each page takes half. With a fixed number of spreads, photos that don't fit are left out of the album."
+          }
+        }
+      }
+    },
+    "%lld fotos no caben en los %lld pliegos del álbum (máximo %lld por pliego) y se han quedado fuera. Sube el máximo de fotos por pliego o el número de pliegos en «Ajustes del álbum»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld photos don't fit in the album's %2$lld spreads (maximum %3$lld per spread) and have been left out. Raise the maximum photos per spread or the number of spreads in “Album settings”."
+          }
+        }
+      }
+    },
+    "Proporción de la foto: apaisada" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo shape: landscape"
+          }
+        }
+      }
+    },
+    "Proporción de la foto: vertical" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo shape: portrait"
+          }
+        }
+      }
+    },
+    "Proporción de la foto: cuadrada" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo shape: square"
+          }
+        }
+      }
+    },
     "Restablecer…" : {
       "localizations" : {
         "en" : {
@@ -4437,16 +4517,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Without a number, the automatic layout adds as many spreads as needed."
-          }
-        }
-      }
-    },
-    "El reparto automático reparte las fotos entre estos pliegos." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The automatic layout spreads the photos across these spreads."
           }
         }
       }

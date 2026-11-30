@@ -177,8 +177,9 @@ struct AlbumSpreadActions: View {
     /// Cuántas fotos puede llevar esa parte.
     private func countRange(_ zone: AlbumPillZone) -> ClosedRange<Int> {
         switch zone {
-        case .page: return (glued != nil ? 1 : 0)...AlbumAutoLayout.maxPerPage
-        case .spine: return 1...12
+        // Lo que admite el álbum: «Máximo de fotos por pliego» (cada página, la mitad).
+        case .page: return (glued != nil ? 1 : 0)...spec.photosPerPage
+        case .spine: return 1...spec.photosPerSpread
         }
     }
 
@@ -330,11 +331,11 @@ struct AlbumSpreadActions: View {
             if density == .full {
                 Text(count == 1 ? LocalizedStringKey("1 foto") : LocalizedStringKey("\(count) fotos"))
                     .font(.caption).monospacedDigit()
-                    .fixedWidth(like: Text("\(12) fotos").font(.caption).monospacedDigit())
+                    .fixedWidth(like: Text("\(24) fotos").font(.caption).monospacedDigit())
             } else {
                 Text(verbatim: "\(count)")
                     .font(.caption).monospacedDigit()
-                    .fixedWidth(like: Text(verbatim: "12").font(.caption).monospacedDigit())
+                    .fixedWidth(like: Text(verbatim: "24").font(.caption).monospacedDigit())
             }
             Button { changeCount(zone, by: 1) } label: { Image(systemName: "plus") }
                 .disabled(count >= range.upperBound)

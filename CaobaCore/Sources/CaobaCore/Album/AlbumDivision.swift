@@ -204,7 +204,7 @@ extension AlbumAutoLayout.Planner {
         let parts = spec.partRects(division)
         let lefts = leftCount.map { [$0] } ?? Array(1..<count)
         var result: [(layout: AlbumSpreadLayout, cost: Double)] = []
-        for left in lefts where left >= 1 && count - left >= 1 && left <= AlbumAutoLayout.maxPerPage && count - left <= AlbumAutoLayout.maxPerPage {
+        for left in lefts where left >= 1 && count - left >= 1 && left <= spec.photosPerPage && count - left <= spec.photosPerPage {
             let lOptions = part(start: start, count: left, rect: parts.left).prefix(4)
             let rOptions = part(start: start + left, count: count - left, rect: parts.right).prefix(4)
             for l in lOptions {

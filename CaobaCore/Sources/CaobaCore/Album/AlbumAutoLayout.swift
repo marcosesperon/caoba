@@ -52,8 +52,8 @@ public enum AlbumAutoLayout {
         default: return 14
         }
     }
-    /// Más fotos que esto en una página ya no se prueba.
-    public static let maxPerPage = 6
+    // Más fotos que `spec.photosPerPage` en una página (o `spec.photosPerSpread` en el pliego) ya
+    // no se prueba: es el «Máximo de fotos por pliego» del álbum (12 por defecto).
     /// Más fotos que esto en una composición de pliego entero ya no se prueba.
     static let maxFullSpread = 6
     /// Blanco alrededor de una composición que no llena la página (por cada página entera vacía).
@@ -362,10 +362,20 @@ public enum AlbumAutoLayout {
     }
 
     /// Reparte un tramo: `old` son sus pliegos de antes (para conservar ids y fotos con candado) y
-    /// `required`, las fotos pedidas a mano en algunos de ellos (por su sitio en el tramo).
+    /// `required`, las fotos pedidas a mano en algunos de ellos (por su sitio en el tramo). Con
+    /// `count` (número fijo), si las fotos no caben (más de `count` × el máximo por pliego), solo
+    /// entran las primeras: las demás se quedan sin colocar (la app las saca del álbum y avisa).
     static func solveRun(_ photos: [Photo], old: [AlbumSpread], count: Int?, required: [Int: Int], splits: [Int: Int] = [:],
                          divisions: [Int: AlbumSpreadDivision] = [:], newDivision: AlbumSpreadDivision? = nil, spec: AlbumSpec,
                          firstSingle: Bool = false, lastSingle: Bool = false, variation: UInt64? = nil) -> [AlbumSpread] {
+        let maxPerSpread = spec.photosPerSpread
+        var photos = photos
+        if let count, count >= 1 {
+            // Los pliegos de una sola página (primero y último) solo admiten media.
+            let singles = min(count, (firstSingle ? 1 : 0) + (lastSingle ? 1 : 0))
+            let capacity = (count - singles) * maxPerSpread + singles * spec.photosPerPage
+            if photos.count > capacity { photos = Array(photos.prefix(capacity)) }
+        }
         guard !photos.isEmpty else { return [] }
         // Fotos con candado de los pliegos de este tramo.
         var anchors: [UUID: Anchor] = [:]
@@ -378,7 +388,6 @@ public enum AlbumAutoLayout {
         }
         let planner = Planner(photos: photos, spec: spec, anchors: anchors, anchorOf: anchorOf, firstSingle: firstSingle, lastSingle: lastSingle,
                               variation: variation)
-        let maxPerSpread = maxPerPage * 2
         let wanted = required.mapValues { min(max($0, 1), maxPerSpread) }
         var cuts: [Int]?
         if let count, count >= 1 {
@@ -631,7 +640,7 @@ public enum AlbumAutoLayout {
             guard isValid(start: start, end: start + count) else { return .infinity }
             let side = side(start: start, end: start + count)
             // Un pliego de una página no lleva más fotos de las que caben en una página.
-            if side != nil && count > maxPerPage { return .infinity }
+            if side != nil && count > spec.photosPerPage { return .infinity }
             var cost = spreadForSegment(start: start, count: count, side: side).cost
             // Un cambio de escena dentro del mismo pliego tampoco queda bien.
             for i in (start + 1)..<(start + count) {
@@ -762,7 +771,7 @@ public enum AlbumAutoLayout {
                 return finish(options, limit: limit, anchor: anchor)
             }
             // Cada página por su lado: se prueban todos los puntos de corte entre las dos.
-            for left in 0...count where division != .whole && left <= maxPerPage && count - left <= maxPerPage && (leftCount == nil || left == leftCount) {
+            for left in 0...count where division != .whole && left <= spec.photosPerPage && count - left <= spec.photosPerPage && (leftCount == nil || left == leftCount) {
                 let lOptions: [(block: AlbumBlock?, cost: Double)] = left == 0 ? [(nil, blankPageCost)]
                     : pages(start: start, count: left, place: .left).prefix(perPage).map { ($0.block, $0.cost) }
                 let rOptions: [(block: AlbumBlock?, cost: Double)] = count - left == 0 ? [(nil, blankPageCost)]
@@ -772,7 +781,7 @@ public enum AlbumAutoLayout {
                 }
             }
             // El pliego entero, cruzando el lomo con una o varias fotos (no si se han pedido por página).
-            if count <= (division == .whole ? maxPerPage * 2 : maxFullSpread) && leftCount == nil && division != .pages {
+            if count <= (division == .whole ? spec.photosPerSpread : maxFullSpread) && leftCount == nil && division != .pages {
                 let items = Array(photos[start..<start + count])
                 let content = spec.spreadContent
                 let candidates = AlbumAutoLayout.candidates(items, content: content, gap: spec.gapMM, templates: true,

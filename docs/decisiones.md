@@ -8044,3 +8044,141 @@ Al pulsar un pliego en la fila de pliegos, la lista de fotos del álbum no cambi
 
 ### 6. Pendiente de comprobar
 - Nada.
+
+## 2026-11-30 — Indicador de la proporción de la foto en la casilla
+
+### 1. La petición tal como se ha entendido
+*(confirmada por el usuario: «si»; plan aprobado: «dale»)*
+
+En el pliego grande, las casillas con foto enseñan en la esquina superior derecha un indicador pequeño con la forma de la foto:
+- **Qué indica:** la proporción **original** de la foto, la del fichero ya girado según su orientación, no la de la casilla.
+- **Cómo:** un rectángulo pequeño dibujado, sin texto, con esa forma (apaisado, vertical o cuadrado), sobre un fondo semitransparente para que se vea sobre cualquier foto. Si la casilla tiene además el candado de foto fijada, el rectángulo va a su lado.
+- **Cuándo:** solo en la casilla bajo el ratón o en la casilla elegida. No sale en la exportación, ni en las miniaturas de la fila de pliegos, ni en la portada.
+
+### 2. Preguntas y respuestas
+- **¿Qué proporción indica?** «La original de la foto». Descartadas la de la casilla y las dos juntas.
+- **¿Cómo se ve?** «Un rectángulo dibujado». Descartados el texto («3:2») y el rectángulo con texto.
+- **¿Cuándo se ve?** «Al pasar el ratón o elegir la casilla». Descartado: siempre.
+
+### 3. Fuentes analizadas
+- `SpreadEditorCanvas.cellView` (versión 3.43.0): ya tiene en la esquina superior derecha el candado de foto fijada, y en otra esquina los avisos de ppp y caras.
+- `document.info[foto].aspect`, la proporción de la foto ya girada.
+
+### 4. Decisiones
+- **`AlbumPhotoShapeBadge`** (en `SpreadEditorCanvas.swift`): rectángulo con contorno blanco cuyo lado largo mide 14 pt y el corto lo que le toque (4 pt como mínimo). Iba en un círculo oscuro semitransparente de 22 pt; a petición del usuario («deja solo el icono, sin el circulo alrededor») va sin fondo, con una sombra para que se vea sobre fotos claras. Su ayuda dice «apaisada», «vertical» o «cuadrada», con un margen del 2 % para la cuadrada.
+- **Proporción:** sale de `AlbumWorkspace.photoAspect(_:)`, que usa la analizada (`info.aspect`, ya girada) o, si falta, la del fichero de la carpeta.
+- **Cuándo sale:** el estado `hoveredCell` del editor y la casilla elegida deciden cuándo sale. No sale en la portada, al encuadrar ni al arrastrar una guía.
+- **Dónde:** en la esquina superior derecha, al lado del candado de foto fijada si lo hay. También en los marcos del pliego libre.
+- Tres textos nuevos en el catálogo, traducidos al inglés.
+
+### 5. Alternativas descartadas
+- Las de las preguntas: la proporción de la casilla, el texto y que se vea siempre.
+
+### 6. Pendiente de comprobar
+- Probarlo con el ratón: que no tape nada importante en casillas pequeñas.
+
+## 2026-11-30 — Número fijo de pliegos y máximo de fotos por pliego
+
+### 1. La petición tal como se ha entendido
+*(confirmada por el usuario: «si», también el rango de 2 a 24)*
+
+**El problema:** con un tipo de 6 pliegos fijos y 83 fotos, crear el álbum y pulsar «Todas» deja 15 pliegos. Un pliego admite como mucho 12 fotos (6 por página), así que en 6 pliegos caben 72. Cuando no caben, el reparto olvida el número fijo y pone los pliegos que le parecen naturales.
+
+**Lo que se quiere:**
+1. **El número fijo de pliegos se respeta siempre.** Si las fotos no caben, los pliegos se llenan por orden y las últimas de la lista (por nombre o fecha, según esté ordenada) quedan fuera del álbum, sin check.
+2. **Aviso:** al quedarse fotos fuera, sale un aviso con cuántas no caben, por ejemplo «11 fotos no caben en los 6 pliegos del álbum (máximo 12 por pliego) y se han quedado fuera».
+3. **Nuevo ajuste «Máximo de fotos por pliego»** en el formulario del tipo de álbum y en «Ajustes del álbum». Por defecto 12; se propone un rango de 2 a 24.
+   - Con dos páginas, cada una admite como mucho la mitad (16 por pliego → 8 por página).
+   - Con hoja entera, el máximo vale para todo el pliego.
+   - Vale también sin número fijo: el reparto nunca pone más fotos que ese máximo en un pliego.
+   - El «+» de fotos del pliego tampoco pasa de ese máximo.
+4. **Álbumes y tipos ya guardados:** sin el ajuste, valen 12, como ahora.
+
+### 2. Preguntas y respuestas
+- **Petición:** «si el album tiene un numero de pliegos definido, cuando creo el album y le doy a incluir todas las fotos... ¿por que aumenta el numero de pliegos?».
+- **No se reproducía con 33 fotos.** Se preguntaron los pasos: «Crear y pulsar "Todas"». El usuario pidió generar 50 JPG de ejemplo en `2026-11-15 MARINA/JPG` (`Ejemplo 01.jpg` … `Ejemplo 50.jpg`, copias de sus fotos). Con 83 fotos se reprodujo: 15 pliegos.
+- **Cuando las fotos no caben en los pliegos fijados, ¿qué se prefiere?** «Mantener el número fijo, y en los ajustes del álbum (y tipo de álbum) poder especificar un máximo de fotos por pliego, que por defecto será 12». Descartados: añadir solo los pliegos que falten y subir el máximo sin ajuste.
+- **¿Cuáles se quedan fuera?** «Las últimas de la lista». Descartado: no dejar meterlas.
+- **¿Y el límite por página?** «La mitad del máximo». Descartado: dejarlo siempre en 6.
+
+### 3. Fuentes analizadas
+- `AlbumAutoLayout.solveRun` (versión 3.43.0):
+  - `maxPerSpread = maxPerPage * 2`;
+  - si `photos.count > count * maxPerSpread`, usa `freeCuts`, sin número fijo;
+  - `maxPerPage = 6`, `maxFullSpread = 6`.
+- `AlbumAutoLayout.redistribute`: el número del último tramo.
+- `AlbumSpec`: ajustes del tipo y del álbum.
+- `AlbumSpecForm`.
+
+### 4. Decisiones
+- Plan aprobado («dale»).
+- **`AlbumSpec.maxPhotosPerSpread`** (`Int?`, se guarda; `nil` = 12):
+  - `photosPerSpread` lo acota entre 2 y 24 (`photosPerSpreadRange`);
+  - `photosPerPage` es la mitad.
+- **Fuera los límites fijos.** Desaparece `AlbumAutoLayout.maxPerPage` (6). El planificador, la división (⅓-⅔) y la app leen `spec.photosPerPage` y `spec.photosPerSpread`. La hoja entera admite `photosPerSpread`. El pliego entero cruzando el lomo sigue con su tope de 6 (`maxFullSpread`): es un tope de lo que se prueba, no del álbum.
+- **`solveRun` con número fijo.** Si las fotos superan la capacidad, solo entran las primeras (`prefix`). La capacidad es el número de pliegos × máximo, y los pliegos de una sola página cuentan la mitad. Así siempre hay `fixedCuts` y ya no se cae en `freeCuts`, que ponía los pliegos que hicieran falta.
+- **App:** al acabar `redistribute`, las fotos sin colocar salen del álbum (`withoutUnplaced`). Con número fijo, `notice` muestra la alerta «Fotos que no caben» con cuántas, cuántos pliegos y el máximo.
+- **Controles:** el «+» de página y de pliego, `setPageCount`, la rejilla vacía (`setPhotoCount`) y pasar una foto a la otra página usan el máximo del álbum.
+- **Formulario** (`AlbumSpecForm`, para el tipo y para «Ajustes del álbum»): «Fotos por pliego», un control de 2 a 24. En 12 se guarda `nil`.
+- **Tests:** 83 fotos en 6 pliegos dejan 72 dentro (las primeras); con 16 por pliego caben todas y no más de 8 por página; sin número fijo, ningún pliego pasa de 4 con máximo 4; los tipos antiguos se leen con 12 y el valor se guarda.
+- Comprobado en la app con las 83 fotos (copia en el scratchpad): 6 pliegos de 12 fotos, 72 de 83 en el álbum y el aviso.
+
+### 5. Alternativas descartadas
+- **Añadir solo los pliegos que falten:** el usuario prefirió mantener el número fijo.
+- **Subir el máximo por pliego sin ajuste:** el usuario quiere decidirlo él.
+- **No dejar meter las que no caben:** se prefirió que entren y salgan las últimas, con un aviso.
+- **Mantener 6 por página aunque el máximo suba:** con 16 por pliego no cabrían en dos páginas.
+
+### 6. Pendiente de comprobar
+- Con máximos altos (20-24 por pliego), cuánto tarda el reparto y si las composiciones de 10-12 fotos por página se ven bien.
+- Si las fotos que no caben quedan entre dos pliegos con candado, salen las últimas de ese tramo, no las del final del álbum.
+- Borrar los 50 `Ejemplo NN.jpg` de MARINA cuando ya no hagan falta (los pidió el usuario).
+
+## 2026-11-30 — Al cambiar de sesión se cierra el álbum en curso
+
+*(arreglo claro, hecho directamente tras una pregunta)*
+
+### 1. La petición tal como se ha entendido
+Al cambiar de sesión, el álbum que estaba abierto se cierra y no se abre ninguno de la sesión nueva: se elige desde el selector de álbumes.
+
+### 2. Preguntas y respuestas
+- **¿Es algo que pasa y no debería, o algo que quieres que pase?** (hoy se abría el primer álbum de la sesión nueva). «Quiero que se cierre».
+
+### 3. Fuentes analizadas
+- `AlbumWorkspace.folderChanged()`, versión 3.43.0, llamado desde `AppState` al cambiar la carpeta de origen.
+
+### 4. Decisiones
+- Si cambia la carpeta de álbumes (otra sesión), `open(nil)`: no hay álbum abierto. Antes se guarda lo pendiente (`flushSave`).
+- **Al abrir la app** (aún no había biblioteca de álbumes) se sigue abriendo el primero, como antes: no es un cambio de sesión.
+- Una carpeta distinta dentro de la misma sesión (misma carpeta de álbumes) no cambia nada.
+
+### 5. Alternativas descartadas
+- **No abrir ninguno tampoco al arrancar:** la petición habla de cambiar de sesión.
+
+### 6. Pendiente de comprobar
+- Que al arrancar con la última sesión se siga viendo su primer álbum.
+
+## 2026-11-30 — La lista no siempre se desplaza a la foto de la casilla pulsada
+
+*(arreglo claro, hecho directamente)*
+
+### 1. La petición tal como se ha entendido
+A veces, al pulsar una casilla con foto, la lista de fotos del álbum no se desplaza hasta esa foto (captura con la casilla elegida y la lista en otro sitio). Tiene que hacerlo siempre.
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumView` (`AlbumPhotoPicker`): `onChange(of: album.selectedCell)` y `SpreadEditorCanvas.select`. Versión 3.43.0.
+
+### 4. Decisiones
+Se encontraron tres causas:
+1. **La casilla ya estaba elegida.** Si estaba elegida y se movía la lista a mano, al volver a pulsarla no cambiaba la selección y no había desplazamiento. Ahora `AlbumWorkspace.cellTapCount` sube con cada pulsación y la lista lo sigue.
+2. **La foto se había pulsado antes en la lista.** Si la foto de la casilla era la última pulsada en la lista, se salía antes de desplazar. Ahora esa condición solo decide si la lista conserva el foco; desplazarse, se desplaza siempre.
+3. **La rejilla de miniaturas es perezosa.** Una foto lejana aún no existe y el primer `scrollTo` se puede quedar corto. `scrollToPhoto` lo repite a los 250 ms.
+
+### 5. Alternativas descartadas
+- **Rejilla no perezosa:** con muchas fotos se dibujarían todas las miniaturas de golpe.
+
+### 6. Pendiente de comprobar
+- Con listas largas (cientos de fotos), que el segundo `scrollTo` llegue siempre.

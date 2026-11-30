@@ -2088,4 +2088,64 @@ final class AlbumTests: XCTestCase {
         XCTAssertTrue(clean.unplacedPhotos.isEmpty)
         XCTAssertEqual(clean.withoutUnplaced(), clean, "sin fotos fuera, no cambia nada")
     }
+
+    // MARK: - Máximo de fotos por pliego
+
+    /// Un álbum con `count` fotos (dos verticales por cada apaisada) y el número de pliegos y el
+    /// máximo por pliego dados, repartido desde pliegos en blanco.
+    private func cappedDocument(_ count: Int, spreads: Int?, max: Int?) -> AlbumDocument {
+        var spec = AlbumSpec(pageWidthMM: 200, pageHeightMM: 200, bleedMM: 3, safetyMM: 5, spineMM: 10)
+        spec.spreads = spreads
+        spec.maxPhotosPerSpread = max
+        let names = (0..<count).map { String(format: "p%03d.jpg", $0) }
+        var doc = AlbumDocument(typeName: "Prueba", spec: spec, photos: names)
+        for (i, name) in names.enumerated() {
+            doc.info[name] = AlbumPhotoInfo(aspect: i % 3 == 2 ? 1.5 : 2.0 / 3, captureDate: start.addingTimeInterval(Double(i) * 60), faces: [])
+        }
+        doc.spreads = (0..<(spreads ?? 1)).map { _ in AlbumSpread() }
+        doc.spreads = AlbumAutoLayout.redistribute(doc)
+        return doc
+    }
+
+    func testFixedSpreadCountIsKeptAndTheLastPhotosStayOut() {
+        // 83 fotos en 6 pliegos de 12 como mucho: caben 72; las 11 últimas se quedan fuera.
+        let doc = cappedDocument(83, spreads: 6, max: nil)
+        XCTAssertEqual(doc.spreads.count, 6, "el número fijo se respeta")
+        let placed = doc.spreads.flatMap(\.photos)
+        XCTAssertEqual(placed.count, 72)
+        XCTAssertEqual(Set(placed), Set(doc.photos.prefix(72)), "entran las primeras")
+        XCTAssertTrue(doc.spreads.allSatisfy { $0.photos.count <= 12 })
+    }
+
+    func testAHigherMaximumFitsMorePhotosAndHalvesPerPage() {
+        let doc = cappedDocument(83, spreads: 6, max: 16)
+        XCTAssertEqual(doc.spreads.count, 6)
+        XCTAssertEqual(doc.spreads.flatMap(\.photos).count, 83, "con 16 por pliego caben todas")
+        for spread in doc.spreads {
+            XCTAssertLessThanOrEqual(spread.photos.count, 16)
+            if case .pages(let left, let right) = spread.layout {
+                XCTAssertLessThanOrEqual(left?.node.cells.count ?? 0, 8, "cada página, la mitad")
+                XCTAssertLessThanOrEqual(right?.node.cells.count ?? 0, 8)
+            }
+        }
+    }
+
+    func testWithoutAFixedCountNoSpreadPassesTheMaximum() {
+        let doc = cappedDocument(40, spreads: nil, max: 4)
+        XCTAssertEqual(doc.spreads.flatMap(\.photos).count, 40, "sin número fijo, entran todas")
+        XCTAssertTrue(doc.spreads.allSatisfy { $0.photos.count <= 4 })
+    }
+
+    func testOldSpecsReadTheDefaultMaximum() throws {
+        let old = #"{"pageWidthMM":200,"pageHeightMM":200,"bleedMM":3,"safetyMM":5,"spineMM":10,"singleFirstLast":false,"ppi":300}"#
+        let spec = try JSONDecoder().decode(AlbumSpec.self, from: Data(old.utf8))
+        XCTAssertNil(spec.maxPhotosPerSpread)
+        XCTAssertEqual(spec.photosPerSpread, 12)
+        XCTAssertEqual(spec.photosPerPage, 6)
+        var custom = spec
+        custom.maxPhotosPerSpread = 30
+        XCTAssertEqual(custom.photosPerSpread, 24, "acotado al rango")
+        let again = try JSONDecoder().decode(AlbumSpec.self, from: JSONEncoder().encode(custom))
+        XCTAssertEqual(again.maxPhotosPerSpread, 30, "se guarda tal cual")
+    }
 }

@@ -53,6 +53,9 @@ final class AlbumWorkspace {
     var selectedSpread = 0
     /// Casilla seleccionada en el pliego en grande (la pone el editor), para marcar su foto en la lista.
     var selectedCell: UUID?
+    /// Sube cada vez que se pulsa una casilla (aunque ya estuviera elegida): la lista de fotos se
+    /// desplaza hasta su foto.
+    var cellTapCount = 0
     /// La lista de fotos tiene el foco (Borrar quita su foto elegida y no la casilla del pliego).
     var listFocused = false
     /// En el sitio del pliego en grande, la cuadrícula con todo el álbum.
@@ -72,6 +75,8 @@ final class AlbumWorkspace {
     private(set) var pendingAnalysis = 0
     /// Último error al guardar o al cambiar ficheros, para enseñarlo.
     var lastError: String?
+    /// Aviso para el usuario que no es un error (p. ej., fotos que no caben en los pliegos fijados).
+    var notice: String?
     /// Se está calculando un reparto en segundo plano (mientras, no se retoca a mano).
     private(set) var isRelayouting = false
 
@@ -83,7 +88,8 @@ final class AlbumWorkspace {
 
     // MARK: - Carpeta
 
-    /// Con otra carpeta de origen, se buscan sus álbumes y se abre el primero.
+    /// Con otra carpeta de origen, se buscan sus álbumes. La primera vez (al abrir la app) se abre
+    /// el primero; al cambiar de sesión, el álbum en curso se cierra y no se abre ninguno.
     func folderChanged() {
         flushSave()
         analysisTask?.cancel()
@@ -96,9 +102,10 @@ final class AlbumWorkspace {
         let folder = layout.session(containing: source).map { layout.output(.album, in: $0) }
             ?? source.appendingPathComponent(SessionLayout.defaultOutputs[.album] ?? "Álbum", isDirectory: true)
         guard library?.folder != folder else { refreshPhotoInfo(); return }
+        let firstTime = library == nil
         library = AlbumLibrary(folder: folder)
         reloadNames()
-        open(names.first)
+        open(firstTime ? names.first : nil)
     }
 
     private func reloadNames() {
@@ -252,6 +259,12 @@ final class AlbumWorkspace {
     // MARK: - Tira de fotos
 
     /// Fotos de la carpeta de origen, por nombre, para sacar su formato y su fecha.
+    /// Proporción original de una foto (ancho / alto, ya girada): la analizada o, si aún no lo
+    /// está, la del fichero. `nil` si no se sabe.
+    func photoAspect(_ photo: String) -> Double? {
+        document?.info[photo]?.aspect ?? folderFiles[photo]?.size?.aspectRatio
+    }
+
     /// Formato y fecha de cada foto: las de la carpeta de la ventana y las de otras carpetas
     /// (subcarpetas, otras de la sesión o enlazadas fuera), que se leen una vez.
     private var folderFiles: [String: ScannedFile] {
@@ -887,6 +900,15 @@ final class AlbumWorkspace {
             guard let self, !Task.isCancelled, self.revision == current, var doc = self.document else { return }
             doc.spreads = spreads
             doc.pendingLayout = false
+            // Con número fijo de pliegos, las que no caben se quedan sin colocar: salen del álbum
+            // (siguen en la lista, sin check) y se avisa de cuántas son.
+            let left = doc.unplacedPhotos.count
+            if left > 0 {
+                doc = doc.withoutUnplaced()
+                if let total = doc.spec.spreads {
+                    self.notice = L("\(left) fotos no caben en los \(total) pliegos del álbum (máximo \(doc.spec.photosPerSpread) por pliego) y se han quedado fuera. Sube el máximo de fotos por pliego o el número de pliegos en «Ajustes del álbum».")
+                }
+            }
             self.document = Self.withStripInAlbumOrder(doc)
             self.isRelayouting = false
             self.selectedSpread = min(self.selectedSpread, max(0, spreads.count - 1))
@@ -994,7 +1016,7 @@ final class AlbumWorkspace {
         // maquetarlo a mano y luego soltarle fotos.
         if doc.spreads[index].photos.isEmpty {
             let side = doc.singleSide(ofSpread: index)
-            doc.spreads[index].layout = AlbumAutoLayout.emptyLayouts(count: min(count, side == nil ? 12 : 6), spec: doc.spec.forSpread(doc.spreads[index]), side: side,
+            doc.spreads[index].layout = AlbumAutoLayout.emptyLayouts(count: min(count, side == nil ? doc.spec.photosPerSpread : doc.spec.photosPerPage), spec: doc.spec.forSpread(doc.spreads[index]), side: side,
                                                                      limit: 1, leftCount: leftCount, division: doc.spreads[index].division).first ?? .empty
             doc.spreads[index].manualCount = nil
             revision += 1
@@ -1140,7 +1162,7 @@ final class AlbumWorkspace {
         let inOrder = { (names: [String]) in names.sorted { (strip[$0] ?? .max) < (strip[$1] ?? .max) } }
         let newLeft = inOrder(side == .left ? left + [photo] : left.filter { $0 != photo })
         let newRight = inOrder(side == .right ? right + [photo] : right.filter { $0 != photo })
-        guard newLeft.count <= AlbumAutoLayout.maxPerPage, newRight.count <= AlbumAutoLayout.maxPerPage else { return false }
+        guard newLeft.count <= doc.spec.photosPerPage, newRight.count <= doc.spec.photosPerPage else { return false }
         record(L("Pasar foto a la otra página"))
         let order = newLeft + newRight
         doc.spreads[index].layout = AlbumAutoLayout.composed(order, cells: order.count, document: doc, keeping: spread, spec: spec,
@@ -1205,7 +1227,7 @@ final class AlbumWorkspace {
     /// mano, casilla vacía) y la otra página se queda con las suyas.
     func setPageCount(_ count: Int, side: AlbumPageSide, forSpread index: Int) {
         guard let doc = document, doc.spreads.indices.contains(index) else { return }
-        let count = min(max(count, 0), AlbumAutoLayout.maxPerPage)
+        let count = min(max(count, 0), doc.spec.photosPerPage)
         // Pliego de una sola página: es el número del pliego.
         if doc.singleSide(ofSpread: index) != nil {
             if count >= 1 { setPhotoCount(count, forSpread: index) }
