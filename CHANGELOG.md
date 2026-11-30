@@ -2,6 +2,11 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.43.0 — 2026-11-30
+
+- **Arrastrar desde la lista sin preguntas**: soltar una foto de la lista sobre una casilla ocupada intercambia las dos si la foto ya estaba en un pliego; si no estaba en el álbum, la sustituye y la de antes sale del álbum.
+- **La lista no salta al cambiar de pliego**: solo se desplaza al elegir una casilla, hasta su foto.
+
 ## 3.42.0 — 2026-11-30
 
 - **El candado lo pones tú**: retocar, mover, duplicar o aplicar plantillas ya no pone candado a los pliegos, y sacar fotos o cambiar su número ya no lo quita. Un pliego sin candado se puede rehacer al repartir; los pliegos libres no se rehacen nunca. Los álbumes guardados conservan sus candados («Quitar todos los candados» los quita).

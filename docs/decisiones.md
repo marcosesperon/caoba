@@ -7991,3 +7991,56 @@ El candado de un pliego deja de ponerse y quitarse automáticamente: solo lo pon
 
 ### 6. Pendiente de comprobar
 - Qué tests de CaobaCore dependen del candado automático (mover, duplicar, plantillas) y hay que ajustar.
+
+## 2026-11-30 — Soltar desde la lista sustituye sin preguntar
+
+### 1. La petición tal como se ha entendido
+Al arrastrar una foto desde la lista de fotos del álbum a una casilla del pliego que ya tiene foto, se hace directamente «Sustituirla y sacarla del álbum», sin enseñar el cuadro «¿Qué hacemos con la foto que había?».
+
+Confirmado: el usuario lo aclaró al contestar la pregunta («Lo que quiero es que se ejecute directamente la opción de sustituirla y sacarla del álbum, sin que muestre pregunta al usuario»).
+
+### 2. Preguntas y respuestas
+- **Petición**: «el arrastrar una foto desde la seccion de fotos del album a una casilla del pliego donde ya hay una foto, sustituye y saca la foto. no pregunta al usuario si quiere correr las otras». Se entendió primero como un fallo (el cuadro no salía).
+- **¿No sale ningún cuadro o sale pero correr no corre?** «No sale ningún cuadro». Se puso una traza temporal para buscar la causa.
+- **Con captura en la que el cuadro sí sale, ¿qué se diferenciaba?** La respuesta aclaró que era una petición: sustituir y sacar directamente, sin preguntar.
+
+### 3. Fuentes analizadas
+- `SpreadEditorCanvas.handleDrop` y `photo(from:)`.
+- La miniatura de la lista en `AlbumView` (`.draggable`).
+- `AlbumWorkspace.drop(_:onCell:inSpread:action:)`.
+- Versión 3.42.0.
+
+### 4. Decisiones
+- La lista arrastra ahora `list:<foto>`, tanto si la foto está en el álbum como si no, para distinguirla de lo que se arrastra desde otra casilla (`album:`) o desde la carpeta (`folder:`). `photo(from:)` lo acepta, así que soltarla en una zona libre o en una miniatura de pliego funciona igual que antes.
+- `handleDrop`: con `list:` sobre una casilla ocupada se llama a `drop(..., action: .replaceAndRemove)`. En una casilla vacía entra como siempre.
+- Arrastrar desde otra casilla sigue preguntando, con Intercambiar o Sustituir.
+- Se quitó la traza temporal.
+
+### 5. Alternativas descartadas
+- **Quitar el cuadro en todos los arrastres:** la petición habla solo de la lista. Entre casillas, «Intercambiar» sigue siendo útil.
+
+### 6. Pendiente de comprobar
+- En modo a mano, «Sustituirla y que corra a los siguientes» (arrastrando entre casillas) acaba sacando la foto de antes igual que «sacarla», por la regla «o está en el álbum o no». Queda por decidir si en modo a mano esa opción se quita o hace otra cosa.
+- **Cambio posterior** (petición: «si arrastro una foto que estaba en un pliego, el sustituir no la saca del album, la intercambia con la otra directamente sin preguntar»): desde la lista, si la foto ya está en un pliego se intercambian (`.swap`); si no está en el álbum, se sustituye y la de antes sale (`.replaceAndRemove`). Nunca se pregunta.
+
+## 2026-11-30 — Cambiar de pliego no mueve la lista de fotos
+
+*(arreglo claro, hecho directamente)*
+
+### 1. La petición tal como se ha entendido
+Al pulsar un pliego en la fila de pliegos, la lista de fotos del álbum no cambia su scroll. Tenía sentido cuando se resaltaban las fotos del pliego; ahora no.
+
+### 2. Preguntas y respuestas
+- Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumView` (`AlbumPhotoPicker`): el `onChange(of: album.selectedSpread)` que hacía `scrollTo`. Versión 3.42.0.
+
+### 4. Decisiones
+- Se quita ese `onChange`. Se mantiene el desplazamiento al elegir una casilla, hasta su foto, que se pidió el 2026-11-29.
+
+### 5. Alternativas descartadas
+- Ninguna.
+
+### 6. Pendiente de comprobar
+- Nada.

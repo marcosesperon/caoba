@@ -335,10 +335,10 @@ struct SpreadEditorCanvas: View {
         .allowsHitTesting(false)
     }
 
-    /// Nombre de la foto de lo que se suelta («album:<foto>» o «folder:<foto>»).
+    /// Nombre de la foto de lo que se suelta («album:<foto>», «folder:<foto>» o «list:<foto>»).
     static func photo(from items: [String]) -> String? {
-        // Solo fotos («album:» o «folder:»): un pliego arrastrado («spread:») no es una foto.
-        guard let item = items.first, item.hasPrefix("album:") || item.hasPrefix("folder:") else { return nil }
+        // Solo fotos («album:», «folder:» o «list:»): un pliego arrastrado («spread:») no es una foto.
+        guard let item = items.first, item.hasPrefix("album:") || item.hasPrefix("folder:") || item.hasPrefix("list:") else { return nil }
         let photo = String(item.drop(while: { $0 != ":" }).dropFirst())
         return photo.isEmpty ? nil : photo
     }
@@ -347,6 +347,8 @@ struct SpreadEditorCanvas: View {
     private func handleDrop(_ items: [String], on cell: AlbumCell) -> Bool {
         guard let item = items.first, !album.isRelayouting else { return false }
         let fromAlbum = item.hasPrefix("album:")
+        // De la lista de fotos del álbum: sobre una casilla ocupada no se pregunta (ver abajo).
+        let fromList = item.hasPrefix("list:")
         let photo = String(item.drop(while: { $0 != ":" }).dropFirst())
         guard !photo.isEmpty, photo != cell.photo, !cell.locked else { return false }
         // En la portada las fotos son libres: entra sin preguntar y no toca la tira.
@@ -364,6 +366,9 @@ struct SpreadEditorCanvas: View {
         // Casilla vacía: entra sin preguntar. Del mismo pliego: se intercambian.
         if cell.photo == nil {
             album.drop(photo, onCell: cell.id, inSpread: spreadIndex, action: .replaceAndFlow)
+        } else if fromList {
+            // Si ya estaba en un pliego, se intercambian; si no, la de antes sale del álbum.
+            album.drop(photo, onCell: cell.id, inSpread: spreadIndex, action: album.location(of: photo) != nil ? .swap : .replaceAndRemove)
         } else if inAlbum, album.location(of: photo)?.spread == spreadIndex {
             album.drop(photo, onCell: cell.id, inSpread: spreadIndex, action: .swap)
         } else {

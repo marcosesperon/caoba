@@ -600,13 +600,6 @@ private struct AlbumPhotoPicker: View {
                     listFocused = false
                     if let selectedPhoto { withAnimation { proxy.scrollTo(selectedPhoto, anchor: .center) } }
                 }
-                // Al cambiar de pliego, la lista va hasta sus fotos.
-                .onChange(of: album.selectedSpread) {
-                    guard let doc = album.document, doc.spreads.indices.contains(album.selectedSpread),
-                          let first = doc.spreads[album.selectedSpread].photos.min(by: { (photos.firstIndex(of: $0) ?? 0) < (photos.firstIndex(of: $1) ?? 0) })
-                    else { return }
-                    withAnimation { proxy.scrollTo(first, anchor: .center) }
-                }
             }
             // Abajo a la derecha, el tamaño de las miniaturas (como en Finder).
             HStack(spacing: 6) {
@@ -695,7 +688,7 @@ private struct AlbumPhotoPicker: View {
                 Button(chosen ? "Quitar del álbum" : "Meter en el álbum") { album.toggle(name) }
                 Button("Quitar de la lista") { album.removeFromList([name]) }
             }
-            .draggable((chosen ? "album:" : "folder:") + name)
+            .draggable("list:" + name)
             .help(AlbumPhotoRef.displayName(name) == name ? name : "\(AlbumPhotoRef.displayName(name)) · \(name)")
     }
 
