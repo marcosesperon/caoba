@@ -95,6 +95,16 @@ final class AppModel {
         openWindows.removeAll { $0 === window }
         if frontWindow === window { frontWindow = openWindows.last }
         saveWindows()
+        // Al cerrar la última ventana de trabajo, la app se cierra del todo (aunque quede abierta
+        // la de Ajustes). Pasa por `applicationShouldTerminate`: si hay una descarga de tarjeta o una
+        // búsqueda de Recuperar fotos en marcha, pregunta antes. No al salir ni en capturas.
+        if openWindows.isEmpty, didLaunch, !isQuitting, !isTerminating, !isScreenshotMode {
+            Task { @MainActor in
+                // Un instante después, para que la ventana termine de cerrarse.
+                guard openWindows.isEmpty else { return }
+                NSApp.terminate(nil)
+            }
+        }
     }
 
     /// Una ventana pasa al frente: sus diálogos se abren en su sesión y la tarjeta descarga en su destino.

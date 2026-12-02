@@ -8350,3 +8350,37 @@ Que el `README.md` enseñe al menos la imagen principal de la web (la captura de
 
 ### 6. Pendiente de comprobar
 - Que se vea bien en GitHub tras el push.
+
+## 2026-12-02 — Cerrar la app al cerrar la última ventana
+
+### 1. La petición tal como se ha entendido
+Al cerrar la última ventana de trabajo, CAOBA se cierra del todo, en lugar de quedarse abierta en el Dock sin ventanas.
+
+Confirmado: «OK».
+
+### 2. Preguntas y respuestas
+- **Petición:** «¿se puede hacer que se cierre la app completamente al cerrar la última ventana?».
+- **Se explicó** qué pasaría con:
+  - los trabajos en marcha: sale el aviso, como con ⌘Q;
+  - las ventanas al volver a abrir: al cerrarlas todas a mano, solo una con la sesión activa;
+  - la ventana de Ajustes: no cuenta.
+
+  También se ofreció conservar la lista de ventanas. El usuario contestó «OK» a la propuesta principal.
+
+### 3. Fuentes analizadas
+- `AppModel.register`/`unregister`, `saveWindows`, `confirmQuit` y `quit`.
+- `CaobaAppDelegate.applicationShouldTerminate`.
+- `WindowRoot`: `WindowLink` y `WindowCloseGuard`.
+- Versión 3.46.1.
+
+### 4. Decisiones
+- En `unregister`, si no quedan ventanas (con la app ya arrancada, sin estar saliendo ni en capturas), `NSApp.terminate(nil)` un instante después. Así pasa por `applicationShouldTerminate`, que pregunta si hay trabajos de toda la app.
+- **No se usa `applicationShouldTerminateAfterLastWindowClosed`:** cuenta también la ventana de Ajustes, y con ella abierta no saldría.
+- **Comprobado** con una instancia de prueba y un estado de arranque temporal que cerraba su única ventana: la app termina. Ya está quitado.
+
+### 5. Alternativas descartadas
+- **`applicationShouldTerminateAfterLastWindowClosed`:** por la ventana de Ajustes.
+- **Conservar la lista de ventanas al cerrarlas todas:** no se pidió.
+
+### 6. Pendiente de comprobar
+- Con el ratón: cerrar la última ventana con el botón rojo y con ⌘W. Una instancia en segundo plano no se dejaba cerrar con `performClose`, solo con `close()`.
