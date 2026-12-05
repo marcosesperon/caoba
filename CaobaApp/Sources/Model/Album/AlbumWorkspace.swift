@@ -104,11 +104,28 @@ final class AlbumWorkspace {
         // La misma carpeta de álbumes (la app vuelve a leer la carpeta de fotos): el análisis de
         // caras sigue; antes se cancelaba aquí y ya no volvía a arrancar.
         guard library?.folder != folder else { refreshPhotoInfo(); return }
-        analysisTask?.cancel()
         let firstTime = library == nil
+        // Ojo con el orden: primero se cierra el álbum en curso (guardado en SU carpeta) y luego se
+        // cambia de carpeta. Al revés, el guardado pendiente lo escribía en la sesión nueva.
+        closeCurrent()
         library = AlbumLibrary(folder: folder)
         reloadNames()
         open(firstTime ? names.first : nil)
+    }
+
+    /// Cierra el álbum abierto: guarda lo pendiente donde estaba y corta todo lo que va en segundo
+    /// plano (guardado, análisis de caras, reparto), para que nada acabe tarde y lo escriba en otra
+    /// carpeta.
+    private func closeCurrent() {
+        flushSave()
+        analysisTask?.cancel()
+        relayoutTask?.cancel()
+        revision += 1
+        isRelayouting = false
+        name = nil
+        document = nil
+        selectedSpread = 0
+        clearUndo()
     }
 
     private func reloadNames() {

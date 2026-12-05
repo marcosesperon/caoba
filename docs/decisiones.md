@@ -8384,3 +8384,27 @@ Confirmado: «OK».
 
 ### 6. Pendiente de comprobar
 - Con el ratón: cerrar la última ventana con el botón rojo y con ⌘W. Una instancia en segundo plano no se dejaba cerrar con `performClose`, solo con `close()`.
+
+## 2026-12-05 — Al cambiar de sesión, el álbum anterior se escribía en la sesión nueva
+
+*(arreglo claro, hecho directamente)*
+
+### 1. La petición tal como se ha entendido
+Con un álbum abierto, al elegir otra sesión en el menú superior se creaba en la sesión nueva una carpeta con el álbum de la anterior. Al cambiar de sesión el álbum se cierra, y nada de la sesión anterior debe escribirse en la nueva.
+
+### 2. Preguntas y respuestas
+Ninguna: el fallo y lo esperado estaban claros.
+
+### 3. Fuentes analizadas
+- `CaobaApp/Sources/Model/Album/AlbumWorkspace.swift` (`folderChanged`, `open`, `flushSave`, `write`), versión 3.46.1 + commit «Cerrar la app al cerrar la última ventana».
+
+### 4. Decisiones
+- La causa: `folderChanged` cambiaba `library` a la carpeta de álbumes de la sesión nueva y luego llamaba a `open(nil)`, que empieza con `flushSave()`. En ese momento `name` y `document` seguían siendo los del álbum anterior, así que se guardaba en la carpeta nueva.
+- El arreglo: un `closeCurrent()` que, antes de cambiar de carpeta, guarda lo pendiente en la carpeta de siempre y corta el guardado, el análisis de caras y el reparto en segundo plano (sube `revision` para que un reparto que acabe tarde no se aplique), y deja el álbum cerrado.
+
+### 5. Alternativas descartadas
+- Solo quitar el `flushSave()` de `open`: lo necesita al cambiar de álbum dentro de la misma sesión, y no cortaba un reparto o un guardado programado que terminase después del cambio.
+
+### 6. Pendiente de comprobar
+- Probar a mano: un álbum abierto con cambios recientes, cambiar de sesión y comprobar que la nueva no tiene carpeta del álbum y que el de la anterior conserva los cambios.
+- Las carpetas que ya se crearon por el fallo en otras sesiones hay que borrarlas a mano.

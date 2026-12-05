@@ -2,6 +2,11 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.46.2 — 2026-12-05
+
+- **Cambiar de sesión con un álbum abierto ya no lo copia en la sesión nueva**: el álbum se cierra y se guarda en su sesión; antes se creaba en la nueva una carpeta con el álbum de la anterior.
+- **La app se cierra al cerrar la última ventana** (si hay una descarga de tarjeta o una búsqueda en marcha, pregunta antes).
+
 ## 3.46.1 — 2026-11-30
 
 - **Slideshow en modo collages**: «Mantener las proporciones de las fotos» viene activa por defecto, como en Collage.
