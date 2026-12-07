@@ -437,92 +437,37 @@ final class AlbumWorkspace {
 
     /// Las rutas guardadas de las fotos de una carpeta (solo esa carpeta, sin subcarpetas).
     func photos(inFolder folder: URL) -> [String] {
-        guard let base = window?.sourceFolder, let root = sessionRoot else { return [] }
-        let urls = (try? FolderScanner().listImageURLs(in: folder)) ?? []
-        return urls.map { AlbumPhotoRef.ref(for: $0, base: base, root: root) }
+        listFiles.map { $0.photos(inFolder: folder) } ?? []
     }
 
-    /// Las etiquetas de Finder de las fotos de una carpeta, con su color y cuántas fotos tiene
-    /// cada una. Primero las de color, en el orden de Finder; luego las demás, por nombre.
+    /// Las etiquetas de Finder de las fotos de una carpeta (ver `PhotoListFiles.tags`).
     func tags(inFolder folder: URL) -> [FinderTag] {
-        let urls = (try? FolderScanner().listImageURLs(in: folder)) ?? []
-        var found: [String: FinderTag] = [:]
-        for url in urls {
-            for tag in Self.finderTags(of: url) {
-                found[tag.name, default: FinderTag(name: tag.name, color: tag.color, count: 0)].count += 1
-            }
-        }
-        return found.values.sorted { a, b in
-            if (a.color == 0) != (b.color == 0) { return a.color != 0 }
-            if a.color != b.color { return FinderTag.finderOrder(a.color) < FinderTag.finderOrder(b.color) }
-            return a.name.localizedStandardCompare(b.name) == .orderedAscending
-        }
+        PhotoListFiles.tags(inFolder: folder)
     }
 
     /// Las rutas guardadas de las fotos de una carpeta que llevan esa etiqueta de Finder.
     func photos(inFolder folder: URL, tag: String) -> [String] {
-        guard let base = window?.sourceFolder, let root = sessionRoot else { return [] }
-        let urls = (try? FolderScanner().listImageURLs(in: folder)) ?? []
-        return urls.filter { Self.finderTags(of: $0).contains { $0.name == tag } }.map { AlbumPhotoRef.ref(for: $0, base: base, root: root) }
+        listFiles.map { $0.photos(inFolder: folder, tag: tag) } ?? []
     }
 
-    /// Las etiquetas de Finder de un fichero con su color. Finder las guarda en un atributo del
-    /// fichero como «Nombre\nColor» (0 sin color, 1 gris, 2 verde, 3 morado, 4 azul, 5 amarillo,
-    /// 6 rojo, 7 naranja); si no se puede leer, solo los nombres.
-    static func finderTags(of url: URL) -> [(name: String, color: Int)] {
-        let attribute = "com.apple.metadata:_kMDItemUserTags"
-        let size = getxattr(url.path, attribute, nil, 0, 0, 0)
-        if size > 0 {
-            var data = Data(count: size)
-            let read = data.withUnsafeMutableBytes { getxattr(url.path, attribute, $0.baseAddress, size, 0, 0) }
-            if read == size, let list = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String] {
-                return list.map { entry in
-                    let parts = entry.split(separator: "\n", maxSplits: 1)
-                    return (String(parts.first ?? ""), parts.count > 1 ? Int(parts[1]) ?? 0 : 0)
-                }
-            }
-        }
-        return ((try? url.resourceValues(forKeys: [.tagNamesKey]))?.tagNames ?? []).map { ($0, 0) }
-    }
-
-    /// Ficheros arrastrados desde Finder: cuáles están fuera de la sesión (para preguntar si se
-    /// copian o se enlazan). Solo cuentan las imágenes.
+    /// Ficheros arrastrados desde Finder: cuáles están fuera de la sesión.
     func outsideSession(_ urls: [URL]) -> [URL] {
-        guard let root = sessionRoot?.standardizedFileURL.resolvingSymlinksInPath().path else { return [] }
-        return urls.filter { !$0.standardizedFileURL.resolvingSymlinksInPath().path.hasPrefix(root + "/") }
+        listFiles?.outside(urls) ?? []
     }
 
     /// Las rutas guardadas de unos ficheros arrastrados. Los de fuera de la sesión, con `copy`, se
-    /// copian antes a `Álbum/<nombre>/Fotos añadidas` (sin pisar ninguno); si no, se enlazan.
+    /// copian antes a `Álbum/<nombre>/Fotos añadidas`; si no, se enlazan.
     func importFiles(_ urls: [URL], copy: Bool) -> [String] {
-        guard let base = window?.sourceFolder, let root = sessionRoot else { return [] }
-        let images = urls.filter { SupportedFormats.isImage($0, includingRaw: false) }
-        let outside = Set(outsideSession(images))
-        let destination = exportFolder?.appendingPathComponent(L("Fotos añadidas"), isDirectory: true)
-        return images.compactMap { url in
-            guard copy, outside.contains(url), let destination else { return AlbumPhotoRef.ref(for: url, base: base, root: root) }
-            do {
-                try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-                let target = Self.freeName(for: url.lastPathComponent, in: destination)
-                try FileManager.default.copyItem(at: url, to: target)
-                return AlbumPhotoRef.ref(for: target, base: base, root: root)
-            } catch {
-                lastError = L("No se puede copiar «\(url.lastPathComponent)»: \(error.localizedDescription)")
-                return nil
-            }
-        }
+        guard let listFiles else { return [] }
+        let result = listFiles.importFiles(urls, copy: copy, into: exportFolder?.appendingPathComponent(L("Fotos añadidas"), isDirectory: true))
+        if let error = result.error { lastError = error }
+        return result.photos
     }
 
-    /// Un nombre libre en la carpeta: el mismo o con « 2», « 3»… delante de la extensión.
-    private static func freeName(for name: String, in folder: URL) -> URL {
-        let base = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
-        var candidate = folder.appendingPathComponent(name)
-        var n = 2
-        while FileManager.default.fileExists(atPath: candidate.path) {
-            candidate = folder.appendingPathComponent(ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)")
-            n += 1
-        }
-        return candidate
+    /// Rutas de la lista: respecto a la carpeta de JPG y dentro de la sesión.
+    private var listFiles: PhotoListFiles? {
+        guard let base = window?.sourceFolder, let root = sessionRoot else { return nil }
+        return PhotoListFiles(base: base, root: root)
     }
 
     /// Suelta `photo` en el hueco `gap` de la lista (delante de la foto `gap`) sin meterla en
@@ -2348,6 +2293,34 @@ final class AlbumWorkspace {
             try doc.save(to: library.file(of: albumName))
         } catch {
             lastError = L("No se puede guardar el álbum: \(error.localizedDescription)")
+        }
+    }
+}
+
+// MARK: - Lista de fotos compartida (`PhotoListPanel`)
+
+extension AlbumWorkspace: PhotoListModel {
+    var usedPhotos: Set<String> { Set(document?.photos ?? []) }
+    var listFollowsFolder: Bool { document?.listFollowsFolder ?? true }
+    var listSortByDate: Bool { document?.listSortByDate ?? false }
+    var isListBusy: Bool { pendingAnalysis > 0 || isRelayouting }
+
+    /// La foto de la casilla elegida en el pliego en grande.
+    var selectedPhoto: String? {
+        selectedCell.flatMap { id in piece(selectedSpread)?.layout.cells.first { $0.id == id }?.photo }
+    }
+
+    /// Pulsar una foto de la lista: si no está en el álbum, la mete; si está, lleva a su pliego y
+    /// elige su casilla (si está colocada).
+    func pick(_ photo: String) {
+        guard let doc = document else { return }
+        guard doc.photos.contains(photo) else {
+            toggle(photo)
+            return
+        }
+        if let spread = doc.spreads.firstIndex(where: { $0.photos.contains(photo) }) {
+            selectedSpread = spread
+            cellToSelect = piece(spread)?.layout.cells.first { $0.photo == photo }?.id
         }
     }
 }

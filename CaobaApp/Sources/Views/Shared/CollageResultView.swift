@@ -17,6 +17,8 @@ struct CollageResultView: View {
 
     @State private var image: CGImage?
     @State private var errorText: String?
+    /// Se está dibujando de nuevo (se deja el anterior a la vista con un indicador encima).
+    @State private var isRendering = false
 
     private struct RenderKey: Equatable {
         var row: CollageRow
@@ -36,6 +38,18 @@ struct CollageResultView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Mientras se vuelve a dibujar (un carrusel entero tarda), un indicador en la esquina.
+        .overlay(alignment: .topTrailing) {
+            if isRendering, image != nil {
+                ProgressView()
+                    .controlSize(.small)
+                    .padding(6)
+                    .background(.regularMaterial, in: Circle())
+                    .padding(framed ? 18 : 6)
+                    .help("Dibujando…")
+                    .allowsHitTesting(false)
+            }
+        }
         .task(id: RenderKey(row: row, options: options)) { await render() }
     }
 
@@ -43,11 +57,13 @@ struct CollageResultView: View {
         // Más pequeño que la salida real, pero con separación y esquinas en proporción.
         let scaled = options.scaled(toLongestSide: side)
         let row = row
+        isRendering = true
         // Mientras se calcula el nuevo se deja el anterior a la vista; si cambia la clave, la tarea se cancela.
         let result = await Task.detached(priority: .userInitiated) { () -> Result<CGImage, Error> in
             do { return .success(try CollageRenderer.render(row, options: scaled)) } catch { return .failure(error) }
         }.value
         guard !Task.isCancelled else { return }
+        isRendering = false
         switch result {
         case .success(let cg): image = cg; errorText = nil
         case .failure(let error): image = nil; errorText = JobRunner.describe(error)

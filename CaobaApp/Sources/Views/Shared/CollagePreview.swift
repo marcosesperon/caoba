@@ -1,16 +1,13 @@
 import SwiftUI
 import CaobaCore
 
-/// Tira del bloque de abajo de Collage: toda la secuencia (o el reparto de «Aleatorias», o el
-/// carrusel) dibujada con el motor real y las opciones de salida. Hace también de selección:
+/// Tira de collages del Slideshow: toda la secuencia dibujada con el motor real y las opciones de salida. Hace también de selección:
 /// clic para editar, arrastrar para cambiar el orden y clic derecho para el menú.
 /// Cada collage se dibuja por separado, así que al tocar uno solo se vuelve a dibujar ese.
 struct CollagePreview<Menu: View>: View {
-    /// Collages en orden; en el carrusel, los tramos.
+    /// Collages en orden.
     let rows: [CollageRow]
     let options: CollageOptions
-    /// Si llega, `rows` son tramos de carrusel y se enseña la tira cortada en diapositivas.
-    var carouselFormat: CarouselFormat?
     /// Qué decir cuando no hay nada que enseñar.
     let emptyMessage: LocalizedStringKey
     /// Clic en un collage (o tramo): abre su editor.
@@ -22,8 +19,6 @@ struct CollagePreview<Menu: View>: View {
 
     /// Lado mayor de cada collage dibujado: de sobra para una tira de unos cientos de puntos.
     private static var collageSide: Int { 900 }
-    /// Lo mismo por diapositiva en el carrusel.
-    private static var slideSide: Int { 500 }
 
     var body: some View {
         if rows.isEmpty {
@@ -35,11 +30,7 @@ struct CollagePreview<Menu: View>: View {
             GeometryReader { geo in
                 let height = max(60, geo.size.height - 24)
                 ScrollView(.horizontal) {
-                    if let carouselFormat {
-                        carouselStrip(format: carouselFormat, height: height)
-                    } else {
-                        collageStrip(height: height)
-                    }
+                    collageStrip(height: height)
                 }
             }
         }
@@ -67,32 +58,6 @@ struct CollagePreview<Menu: View>: View {
         let base = row.template.canvasSize(longestSide: 1000)
         let title = CollageRenderer.titleHeight(for: base, title: options.title)
         return CGFloat(base.width) / (CGFloat(base.height) + CGFloat(title))
-    }
-
-    // MARK: Carrusel
-
-    /// El carrusel se dibuja de una pieza (para que los cortes sean exactos) y encima va una
-    /// zona invisible por tramo que recoge el clic, el arrastre y el menú.
-    @ViewBuilder
-    private func carouselStrip(format: CarouselFormat, height: CGFloat) -> some View {
-        if let combined = Carousel.combine(rows, format: format) {
-            let total = combined.template.slides ?? 1
-            let slideWidth = height * CGFloat(format.aspect.width) / CGFloat(format.aspect.height)
-            ZStack(alignment: .topLeading) {
-                CollageResultView(row: combined, options: CarouselPreviewOptions.make(options, format: format, slides: total),
-                                  framed: false, side: Self.slideSide * total)
-                CarouselCuts(slides: total, slideWidth: slideWidth, height: height)
-                HStack(spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        Color.clear
-                            .frame(width: slideWidth * CGFloat(row.template.slides ?? 1), height: height)
-                            .modifier(itemActions(index: index, row: row))
-                    }
-                }
-            }
-            .frame(width: slideWidth * CGFloat(total), height: height)
-            .padding(.vertical, 4)
-        }
     }
 
     // MARK: Acciones

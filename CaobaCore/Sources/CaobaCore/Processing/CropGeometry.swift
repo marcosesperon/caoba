@@ -62,8 +62,9 @@ public enum CropGeometry {
     }
 
     /// Rectángulo del ratio pedido centrado en un punto de foco normalizado (0-1).
-    /// Se usa en collage, Ken Burns y smart crop.
-    public static func rect(in size: PixelSize, ratio: Double, focus: CGPoint) -> CGRect {
+    /// Se usa en collage, Ken Burns y smart crop. Con `zoom` (> 1) el recorte es más pequeño:
+    /// la foto se ve ampliada alrededor del foco.
+    public static func rect(in size: PixelSize, ratio: Double, focus: CGPoint, zoom: Double = 1) -> CGRect {
         var cropW: Double
         var cropH: Double
         if size.aspectRatio > ratio {
@@ -72,6 +73,10 @@ public enum CropGeometry {
         } else {
             cropW = Double(size.width)
             cropH = (cropW / ratio).rounded()
+        }
+        if zoom > 1 {
+            cropW = max(1, (cropW / zoom).rounded())
+            cropH = max(1, (cropH / zoom).rounded())
         }
         let fx = focus.x * Double(size.width)
         let fy = focus.y * Double(size.height)

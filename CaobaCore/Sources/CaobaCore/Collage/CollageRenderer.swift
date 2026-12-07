@@ -14,6 +14,8 @@ public struct CollageOptions: Sendable, Equatable {
     public var title: String
     public var quality: Int
     public var logo: LogoOptions?
+    /// Sombra en todas las fotos (no solo en las de marco): Collage. El Slideshow no la usa.
+    public var shadowOnAll = false
 
     public static let maxDimension = 15_000
 
@@ -51,6 +53,10 @@ public struct CollageRow: Sendable, Equatable, Identifiable {
     public var focusPoints: [CGPoint?]
     /// Segundos que se mantiene el collage completo en el slideshow; `nil` = valor global.
     public var hold: Double?
+    /// Ampliación de cada celda sobre el encuadre que llena (1 = sin ampliar). Vacío = todas a 1.
+    public var zooms: [Double] = []
+    /// Celdas sin foto (en Collage, mientras se monta): se dejan con el fondo. Su fichero no se lee.
+    public var emptyCells: Set<Int> = []
 
     public init(id: UUID = UUID(), template: CollageTemplate, files: [URL], focusPoints: [CGPoint?]? = nil, hold: Double? = nil) {
         self.id = id
@@ -78,7 +84,8 @@ public enum CollageRenderer {
     /// se sortea entre las plantillas que, ajustadas a las proporciones de copia de sus fotos,
     /// llenan el lienzo (si ninguna llena, entre todas).
     public static func group(files: [URL], templates: [CollageTemplate], mode: TemplateSelectionMode,
-                             generator: inout some RandomNumberGenerator, fitGap: Double? = nil) -> (rows: [CollageRow], leftover: Int) {
+                             generator: inout some RandomNumberGenerator, fitGap: Double? = nil,
+                             respectCuts: Bool = false) -> (rows: [CollageRow], leftover: Int) {
         guard !templates.isEmpty else { return ([], files.count) }
         var rows: [CollageRow] = []
         var index = 0
@@ -100,7 +107,7 @@ public enum CollageRenderer {
                     let aspects = Array(allAspects[index...])
                     let filling = pool.filter { template in
                         guard template.photos <= aspects.count else { return false }
-                        return CollagePrintFit.fitted(template, aspects: Array(aspects.prefix(template.photos)), gap: fitGap)?.fills ?? false
+                        return CollagePrintFit.fitted(template, aspects: Array(aspects.prefix(template.photos)), gap: fitGap, respectCuts: respectCuts)?.fills ?? false
                     }
                     if !filling.isEmpty { pool = filling }
                 }
@@ -115,9 +122,9 @@ public enum CollageRenderer {
     }
 
     public static func group(files: [URL], templates: [CollageTemplate], mode: TemplateSelectionMode,
-                             fitGap: Double? = nil) -> (rows: [CollageRow], leftover: Int) {
+                             fitGap: Double? = nil, respectCuts: Bool = false) -> (rows: [CollageRow], leftover: Int) {
         var generator = SystemRandomNumberGenerator()
-        return group(files: files, templates: templates, mode: mode, generator: &generator, fitGap: fitGap)
+        return group(files: files, templates: templates, mode: mode, generator: &generator, fitGap: fitGap, respectCuts: respectCuts)
     }
 
     /// Asigna fotos a celdas por parecido de proporción: primero las celdas más
@@ -153,6 +160,11 @@ public enum CollageRenderer {
     /// entre celdas vecinas y gap entero contra el borde del lienzo.
     public static func cellRect(_ cell: CollageCell, canvas: PixelSize, imageAreaTop: Double, gap: Double, edgePadding: Double? = nil) -> CGRect {
         let areaHeight = Double(canvas.height) - imageAreaTop
+        // Marco de un collage libre: justo donde se ha puesto (puede salirse del lienzo).
+        if cell.exact == true {
+            return CGRect(x: cell.x * Double(canvas.width), y: imageAreaTop + cell.y * areaHeight,
+                          width: cell.w * Double(canvas.width), height: cell.h * areaHeight)
+        }
         let half = gap / 2
         let edge = edgePadding ?? gap
         let isLeft = cell.x < 0.01, isTop = cell.y < 0.01
@@ -200,15 +212,21 @@ public enum CollageRenderer {
             var rect = shape.map(boundingBox) ?? cellRect(cell, canvas: canvas, imageAreaTop: titleH, gap: options.gap, edgePadding: edgePadding)
             // Círculo perfecto: el cuadrado centrado en su celda (el título cambia el alto disponible).
             if cell.isCircle { rect = squareInside(rect) }
-            guard rect.width >= 1, rect.height >= 1 else { continue }
-            let photo = try PhotoLoader.load(row.files[i], fittingAtLeast: PixelSize(width: Int(rect.width), height: Int(rect.height)))
+            guard rect.width >= 1, rect.height >= 1, !row.emptyCells.contains(i) else { continue }
+            // Con zoom hace falta más resolución para que la parte ampliada no salga borrosa.
+            let zoom = row.zooms.indices.contains(i) ? max(1, row.zooms[i]) : 1
+            let photo = try PhotoLoader.load(row.files[i], fittingAtLeast: PixelSize(width: Int(rect.width * zoom), height: Int(rect.height * zoom)))
             let focus = row.focusPoints.indices.contains(i) ? (row.focusPoints[i] ?? CGPoint(x: 0.5, y: 0.5)) : CGPoint(x: 0.5, y: 0.5)
-            let crop = CropGeometry.rect(in: photo.pixelSize, ratio: rect.width / rect.height, focus: focus)
+            let crop = CropGeometry.rect(in: photo.pixelSize, ratio: rect.width / rect.height, focus: focus, zoom: zoom)
 
             // Celda girada: se dibuja todo (marco, sombra y foto) girado alrededor de su centro.
             ctx.saveGState()
             defer { ctx.restoreGState() }
             if cell.angle != 0 { rotate(ctx, degrees: cell.angle, around: rect, canvasHeight: canvas.height) }
+            // Sombra en todas las fotos: antes de la foto, su forma rellena con la sombra debajo.
+            if options.shadowOnAll, options.shadowIntensity > 0, !(cell.framed ?? template.overlap) {
+                drawCellShadow(rect: rect, polygon: shape, circle: cell.isCircle, options: options, ctx: ctx, canvas: canvas)
+            }
             if let shape {
                 drawPolygonPhoto(photo, crop: crop, in: rect, polygon: shape, ctx: ctx, canvas: canvas)
             } else if cell.isCircle {
@@ -331,6 +349,32 @@ public enum CollageRenderer {
         ctx.clip()
         ctx.interpolationQuality = .high
         ctx.draw(cropped, in: target)
+        ctx.restoreGState()
+    }
+
+    /// La sombra de una foto sin marco (con «Sombra» en todas las fotos): su forma rellena del color
+    /// del fondo con la sombra debajo; la foto se dibuja encima y la tapa.
+    private static func drawCellShadow(rect: CGRect, polygon: [CGPoint]?, circle: Bool, options: CollageOptions, ctx: CGContext, canvas: PixelSize) {
+        let size = max(3, (min(rect.width, rect.height) * 0.02).rounded())
+        let color = CGColor(red: 0, green: 0, blue: 0, alpha: options.shadowIntensity / 100 * 0.3)
+        let target = Drawing.cgRect(rect, canvasHeight: canvas.height)
+        ctx.saveGState()
+        ctx.setShadow(offset: CGSize(width: size, height: -size), blur: size * 2, color: color)
+        ctx.setFillColor(options.background.fill)
+        if let polygon {
+            let path = CGMutablePath()
+            path.addLines(between: polygon.map { CGPoint(x: $0.x, y: Double(canvas.height) - $0.y) })
+            path.closeSubpath()
+            ctx.addPath(path)
+            ctx.fillPath()
+        } else if circle {
+            ctx.fillEllipse(in: target)
+        } else if options.cornerRadius > 0 {
+            ctx.addPath(CGPath(roundedRect: target, cornerWidth: options.cornerRadius, cornerHeight: options.cornerRadius, transform: nil))
+            ctx.fillPath()
+        } else {
+            ctx.fill(target)
+        }
         ctx.restoreGState()
     }
 

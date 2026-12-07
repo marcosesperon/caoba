@@ -24,23 +24,8 @@ struct WatermarkSettings: Codable, Equatable {
     var options = WatermarkOptions()
 }
 
-/// Ajustes de salida del Collage (logo incluido).
-struct CollageSettings: Codable, Equatable {
-    var longestSide = 3000
-    var gap = 10.0
-    var background: CanvasColor = .white
-    var cornerRadius = 0.0
-    var shadow = true
-    var title = ""
-    var quality = 90.0
-    var logoPath: String?
-    var logoPosition: OverlayPosition = .bottomRight
-    var logoSize = 20.0
-    var logoOpacity = 80.0
-    /// «Mantener las proporciones de las fotos» (opcional: los presets de antes no lo traen y
-    /// entonces vale activa, que es lo de por defecto).
-    var keepPrintRatios: Bool? = true
-}
+// Los ajustes de salida del Collage (`CollageSettings`) viven en CaobaCore: van también dentro
+// de cada collage con nombre (`CollageDocument`).
 
 /// Ajustes del modo Patrón del Renombrador.
 struct RenamerSettings: Codable, Equatable {

@@ -2,8 +2,8 @@ import SwiftUI
 import AppKit
 import CaobaCore
 
-/// Lo que se va a cargar en la lista de fotos del álbum.
-struct AlbumPendingLoad: Identifiable {
+/// Lo que se va a cargar en la lista de fotos (del álbum o del collage).
+struct PhotoPendingLoad: Identifiable {
     enum Mode {
         /// Las fotos de una carpeta con una etiqueta de Finder.
         case tag
@@ -19,10 +19,12 @@ struct AlbumPendingLoad: Identifiable {
 
 /// El diálogo de cargar fotos en la lista: de dónde (carpeta y etiqueta), si se suman a la lista o
 /// la sustituyen, si las de fuera de la sesión se copian o se enlazan, y si entran también en el
-/// álbum.
-struct AlbumLoadSheet: View {
+/// álbum (o en los collages).
+struct PhotoLoadSheet<Model: PhotoListModel>: View {
     @Environment(AppState.self) private var appState
-    let load: AlbumPendingLoad
+    let model: Model
+    let load: PhotoPendingLoad
+    let texts: PhotoListTexts
     let dismiss: () -> Void
 
     @State private var folder: URL?
@@ -32,7 +34,7 @@ struct AlbumLoadSheet: View {
     @State private var copy = true
     @State private var include = true
 
-    private var album: AlbumWorkspace { appState.album }
+    private var album: Model { model }
 
     /// Ficheros arrastrados que son imágenes.
     private var droppedImages: [URL] {
@@ -105,13 +107,13 @@ struct AlbumLoadSheet: View {
                         Text("Enlazar donde están").tag(false)
                     }
                     .pickerStyle(.segmented)
-                    Text(copy ? "Se copian a la carpeta del álbum: siguen ahí aunque desconectes el disco de origen."
+                    Text(copy ? texts.copyHelp
                               : "No ocupan más espacio, pero si mueves el fichero o el disco no está, la foto saldrá como no encontrada.")
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Toggle("Meterlas también en el álbum", isOn: $include)
+            Toggle(texts.loadInclude, isOn: $include)
             HStack {
                 Spacer()
                 Button("Cancelar", role: .cancel) { dismiss() }

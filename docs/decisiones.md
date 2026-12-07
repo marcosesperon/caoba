@@ -8408,3 +8408,339 @@ Ninguna: el fallo y lo esperado estaban claros.
 ### 6. Pendiente de comprobar
 - Probar a mano: un álbum abierto con cambios recientes, cambiar de sesión y comprobar que la nueva no tiene carpeta del álbum y que el de la anterior conserva los cambios.
 - Las carpetas que ya se crearon por el fallo en otras sesiones hay que borrarlas a mano.
+
+## 2026-12-07 — Collage: lista de fotos y arrastrar como en el álbum
+
+### 1. La petición tal como se ha entendido
+Rehacer la pestaña Collage para que funcione como el álbum, sin perder lo que hace hoy (Componer, Aleatorio, plantillas, «Mantener las proporciones», «Estirar», ajustes de salida y presets):
+
+- **Collages con nombre**: cada sesión puede tener varios, en `Collages/<nombre>/` (fichero del collage + imágenes generadas). Cabecera con el collage abierto: nuevo, abrir, duplicar, renombrar, borrar. Al cambiar de sesión se cierra el abierto.
+- **Lista de fotos propia** de cada collage, igual que la del álbum: cargar desde una carpeta o por etiqueta de Finder (sumar o sustituir, copiar o enlazar las de fuera de la sesión), arrastrar desde Finder, reordenar, miniaturas con tamaño ajustable y lupa, check y fondo rojo en las que no están en ningún collage. Pulsar una foto que no está la mete y recompone desde el collage que se ve en adelante; pulsar una que está lleva a su casilla. Borrar o clic derecho la sacan.
+- **Paneles como el álbum**: fotos a la izquierda, el collage elegido en grande en el centro, fila de collages abajo, opciones de salida en un botón de la cabecera y «Generar» en la cabecera (sin la barra de destino de abajo).
+- **Un solo modo**: la fila se llena con «Componer» (plantillas según las fotos) o «Aleatorio» (sorteo) y luego se retoca: cambiar la plantilla de un collage, añadir y quitar collages. El carrusel de Instagram sigue como hoy, en una pestaña aparte.
+- **Cada casilla guarda su foto** (ya no se reparten por orden). Candado por collage, que solo pone y quita el usuario: recomponer no toca los collages con candado.
+- **En el collage en grande**: soltar desde la lista (sobre una ocupada, sustituye y saca la anterior; si la foto ya estaba en otro collage, se intercambian), arrastrar entre casillas (intercambia, también entre collages de la fila), encuadre en el sitio (mover y ampliar dentro de la casilla) y Borrar para quitar la foto. Deshacer ⌘Z / ⇧⌘Z con ↶ ↷.
+- **Generar**: todos (o solo el que se ve) en `Collages/<nombre>/` como «Nombre 01.jpg», «02»…; lo que sobre de la vez anterior va a la Papelera.
+- **Sesiones con Collage de antes**: empiezan sin collages; sus ajustes de salida guardados son el punto de partida del nuevo.
+- El Slideshow en modo collages no cambia.
+
+**Confirmada** por el usuario («si»).
+
+### 2. Preguntas y respuestas
+- **¿La lista de fotos de Collage es propia (como la del álbum) o la común de la ventana?** → Propia, como el álbum.
+- **¿Dónde se guarda la lista: una por sesión o varios collages con nombre?** → Varios con nombre, como los álbumes (nuevo, abrir, duplicar, borrar; cada uno con su lista y su secuencia).
+- **¿Dónde van los collages con nombre?** → En `Collages/<nombre>/` de la sesión, con su fichero y las imágenes que genere (como el álbum); la barra de destino desaparece en Collage.
+- **¿Cómo se reparten los paneles?** → Como el álbum: fotos a la izquierda, el collage elegido en grande en el centro (donde se sueltan fotos), la fila de collages abajo y las opciones de salida en un botón de la cabecera.
+- **¿Cómo encajan los modos Secuencia, Aleatorias y Carrusel?** → Uno solo: cada collage con nombre es una fila de collages que se llena con «Componer» o «Aleatorio» y luego se retoca a mano (plantilla, fotos, añadir o quitar collages). El carrusel se queda como está, en una pestaña aparte.
+- **¿Qué pasa al pulsar una foto que no está en ningún collage?** → Entra y se recompone, como en el álbum: «Componer» reparte de nuevo desde el collage que se ve en adelante (los de antes no se tocan). Cada casilla guarda su foto.
+- **¿Llevan candado los collages?** → Sí, como en el álbum: solo lo pones y lo quitas tú, y con candado recomponer no toca ese collage.
+- **¿Qué se puede hacer con las casillas del collage en grande?** → Todo: soltar desde la lista (sustituye y saca la anterior; si ya estaba en otro collage, se intercambian), arrastrar entre casillas (intercambia), encuadre en el sitio con Borrar para quitar la foto, y deshacer ⌘Z / ⇧⌘Z con botones ↶ ↷.
+- **¿Qué pasa con las sesiones que ya tenían Collage configurado?** → Empiezan vacías (sin collages con nombre hasta pulsar «Nuevo»); sus ajustes de salida guardados son el punto de partida del collage nuevo.
+- **Al generar otra vez, ¿qué pasa con las imágenes de antes?** → Se sustituyen: se reescriben «Nombre 01.jpg», «02»… y las que sobren van a la Papelera. Además se puede generar solo el collage que se ve.
+
+### 3. Fuentes analizadas
+- `CaobaApp/Sources/Views/Modules/CollageView.swift`, `Views/Shared/CollageSequenceEditor.swift`, `CollagePreview.swift`, `CollageResultView.swift`, `TemplateViews.swift` (versión 3.46.2).
+- `CaobaApp/Sources/Model/Album/AlbumWorkspace.swift`, `Views/Modules/Album/AlbumView.swift` (`AlbumPhotoPicker`) y `AlbumLoadSheet.swift` (versión 3.46.2).
+- `CaobaCore`: `CollageRenderer`, `CropGeometry`, `CollagePrintFit`, `ContentComposer`, `AlbumDocument` (`AlbumLibrary`, `AlbumListOrigin`), `AlbumOrder`, `AlbumPhotoRef`.
+
+### 4. Decisiones
+- **Documento propio en CaobaCore** (`CollageDocument`): cada casilla guarda su foto. Las operaciones (soltar, intercambiar, cambiar plantilla, recomponer respetando candados) son funciones puras con tests, igual que las del álbum.
+- **`CollageSettings` pasa a CaobaCore**: va dentro de cada collage y sigue siendo lo que guardan los presets (mismas claves, los presets de antes se leen igual).
+- **Misma biblioteca que el álbum** (`AlbumLibrary` con otra extensión) en `Collages/<nombre>/`: nombres sin repetir, renombrar y borrar ya estaban resueltos.
+- **Lista de fotos compartida**: la del álbum se sacó a `PhotoListPanel` + `PhotoListModel` (y `PhotoLoadSheet`, `PhotoListFiles`), que cumplen el álbum y el collage. Así no hay dos copias y el álbum se ha vuelto a probar.
+- **Encuadre automático por foto** (`autoFocus`) y encuadre a mano por casilla: al intercambiar o mover una foto, su encuadre automático la sigue y el puesto a mano se reinicia.
+- **Zoom por casilla**: nuevo en el motor (`CollageRow.zooms`, `CropGeometry.rect(…, zoom:)`), opcional; el Slideshow no lo usa.
+- **Casillas vacías** (`CollageRow.emptyCells`): se dibujan con el fondo; un collage vacío no se genera.
+- **Pulsar una foto de fuera**: primero una casilla vacía del collage que se ve (el usuario la dejó para eso); si no hay, se recompone desde ese collage.
+- **«Ninguna»** quita todos los collages (vaciar las casillas dejaría collages vacíos sin sentido); se deshace con ⌘Z.
+- **Generar** numera por el sitio en la fila y manda a la Papelera las «Nombre NN.jpg» que sobran (solo al generar todos).
+- **Pestañas «Collages» / «Carrusel»**: el carrusel no cambia; se separó a `CollageCarouselView` y comparte el formulario de salida (`CollageOutputForm`).
+- **Arreglo claro, hecho directamente** (pedido a mitad del trabajo): con la sección vacía, el aviso «Sin collages en esta sesión» salía pegado arriba a la izquierda; ahora ocupa todo el sitio y queda centrado.
+
+### 5. Alternativas descartadas
+- **Seguir con `SequenceItem` y fotos por orden**: no permite soltar una foto en una casilla concreta ni intercambiar, que era el centro de la petición.
+- **Copiar la lista del álbum para el collage**: dos copias de casi 300 líneas que se separarían con el tiempo.
+- **Editor de encuadre en una hoja aparte** (el de antes): se pidió encuadrar en el sitio; la hoja se queda para el Slideshow.
+- **Arrastrar la casilla elegida para intercambiarla**: chocaba con arrastrar para encuadrar. La elegida se encuadra; las demás se arrastran para intercambiar.
+
+### 6. Pendiente de comprobar
+- Probar a mano con el ratón: soltar desde la lista, arrastrar entre casillas y entre collages (pasando por la fila), pellizcar para ampliar, Borrar y ⌘Z. En las pruebas automáticas se comprobaron crear, componer las 67 fotos (27 collages), elegir casilla, generar y el álbum con la lista compartida.
+- Las capturas de la web y el README de Collage usan las pruebas de arranque de antes (`collage.autocompose`, `collage.tab=random`): hay que rehacerlas.
+- La sección `collage` del `.caoba` de cada sesión guarda aún `compose` y `keepPrintRatios` de antes: solo se leen como punto de partida al crear un collage.
+
+## 2026-12-07 — Carrusel: también como el álbum
+
+### 1. La petición tal como se ha entendido
+Que el carrusel de Instagram funcione igual que los collages con nombre recién hechos:
+
+- **Sin pestañas**: «Nuevo…» pide el tipo, «Collages» o «Carrusel de Instagram», y en el carrusel su formato (4:5, 1:1 o 3:4). El tipo no cambia después; el formato sí (en «Opciones»; cada tramo pasa al mismo tramo del formato nuevo, como ahora).
+- **Un carrusel con nombre** se guarda como los collages, en `Collages/<nombre>/`, con su propia lista de fotos (la misma lista que el álbum y los collages: cargar por carpeta o etiqueta, check verde y fondo rojo).
+- **La fila de abajo** son los tramos del carrusel, dibujados de seguido con los cortes de las diapositivas y su número; **en grande**, el tramo elegido con sus cortes, donde se sueltan fotos de la lista, se intercambian casillas (también entre tramos), se encuadra y amplía la casilla elegida y Borrar quita su foto. Candado por tramo, cambiar el tramo («Plantilla»), añadir y quitar tramos, deshacer.
+- **Componer / Aleatorio** con los tramos marcados (al azar o según el contenido), igual que los collages, respetando los candados.
+- **Máximo 10 diapositivas**: al meter fotos o «Todas», entran hasta llenar las 10; las que no caben se quedan fuera (fondo rojo) y sale un aviso con cuántas son.
+- **Generar** en `Collages/<nombre>/`: «Nombre 01.jpg»… y «Nombre panorámica.jpg», sustituyendo; lo que sobre de la vez anterior va a la Papelera.
+- **Sesiones con carrusel de antes**: empiezan sin carruseles; el formato y los tramos marcados guardados en el `.caoba` son el punto de partida del nuevo.
+
+**Confirmada** por el usuario («si»).
+
+### 2. Preguntas y respuestas
+- Contexto: en la petición anterior se decidió dejar el carrusel como estaba; ahora el usuario pide que el cambio (lista propia, arrastrar y soltar, etc.) se aplique también al carrusel.
+- **¿Cómo encaja el carrusel con los collages con nombre?** → Tipo al crear: «Nuevo…» pide «Collages» o «Carrusel de Instagram» (con formato 4:5, 1:1 o 3:4). Un carrusel con nombre funciona igual que un collage (lista propia, tramos en la fila, tramo en grande con los cortes, soltar e intercambiar, candado, generar en `Collages/<nombre>/`). Desaparecen las pestañas.
+- **¿Y si las fotos no caben en 10 diapositivas?** → Entran hasta llenar las 10; las que no caben se quedan fuera (fondo rojo) y sale un aviso con cuántas son.
+- **¿Cómo se genera un carrusel con nombre?** → En su carpeta `Collages/<nombre>/`, sustituyendo: «Nombre 01.jpg»… y «Nombre panorámica.jpg»; las de la vez anterior que sobren van a la Papelera.
+
+### 3. Fuentes analizadas
+- `CaobaCore/Sources/CaobaCore/Collage/Carousel.swift` (`combine`, `generate`, `limited`, `CarouselTemplates`) y `CollageDocument.swift` (de la petición anterior, sin commit).
+- `CaobaApp/Sources/Views/Modules/CarouselEditor.swift` y `Collage/CollageCarouselView.swift` (versión 3.46.2 + cambios sin commit).
+
+### 4. Decisiones
+- **El carrusel es un tipo de `CollageDocument`** (`carouselFormat`): así reutiliza la lista, los retoques, el candado, el deshacer, el guardado y la carpeta sin duplicar nada. Los ficheros de collage de antes no lo llevan y siguen siendo collages.
+- **Límite de 10 diapositivas en el documento** (`limitSlides`): los tramos con candado cuentan primero y nunca se quitan; de los demás, se quedan los primeros que caben. Devuelve cuántas fotos salen para el aviso.
+- **Tramos marcados sin formato** en `compose.selectedTemplates`, como guardaba el carrusel de antes, para que cambiar de formato no los pierda.
+- **La fila del carrusel se dibuja de una pieza** (como el editor de antes) para que los cortes sean exactos; el tramo en grande lleva los cortes con su número en el carrusel.
+- **«Opciones» sin lado mayor, título ni «Mantener las proporciones»** en un carrusel: el motor los ignora (cada diapositiva mide lo que pide Instagram).
+- **Generar todo el carrusel siempre** (sin «solo este»): las diapositivas salen cortadas de la misma panorámica.
+- **Se borran** `CarouselEditor`, `CarouselFocusEditorSheet`, `CollageCarouselView` y la parte de carrusel de `CollagePreview`, que ya no usaba nadie. `Carousel.generate` (subcarpeta `carrusel_N`) se queda en el motor con sus tests.
+
+### 5. Alternativas descartadas
+- **Pestañas con carruseles con nombre aparte**: dos bibliotecas y dos pantallas casi iguales; el usuario eligió el tipo al crear.
+- **Dejar pasar de 10 mientras se monta**: el usuario prefirió que entren hasta llenar y avisar.
+- **Nombres 01.jpg… sin el nombre del carrusel**: elegido «Nombre 01.jpg» y «Nombre panorámica.jpg», como los collages.
+
+### 6. Pendiente de comprobar
+- Probar a mano con el ratón en un carrusel: soltar, intercambiar entre tramos, encuadrar una foto que cruza un corte, cambiar de formato y ⌘Z. En las pruebas automáticas: crear (4:5), meter las 67 fotos (entran 18 en 10 diapositivas, aviso de 49), generar (10 de 1080×1350 y la panorámica de 10800×1350) y los collages normales siguen igual.
+- La captura `collage-carousel` de la web hay que rehacerla con la receta nueva.
+
+## 2026-12-07 — Indicador de carga al dibujar el carrusel y al generar
+
+*(arreglo claro, hecho directamente)*
+
+### 1. La petición tal como se ha entendido
+Que se vea que algo está en marcha mientras se dibuja el carrusel (la fila y el tramo en grande) y mientras se genera.
+
+### 2. Preguntas y respuestas
+Ninguna.
+
+### 3. Fuentes analizadas
+- `CaobaApp/Sources/Views/Shared/CollageResultView.swift` y `ProgressSheet.swift` (sin commit, sobre la 3.46.2).
+
+### 4. Decisiones
+- `CollageResultView`: mientras vuelve a dibujar, deja el dibujo anterior a la vista con un indicador pequeño en la esquina («Dibujando…»). Antes solo salía «Renderizando…» la primera vez; al cambiar algo no se veía nada hasta que acababa, y el carrusel entero (hasta 10 diapositivas) tarda. Vale también para los collages y el Slideshow.
+- Generar ya enseña la hoja de progreso (`jobPresentation`, común a todos los módulos) con el fichero que se escribe y «Cancelar».
+
+### 5. Alternativas descartadas
+- Tapar el dibujo con un velo mientras se redibuja: parpadea con cada retoque.
+
+### 6. Pendiente de comprobar
+- Que el indicador se vea a mano al meter fotos o cambiar tramos en un carrusel largo.
+
+## 2026-12-07 — Mantener las proporciones en el carrusel
+
+### 1. La petición tal como se ha entendido
+Llevar «Mantener las proporciones de las fotos» a los carruseles con nombre, como en Collage:
+
+- **Qué hace:** en los tramos de rejilla, cada casilla toma la proporción de copia de su foto y solo una se adapta (hasta un 30 %) para llenar; si no basta, el tramo queda centrado con borde. El tamaño del tramo (sus diapositivas) no cambia. Los tramos que no son de rejilla (tarjetas encima, con marco…) van como siempre, con la marca naranja en el selector.
+- **«Estirar»** por tramo, como en Collage.
+- **«Respetar los cortes»**: con ella, un eje que está justo en un corte entre diapositivas no se mueve (cada trozo entre cortes se ajusta por su cuenta) y ninguna foto que estaba entera en una diapositiva acaba partida; sin ella, los ejes se mueven libremente y una foto puede cruzar un corte.
+- **Dónde se eligen:** «Mantener las proporciones» y «Respetar los cortes» en «Opciones», para todo el carrusel; «Respetar los cortes» y «Estirar» también por tramo, en su barra (por tramo manda lo suyo si se ha cambiado).
+- **Por defecto:** las dos activas en un carrusel nuevo.
+- Componer y Aleatorio prefieren los tramos que llenan, como en Collage.
+
+**Confirmada** por el usuario («sí»), con una nota: hay tramos hechos justo para que una imagen se salte los cortes (una foto de fondo a lo ancho con tarjetas encima, o una casilla que cruza el corte). Esos cruces son del diseño y se respetan siempre: «Respetar los cortes» solo impide que el ajuste mueva un eje que estaba en un corte.
+
+### 2. Preguntas y respuestas
+- **¿Se añade «Mantener las proporciones» al carrusel?** → Sí.
+- **¿Los ejes pueden cruzar los cortes entre diapositivas?** → «Seleccionable»: que lo elija el usuario.
+- **¿Dónde se elige si se respetan los cortes?** → En «Opciones» (la de partida, para todo el carrusel) y por tramo en su barra (como «Estirar»).
+- **¿Vienen activadas por defecto en un carrusel nuevo?** → Las dos activas: «Mantener las proporciones» y «Respetar los cortes».
+- Plan aprobado («sí»), y el usuario añade una petición nueva: poder convertir un tramo en **libre**, como el pliego libre del álbum, para colocar y escalar las fotos a mano. Se pregunta aparte (bloque siguiente).
+
+## 2026-12-07 — Tramos (y collages) libres, como el pliego libre del álbum
+
+### 1. La petición tal como se ha entendido
+Poder pasar cualquier collage o tramo de carrusel a **libre**, como el pliego libre del álbum:
+
+- **Pasar a libre** (botón «Libre» en la barra del collage en grande): cada casilla se convierte en un marco suelto en el mismo sitio, con su foto y su encuadre. Desde ahí no hay plantilla.
+- **Marcos:** se mueven arrastrando y se estiran por sus tiradores (esquinas y lados), con imán a los bordes, al centro, a los otros marcos y, en un carrusel, a los cortes de las diapositivas (⌘ al soltar para no imantar, como en el álbum). Pueden salirse del lienzo (lo de fuera no sale) y cruzar los cortes.
+- **Superponer y ordenar:** los marcos se pueden montar unos sobre otros; «Traer delante» y «Llevar detrás».
+- **Fotos:** soltar una foto de la lista en un hueco crea un marco ahí con la proporción de la foto; soltarla sobre un marco cambia su foto (como ahora). Borrar quita el marco elegido (la foto vuelve a la lista). La foto de cada marco se encuadra y amplía como en las casillas.
+- **Marco blanco y sombra** por marco (como las tarjetas de los tramos).
+- **Componer y Aleatorio** no tocan los libres (como con candado). **Volver a plantilla:** se elige una en «Plantilla» y las fotos entran en orden.
+- «Mantener las proporciones», «Estirar» y «Respetar los cortes» no aplican a un libre (cada marco es como lo dejas).
+- Se genera igual que los demás (en un carrusel, cortado en diapositivas).
+
+**Confirmada** por el usuario («sí»).
+
+### 2. Preguntas y respuestas
+- **¿Libre solo en tramos del carrusel o también en collages?** → En los dos: cualquier tramo y cualquier collage se puede pasar a libre.
+- **¿Qué se puede hacer con los marcos en libre?** → Todo: mover y estirar (con imán a bordes, centro, otros marcos y cortes), superponer y ordenar (traer delante / llevar detrás), soltar una foto en un hueco crea un marco (Borrar lo quita), y marco blanco con sombra por marco.
+- **¿Se puede volver a plantilla? ¿Componer toca los libres?** → Libre es como con candado: «Componer» y «Aleatorio» no los tocan. Para volver a plantilla, se elige una en «Plantilla» y las fotos entran en orden.
+
+### 3. Fuentes analizadas (proporciones en el carrusel y libre)
+- `CaobaCore`: `CollagePrintFit`, `ContentComposer`, `CollageRenderer` (`cellRect`, `group`), `Carousel.combine`, `CollageDocument` (sin commit, sobre la 3.46.2).
+- `CaobaCore/Sources/CaobaCore/Album/AlbumFree.swift` y `SpreadEditorCanvas.swift` (el pliego libre del álbum, como modelo).
+
+### 4. Decisiones
+- **Proporciones por trozos**: con «Respetar los cortes», el tramo se parte solo por los cortes que ninguna casilla cruza; así los cruces que son del diseño se respetan siempre. Cada trozo se ajusta como una plantilla propia con su separación en sus unidades.
+- **Separación por tramo** (`fitGap(for:)`): en un carrusel cada tramo mide distinto (1080 px por diapositiva), así que la separación relativa depende del tramo; para elegir tramos al componer basta una aproximada (la de dos diapositivas).
+- **`respectCuts` se pasa al compositor y al sorteo** para que prefieran los tramos que llenan con la opción tal como está.
+- **El libre reutiliza las casillas**: los marcos van en paralelo a `photos`/`focus`/`zoom`, así soltar, intercambiar, encuadrar, deshacer y el guardado no cambian. Se dibuja con el mismo motor gracias a `CollageCell.exact` (sin separación y pudiendo salirse), que también vale al cortar el carrusel.
+- **Libre = fijo** para componer (como con candado), como pidió el usuario.
+- **Doble clic para encuadrar** la foto de un marco: con un solo arrastre para mover el marco no hay choque de gestos.
+- **Botones de la barra del libre solo con icono**: con ellos la barra no cabía y se cortaban los textos.
+
+### 5. Alternativas descartadas
+- **Un indicador por plantilla** (`CollageFit` con separación y cortes en vez de `fitGap`): más limpio, pero cambiaba muchas llamadas del Slideshow; se añadió `respectCuts` como parámetro opcional.
+- **Marcos libres en milímetros** como en el álbum: aquí no hay medidas físicas; en partes del lienzo vale para collage y carrusel.
+- **Mover la foto al arrastrar el marco elegido** (como las casillas): en un libre arrastrar mueve el marco, que es lo más frecuente.
+
+### 6. Pendiente de comprobar
+- A mano con el ratón: mover y estirar marcos con el imán (y con ⌘), doble clic para encuadrar, soltar fotos en huecos, Delante/Detrás, Marco, volver a plantilla y ⌘Z; en un carrusel, «Cortes» por tramo.
+- En las pruebas automáticas: carrusel 4:5 con las 67 fotos (aviso), tramo 2 pasado a libre con sus tiradores, y generar (panorámica de 10 diapositivas con el tramo libre bien dibujado).
+
+## 2026-12-07 — Generar abajo, como en el álbum
+
+*(arreglo claro, hecho directamente)*
+
+### 1. La petición tal como se ha entendido
+Que generar el collage o el carrusel se vea igual que exportar en el álbum: una barra en la parte de abajo.
+
+### 2. Preguntas y respuestas
+Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumExportBar` en `CaobaApp/Sources/Views/Modules/Album/AlbumView.swift` y `CollageBoardView.swift` (sin commit, sobre la 3.46.2).
+
+### 4. Decisiones
+- «Generar» sale de la cabecera y va a una barra al pie, como la del álbum: carpeta («Collages/<nombre>», con la ruta entera en la ayuda), tamaño del collage que se ve (o «N × 1080 × 1350 px» en un carrusel) y los botones: «Generar este collage» y «Generar todos» (el principal), o «Generar carrusel».
+- Los botones se apagan sin fotos, con un trabajo en marcha o mientras se compone según el contenido.
+
+### 5. Alternativas descartadas
+- Dejar también «Generar» en la cabecera: dos sitios para lo mismo.
+
+### 6. Pendiente de comprobar
+- Nada más allá de verlo en la app.
+
+## 2026-12-07 — Las acciones del collage/tramo como la fila del pliego del álbum
+
+*(arreglo claro, hecho directamente)*
+
+### 1. La petición tal como se ha entendido
+Que los botones de acción del collage o tramo se vean como en el álbum, en la barra del pliego.
+
+### 2. Preguntas y respuestas
+Ninguna.
+
+### 3. Fuentes analizadas
+- `AlbumSpreadEditor.spreadRow`, `AlbumSpreadOptions`, `AlbumCellToolbar` y los estilos `AlbumRowButtonStyle` / `albumPillStyle` (`AlbumView.swift`, `AlbumPagePills.swift`), y `CollageEditorPanel.swift` (sin commit, sobre la 3.46.2).
+
+### 4. Decisiones
+- La barra de arriba del collage en grande desaparece. Debajo del lienzo va la fila, en su bloque con otro fondo y borde, como la del pliego: el botón «Collage»/«Tramo» abre sus opciones (candado, estirar, cortes, pasar a libre, centrar encuadres, quitar), «Encuadre / Resultado», en el centro ‹ N de M › y a la derecha el estado (candado, libre) y «Plantilla…».
+- Lo de la casilla va en una pastilla oscura sobre ella, como en el álbum: zoom (− 100 % +), centrar y quitar; en un libre, además encuadrar, marco y sombra, y delante/detrás.
+- Se usan los mismos estilos del álbum (`AlbumRowButtonStyle`, `albumPillStyle`, globos `caobaTip`).
+- Se quita el texto de ayuda de debajo del lienzo: lo cuentan los globos, como en el álbum.
+
+### 5. Alternativas descartadas
+- Mantener la barra de arriba con iconos: no se parecía al álbum, que es lo pedido.
+
+### 6. Pendiente de comprobar
+- A mano: los botones de la pastilla y del panel del collage.
+
+## 2026-12-07 — «Recomponer al meter fotos» (como el reparto automático del álbum)
+
+### 1. La petición tal como se ha entendido
+Al quitar un tramo, los demás no se recalculaban (se aclaró); lo que sí recomponía solo era meter una foto sin casilla vacía. El usuario acepta la propuesta: una casilla **«Recomponer al meter fotos»**, desmarcada por defecto como el «Reparto automático» del álbum. Desmarcada, una foto entra en una casilla vacía (del collage que se ve o la primera que haya) o, en un libre, en un marco nuevo; si no hay sitio, no entra y se avisa. Marcada, como hasta ahora.
+
+**Confirmada** por el usuario («sí» a la propuesta).
+
+### 2. Preguntas y respuestas
+- **¿Al borrar un tramo se recalculan los otros? ¿No había en el álbum algo para desactivarlo?** → No se recalculan; en el álbum está «Reparto automático». Se propone la casilla y el usuario dice que sí.
+
+### 3. Fuentes analizadas
+- `CollageWorkspace.add`, `addToList`, `CollageStrip.handleDrop` y el «Reparto automático» del álbum (`AlbumDocument.autoLayout`), sin commit, sobre la 3.46.2.
+
+### 4. Decisiones
+- `CollageDocument.autoRecompose` (se guarda con cada collage, `false` por defecto); casilla en la cabecera.
+- Desmarcada: `firstEmptyCell(preferring:)` (primero el collage que se ve, los libres no cuentan); en un libre, marco nuevo en el centro; sin sitio, aviso «Fotos que no caben». Igual al soltar en la fila (`addToCollage`) y al cargar con «Meterlas también» (a las vacías por orden).
+- Sin ningún collage se compone siempre, para poder empezar pulsando fotos.
+- «Todas», «Componer…» y «Aleatorio» siguen recomponiendo: son acciones explícitas.
+
+### 5. Alternativas descartadas
+- Marcada por defecto (como hasta ahora): el usuario pidió el comportamiento del álbum, que es a mano.
+
+### 6. Pendiente de comprobar
+- A mano: pulsar fotos con y sin la casilla, y soltarlas en la fila.
+
+## 2026-12-07 — Un tramo libre no volvía a la plantilla de la que salió
+
+*(arreglo claro, hecho directamente)*
+
+- **Fallo:** en un collage o tramo libre, «Plantilla…» no hacía nada al elegir la misma plantilla de la que salió (el libre la guarda en `templateID` y `CollageWorkspace.changeTemplate` la daba por ya puesta).
+- **Arreglo:** si es libre, elegir esa plantilla también lo devuelve a ella. Test `testFreeGoesBackToTheTemplateItCameFrom`.
+
+## 2026-12-07 — Sombras en el collage en grande sin tenerlas activas
+
+*(arreglo claro, hecho directamente)*
+
+- **Fallo:** en «Encuadre», cada foto del collage (o tramo) en grande salía con sombra aunque «Sombra» estuviera apagada. La sombra que el editor pone alrededor del lienzo se aplicaba a cada foto de dentro (en SwiftUI, `.shadow` sobre un grupo sin `.compositingGroup()` se pone a cada parte). La imagen generada no la llevaba.
+- **Arreglo:** `.compositingGroup()` antes de la sombra del lienzo en `CollageEditorCanvas` y `CollageFreeCanvas`; y en un libre, la sombra de los marcos con «Marco» solo si la sombra está activa en «Opciones», como al generar.
+
+## 2026-12-07 — «Sombra» para todas las fotos
+
+### 1. La petición tal como se ha entendido
+Que la casilla de sombra de Collage valga para todas las fotos, no solo para las de marco.
+
+**Confirmada** con la pregunta de abajo.
+
+### 2. Preguntas y respuestas
+- **¿Sombra en todas las fotos o solo cambiar el nombre?** → Sombra en todas las fotos: marcada, cada foto lleva su sombra (también las de rejilla); desmarcada, ninguna.
+
+### 3. Fuentes analizadas
+- `CollageRenderer.render`, `drawFramedPhoto`, `Drawing.fillRect`, `CollageSettings.options` (sin commit, sobre la 3.46.2).
+
+### 4. Decisiones
+- `CollageOptions.shadowOnAll` (por defecto `false`): el Slideshow, que usa el mismo motor, no cambia. `CollageSettings.options` la pone a `true`, así que en Collage (collages y carruseles) «Sombra en las fotos» manda en todas.
+- Cada foto sin marco se dibuja encima de su forma (rectángulo con sus esquinas, círculo o polígono) rellena del color del fondo con la sombra debajo, del mismo tamaño que la de las tarjetas. Las de marco siguen con la suya.
+- La casilla pasa a llamarse «Sombra en las fotos». El collage en grande y el libre la enseñan igual.
+- Test `testShadowOnAllPhotosOnlyWhenAsked`.
+
+### 5. Alternativas descartadas
+- Cambiar solo el nombre: el usuario prefirió que valga para todas.
+
+### 6. Pendiente de comprobar
+- Los ajustes de salida guardados traen la sombra marcada por defecto (`CollageSettings.shadow = true`): quien no la haya tocado verá ahora sombra en todas las fotos hasta que la desmarque.
+
+## 2026-12-07 — Por collage/tramo: otras composiciones (‹ › y al azar) y número de fotos (− N +)
+
+### 1. La petición tal como se ha entendido
+En la fila del collage (o tramo) en grande, como en la del pliego del álbum:
+
+- **Otras composiciones ‹ ›:** recorre las plantillas con el mismo número de fotos y la misma proporción de lienzo (en un carrusel, las mismas diapositivas y el mismo formato), ordenadas de mejor a peor para sus fotos (cómo quedan las caras y el sujeto, y con «Mantener las proporciones», las que llenan primero). Las fotos se quedan; cada foto va a la casilla que mejor le encaja.
+- **Al azar:** una de esas plantillas, distinta de la actual.
+- **− N +:** cambia cuántas fotos lleva. +1 mete la siguiente foto de la lista que no está en ningún collage (detrás de las suyas); −1 saca la última, que vuelve a la lista. Se elige la mejor plantilla de ese número de fotos y del mismo formato. Los demás collages no se tocan. Si no hay plantilla de ese número en ese formato, o no quedan fotos libres para subir, el botón no se puede pulsar.
+- No en los libres (no tienen plantilla). Se deshace con ⌘Z.
+
+**Confirmada** por el usuario («si»).
+
+### 2. Preguntas y respuestas
+- **De lo que hace el álbum y aún no el collage/carrusel, ¿qué se añade?** → De momento, 1) otras composiciones ‹ › y «al azar» por collage/tramo y 2) número de fotos − N + por collage/tramo.
+- **¿Qué plantillas entran en ‹ › y «al azar»?** → Mismo formato: mismo número de fotos y misma proporción de lienzo (en un carrusel, mismas diapositivas), ordenadas de mejor a peor para esas fotos.
+- **Con − N +, ¿de dónde sale la foto nueva y a dónde va la que sobra?** → De la lista y a la lista: +1 mete la siguiente foto de la lista que no está en ningún collage (detrás de las suyas); −1 saca la última, que vuelve a la lista. Los demás collages no se tocan.
+
+### 3. Fuentes analizadas
+- `AlbumSpreadActions` (− N +, ‹ ›, al azar) del álbum, `ContentComposer.groupScore`/`bestAssignment`, `CarouselTemplates` y `CollageWorkspace` (sin commit, sobre la 3.46.2).
+
+### 4. Decisiones
+- **Puntuar con lo de «Componer»** (`ContentComposer.groupScore`): mismo criterio en todas partes y además da qué foto va en cada casilla.
+- **Sujeto y caras guardados por foto** (`CollageDocument.photoInfo`), calculados a la vez que el encuadre automático (el mismo `FocusDetector.focus`): sin volver a analizar al pulsar ‹ ›.
+- **Lista ordenada en caché** mientras no cambien el collage, sus fotos u opciones: ‹ › recorre sin recalcular.
+- **+1 desde la última foto del collage en la lista** (y dando la vuelta): la foto que entra es la que sigue en el orden de la lista.
+- Los controles van en el centro de la fila, junto a la navegación, con los estilos del álbum.
+
+### 5. Alternativas descartadas
+- Cambiar de proporción o de diapositivas al recorrer: el usuario eligió el mismo formato (el collage no cambia de tamaño y el carrusel no se descuadra).
+- Que − N + corra fotos con los collages siguientes: el usuario eligió «de la lista y a la lista».
+
+### 6. Pendiente de comprobar
+- Con muchas plantillas de carrusel no hay otra de ±1 foto con las mismas diapositivas: el botón queda apagado. Si se echa de menos, se podría permitir otras diapositivas cuando quepan en 10.
+- Probado en la instancia: ‹ › en un collage de 3 fotos y +1 en un tramo del carrusel (de 1 a 2 fotos con una libre de la lista); con todas las fotos usadas, «+» apagado.

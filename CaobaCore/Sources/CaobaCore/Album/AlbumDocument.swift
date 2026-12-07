@@ -173,12 +173,23 @@ public struct AlbumDocument: Codable, Sendable, Equatable {
 
 /// Dónde viven los álbumes de una sesión: una carpeta por álbum dentro de la carpeta de álbumes
 /// (`Álbum`), con su fichero `.caobaalbum` y, en la fase 3, los pliegos exportados.
+///
+/// También la usan los collages con nombre (`Collages/<nombre>/<nombre>.caobacollage`): es lo
+/// mismo con otra extensión (ver `collages(folder:)`).
 public struct AlbumLibrary: Sendable, Equatable {
     /// La carpeta de álbumes (`<sesión>/Álbum`, o `<carpeta suelta>/Álbum`).
     public var folder: URL
+    /// Extensión del fichero de cada uno (`caobaalbum` o `caobacollage`).
+    public var fileExtension: String
 
-    public init(folder: URL) {
+    public init(folder: URL, fileExtension: String = AlbumDocument.fileExtension) {
         self.folder = folder
+        self.fileExtension = fileExtension
+    }
+
+    /// Los collages con nombre de una carpeta (la de salida de Collage de la sesión).
+    public static func collages(folder: URL) -> AlbumLibrary {
+        AlbumLibrary(folder: folder, fileExtension: CollageDocument.fileExtension)
     }
 
     /// Carpeta de un álbum.
@@ -188,7 +199,7 @@ public struct AlbumLibrary: Sendable, Equatable {
 
     /// Fichero de un álbum.
     public func file(of name: String) -> URL {
-        folder(of: name).appendingPathComponent(name).appendingPathExtension(AlbumDocument.fileExtension)
+        folder(of: name).appendingPathComponent(name).appendingPathExtension(fileExtension)
     }
 
     /// Nombres de los álbumes que hay, por orden alfabético.
@@ -226,9 +237,9 @@ public struct AlbumLibrary: Sendable, Equatable {
         // mismo sitio: se pasa por un nombre intermedio.
         let viaTemp = old.lowercased() == target.lowercased()
         let temp = ".caoba-renombrando-\(UUID().uuidString)"
-        try fm.moveItem(at: file(of: old), to: folder(of: old).appendingPathComponent(viaTemp ? temp : target).appendingPathExtension(AlbumDocument.fileExtension))
+        try fm.moveItem(at: file(of: old), to: folder(of: old).appendingPathComponent(viaTemp ? temp : target).appendingPathExtension(fileExtension))
         if viaTemp {
-            try fm.moveItem(at: folder(of: old).appendingPathComponent(temp).appendingPathExtension(AlbumDocument.fileExtension), to: file(of: old).deletingLastPathComponent().appendingPathComponent(target).appendingPathExtension(AlbumDocument.fileExtension))
+            try fm.moveItem(at: folder(of: old).appendingPathComponent(temp).appendingPathExtension(fileExtension), to: file(of: old).deletingLastPathComponent().appendingPathComponent(target).appendingPathExtension(fileExtension))
             try fm.moveItem(at: folder(of: old), to: folder.appendingPathComponent(temp, isDirectory: true))
             try fm.moveItem(at: folder.appendingPathComponent(temp, isDirectory: true), to: folder(of: target))
         } else {

@@ -84,10 +84,11 @@ enum ContentComposition {
     /// para que la lista de la app siga siendo la fuente de verdad.
     /// Con `fitGap` («Mantener las proporciones») prefiere las plantillas que, ajustadas, llenan.
     static func compose(files: [URL], templates: [CollageTemplate], allowReorder: Bool, detector: FocusDetector, fitGap: Double? = nil,
+                        respectCuts: Bool = false,
                         progress: @escaping @MainActor (Int) -> Void) async throws -> Result {
         let profiles = try await profiles(for: files, detector: detector, progress: progress)
         try Task.checkCancellation()
-        let (rows, leftover) = ContentComposer.compose(profiles: profiles, templates: templates, allowReorder: allowReorder, fitGap: fitGap)
+        let (rows, leftover) = ContentComposer.compose(profiles: profiles, templates: templates, allowReorder: allowReorder, fitGap: fitGap, respectCuts: respectCuts)
         let order = (rows.flatMap(\.photoIndices) + leftover).map { files[$0] }
         let sequence = rows.map { SequenceItem(templateID: $0.template.id, focusPoints: $0.focusPoints) }
         return Result(order: order, sequence: sequence)

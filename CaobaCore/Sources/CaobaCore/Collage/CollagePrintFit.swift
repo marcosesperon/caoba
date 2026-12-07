@@ -72,6 +72,77 @@ public enum CollagePrintFit {
                       cost: AlbumPrintRatios.naturalCost + empty, fills: false)
     }
 
+    /// Un tramo de carrusel (o cualquier plantilla, con `respectCuts` apagado, como `fitted`). Con
+    /// `respectCuts`, el tramo se parte por los cortes entre diapositivas que ninguna casilla cruza y
+    /// cada trozo se ajusta por su cuenta: un eje que estaba en un corte no se mueve y ninguna foto
+    /// que iba entera en una diapositiva acaba partida. Las casillas que ya cruzan un corte (por
+    /// diseño) siguen cruzándolo. Un trozo que no se puede ajustar se queda tal cual; el tramo
+    /// llena solo si llenan todos. `nil` si no se puede ajustar ningún trozo.
+    public static func fitted(_ template: CollageTemplate, aspects: [Double], gap: Double, stretch: Bool = false, respectCuts: Bool) -> Result? {
+        guard respectCuts, let slides = template.slides, slides > 1, aspects.count >= template.cells.count else {
+            return fitted(template, aspects: aspects, gap: gap, stretch: stretch)
+        }
+        let parts = pieces(of: template, slides: slides)
+        guard parts.count > 1 else { return fitted(template, aspects: aspects, gap: gap, stretch: stretch) }
+        let ratio = template.aspectRatio
+        let longest = max(ratio, 1)
+        var copy = template
+        var cost = 0.0
+        var fills = true
+        var anyFitted = false
+        for part in parts {
+            let width = part.to - part.from
+            // El trozo como plantilla propia: sus casillas en 0-1 sobre él y su proporción.
+            let cells = part.cells.map { index -> CollageCell in
+                var cell = template.cells[index]
+                cell.x = (cell.x - part.from) / width
+                cell.w = cell.w / width
+                return cell
+            }
+            let partRatio = ratio * width
+            let sub = CollageTemplate(id: template.id + "-trozo", name: template.name, photos: cells.count,
+                                      aspect: [Int((partRatio * 10_000).rounded()), 10_000], cells: cells)
+            // La separación, en partes del lado mayor del trozo (es la misma en píxeles).
+            let subGap = gap * longest / max(partRatio, 1)
+            guard let result = fitted(sub, aspects: part.cells.map { aspects[$0] }, gap: subGap, stretch: stretch) else {
+                fills = false
+                cost += AlbumPrintRatios.naturalCost
+                continue
+            }
+            anyFitted = true
+            cost += result.cost
+            fills = fills && result.fills
+            // De vuelta al tramo entero.
+            for (local, index) in part.cells.enumerated() {
+                var cell = result.template.cells[local]
+                cell.x = part.from + cell.x * width
+                cell.w = cell.w * width
+                copy.cells[index] = cell
+            }
+        }
+        return anyFitted ? Result(template: copy, cost: cost, fills: fills) : nil
+    }
+
+    /// Si «Mantener las proporciones» puede hacer algo con esta plantilla: entera o, en un tramo de
+    /// carrusel, alguno de sus trozos entre cortes. Para la marca de las miniaturas y «Estirar».
+    public static func canFitSomehow(_ template: CollageTemplate) -> Bool {
+        if canFit(template) { return true }
+        guard let slides = template.slides, slides > 1 else { return false }
+        return fitted(template, aspects: Array(repeating: 1, count: template.cells.count), gap: 0, stretch: true, respectCuts: true) != nil
+    }
+
+    /// Los trozos de un tramo entre los cortes de diapositiva que ninguna casilla cruza.
+    static func pieces(of template: CollageTemplate, slides: Int) -> [(from: Double, to: Double, cells: [Int])] {
+        let eps = 0.002
+        let cuts = (1..<slides).map { Double($0) / Double(slides) }.filter { cut in
+            template.cells.allSatisfy { $0.x + $0.w <= cut + eps || $0.x >= cut - eps }
+        }
+        let bounds = [0.0] + cuts + [1.0]
+        return zip(bounds, bounds.dropFirst()).map { from, to in
+            (from, to, template.cells.indices.filter { template.cells[$0].x >= from - eps && template.cells[$0].x + template.cells[$0].w <= to + eps })
+        }.filter { !$0.cells.isEmpty }
+    }
+
     /// La separación de unas opciones en partes del lado mayor (lo que piden `fitted` y el reparto).
     public static func relativeGap(_ options: CollageOptions) -> Double {
         options.gap / Double(max(1, options.longestSide))
@@ -79,9 +150,9 @@ public enum CollagePrintFit {
 
     /// La plantilla ajustada para una fila del collage, con sus fotos (lee la proporción de cada
     /// fichero). La fila tal cual si la plantilla no se puede ajustar.
-    public static func fittedRow(_ row: CollageRow, gap: Double, stretch: Bool = false) -> CollageRow {
+    public static func fittedRow(_ row: CollageRow, gap: Double, stretch: Bool = false, respectCuts: Bool = false) -> CollageRow {
         let aspects = row.files.map(aspect(of:))
-        guard let result = fitted(row.template, aspects: aspects, gap: gap, stretch: stretch) else { return row }
+        guard let result = fitted(row.template, aspects: aspects, gap: gap, stretch: stretch, respectCuts: respectCuts) else { return row }
         var copy = row
         copy.template = result.template
         return copy

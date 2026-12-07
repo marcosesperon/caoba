@@ -19,12 +19,17 @@ public struct CollageCell: Codable, Sendable, Equatable, Hashable {
     /// Pieza con forma de polígono convexo: sus esquinas en 0-1 sobre el lienzo, en orden.
     /// `x, y, w, h` son entonces la caja que lo contiene (lo que usan el encuadre y el reparto).
     public var points: [[Double]]?
+    /// Casilla puesta a mano (collage libre): se dibuja justo en su sitio, sin descontar la
+    /// separación, y puede salirse del lienzo. `nil` en las plantillas.
+    public var exact: Bool?
 
     public enum Shape: String, Codable, Sendable, Hashable {
         case circle
     }
 
-    public init(x: Double, y: Double, w: Double, h: Double, shape: Shape? = nil, rotation: Double? = nil, framed: Bool? = nil, points: [[Double]]? = nil) {
+    public init(x: Double, y: Double, w: Double, h: Double, shape: Shape? = nil, rotation: Double? = nil, framed: Bool? = nil, points: [[Double]]? = nil,
+                exact: Bool? = nil) {
+        self.exact = exact
         self.x = x
         self.y = y
         self.w = w

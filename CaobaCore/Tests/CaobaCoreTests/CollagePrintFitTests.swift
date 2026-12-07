@@ -79,4 +79,40 @@ final class CollagePrintFitTests: XCTestCase {
         let kept = ContentComposer.compose(profiles: profiles, templates: [square, round, wide], allowReorder: false, fitGap: 0.004)
         XCTAssertEqual(kept.rows.first?.template.id, "ancho", "con la opción, gana la que llena")
     }
+
+    // MARK: - Tramos de carrusel
+
+    /// Un tramo de dos diapositivas 4:5 con cuatro columnas iguales (dos en cada diapositiva).
+    private var fourColumns: CollageTemplate {
+        CollageTemplate(id: "cuatro", name: "Cuatro", photos: 4, aspect: [8, 5],
+                        cells: (0..<4).map { CollageCell(x: Double($0) * 0.25, y: 0, w: 0.25, h: 1) }, slides: 2)
+    }
+
+    func testRespectingCutsKeepsTheAxisOnTheCut() throws {
+        // Tres verticales y una apaisada: sin respetar los cortes, el eje del medio puede moverse.
+        let aspects = [portrait, portrait, portrait, landscape]
+        let kept = try XCTUnwrap(CollagePrintFit.fitted(fourColumns, aspects: aspects, gap: 0, stretch: true, respectCuts: true))
+        // Las dos primeras casillas no pasan del corte (0,5) y las dos últimas empiezan en él.
+        XCTAssertEqual(kept.template.cells[1].x + kept.template.cells[1].w, 0.5, accuracy: 0.002)
+        XCTAssertEqual(kept.template.cells[2].x, 0.5, accuracy: 0.002)
+        XCTAssertEqual(CollagePrintFit.pieces(of: fourColumns, slides: 2).count, 2)
+    }
+
+    func testACellThatCrossesTheCutByDesignStaysInOnePiece() {
+        // Una casilla ancha en medio cruza el corte: no hay corte libre, el tramo es un solo trozo.
+        let crossing = CollageTemplate(id: "cruza", name: "Cruza", photos: 3, aspect: [8, 5],
+                                       cells: [CollageCell(x: 0, y: 0, w: 0.25, h: 1), CollageCell(x: 0.25, y: 0, w: 0.5, h: 1),
+                                               CollageCell(x: 0.75, y: 0, w: 0.25, h: 1)], slides: 2)
+        XCTAssertEqual(CollagePrintFit.pieces(of: crossing, slides: 2).count, 1)
+        let result = CollagePrintFit.fitted(crossing, aspects: [portrait, landscape, portrait], gap: 0, respectCuts: true)
+        let plain = CollagePrintFit.fitted(crossing, aspects: [portrait, landscape, portrait], gap: 0)
+        XCTAssertEqual(result, plain, "sin cortes libres, como sin respetarlos")
+    }
+
+    func testCarouselCardsOverABackgroundAreLeftAlone() throws {
+        // Los tramos con tarjetas encima de un fondo (superpuestas) no son de rejilla.
+        let cards = try XCTUnwrap(CarouselTemplates.all.first { t in t.cells.contains { $0.framed == true } })
+        XCTAssertFalse(CollagePrintFit.canFitSomehow(cards))
+        XCTAssertNil(CollagePrintFit.fitted(cards, aspects: Array(repeating: portrait, count: cards.photos), gap: 0, respectCuts: true))
+    }
 }

@@ -2,6 +2,18 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.47.0 — 2026-12-07
+
+- **Collage, como el álbum**: collages con nombre (varios por sesión, en `Collages/<nombre>/`), cada uno con su propia lista de fotos (carpeta, etiqueta de Finder o arrastradas). La lista a la izquierda, el collage en grande y la fila abajo; suelta fotos en las casillas, intercambia casillas, encuadra y amplía cada foto en su sitio, candado por collage y deshacer con ⌘Z.
+- **Carrusel de Instagram con nombre**: al crear, eliges collages o carrusel (4:5, 1:1 o 3:4). Los tramos se montan igual, hasta 10 diapositivas (las fotos que no caben se quedan fuera, con aviso), y se genera en su carpeta: «Nombre 01.jpg»… y la panorámica.
+- **Mantener las proporciones en el carrusel**, con «Respetar los cortes» entre diapositivas (para todo el carrusel o por tramo).
+- **Collage o tramo libre**, como el pliego libre del álbum: marcos que mueves y estiras a mano, con imán, delante/detrás y marco con sombra.
+- **− N + y otras composiciones ‹ ›** por collage o tramo, como en el pliego del álbum.
+- **«Recomponer al meter fotos»** (desmarcada por defecto): sin ella, una foto nueva solo entra en una casilla vacía y no se mueve nada más.
+- **Sombra en las fotos**: la casilla de sombra de Collage vale ahora para todas las fotos.
+- **Generar abajo**, como «Exportar» en el álbum, y un indicador mientras se dibuja el carrusel.
+- La lista de fotos del álbum y la de Collage son ahora la misma: funcionan igual en los dos.
+
 ## 3.46.2 — 2026-12-05
 
 - **Cambiar de sesión con un álbum abierto ya no lo copia en la sesión nueva**: el álbum se cierra y se guarda en su sesión; antes se creaba en la nueva una carpeta con el álbum de la anterior.

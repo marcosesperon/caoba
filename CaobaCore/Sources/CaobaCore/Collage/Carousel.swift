@@ -110,9 +110,15 @@ public enum Carousel {
         var cells: [CollageCell] = []
         var files: [URL] = []
         var focus: [CGPoint?] = []
+        // El zoom y las casillas vacías de cada tramo (en los carruseles con nombre).
+        var zooms: [Double] = []
+        var empty = Set<Int>()
         var offset = 0
         for row in rows {
             let slides = row.template.slides ?? 1
+            let first = cells.count
+            zooms += row.template.cells.indices.map { row.zooms.indices.contains($0) ? row.zooms[$0] : 1 }
+            empty.formUnion(row.emptyCells.map { $0 + first })
             for cell in row.template.cells {
                 var c = cell
                 c.x = (Double(offset) + cell.x * Double(slides)) / Double(total)
@@ -126,7 +132,10 @@ public enum Carousel {
         let a = format.aspect
         let template = CollageTemplate(id: "carousel", name: "Carrusel", photos: cells.count,
                                        aspect: [a.width * total, a.height], overlap: false, cells: cells, slides: total)
-        return CollageRow(template: template, files: files, focusPoints: focus)
+        var combined = CollageRow(template: template, files: files, focusPoints: focus)
+        combined.zooms = zooms
+        combined.emptyCells = empty
+        return combined
     }
 
     /// Panorámica completa: N diapositivas de ancho exacto. Ignora el lado mayor y el título
@@ -158,17 +167,43 @@ public enum Carousel {
         let panorama = try renderPanorama(rows, format: format, options: options)
         try Task.checkCaobaCancellation()
         let folder = uniqueFolder(in: outputFolder)
+        _ = try write(panorama, slides: slides, options: options, to: folder, slideName: { Renamer.pad($0, digits: 2) },
+                      panoramaName: "panoramica", progress: progress)
+        return folder
+    }
+
+    /// Escribe un carrusel con nombre en su carpeta (sin subcarpeta nueva): «Nombre 01.jpg»,
+    /// «Nombre 02.jpg»… y «Nombre panorámica.jpg». Devuelve los ficheros escritos.
+    public static func generateNamed(_ rows: [CollageRow], format: CarouselFormat, options: CollageOptions, folder: URL,
+                                     name: String, panoramaWord: String, progress: ProgressHandler? = nil) throws -> [URL] {
+        let rows = limited(rows)
+        guard !rows.isEmpty else { throw CaobaError.noFiles }
+        let slides = slideCount(rows)
+        progress?(.step(0, of: slides + 1, phase: .generatingCollage, file: "\(name) \(panoramaWord).jpg"))
+        let panorama = try renderPanorama(rows, format: format, options: options)
+        try Task.checkCaobaCancellation()
+        return try write(panorama, slides: slides, options: options, to: folder, slideName: { "\(name) \(Renamer.pad($0, digits: 2))" },
+                         panoramaName: "\(name) \(panoramaWord)", progress: progress)
+    }
+
+    /// Corta la panorámica y escribe cada diapositiva (`slideName` de su número, desde 1) y la panorámica.
+    private static func write(_ panorama: CGImage, slides: Int, options: CollageOptions, to folder: URL, slideName: (Int) -> String,
+                              panoramaName: String, progress: ProgressHandler?) throws -> [URL] {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let encoding = ImageEncoding(format: .jpeg, quality: options.quality)
+        var written: [URL] = []
         for (i, slide) in slices(of: panorama, slides: slides).enumerated() {
             try Task.checkCaobaCancellation()
-            let name = Renamer.pad(i + 1, digits: 2)
-            progress?(.step(i + 1, of: slides + 1, phase: .generatingCollage, file: "\(name).jpg"))
-            try ImageWriter.write(slide, to: folder.appendingPathComponent(name).appendingPathExtension("jpg"), encoding: encoding)
+            let url = folder.appendingPathComponent(slideName(i + 1)).appendingPathExtension("jpg")
+            progress?(.step(i + 1, of: slides + 1, phase: .generatingCollage, file: url.lastPathComponent))
+            try ImageWriter.write(slide, to: url, encoding: encoding)
+            written.append(url)
         }
-        try ImageWriter.write(panorama, to: folder.appendingPathComponent("panoramica.jpg"), encoding: encoding)
+        let panoramaURL = folder.appendingPathComponent(panoramaName).appendingPathExtension("jpg")
+        try ImageWriter.write(panorama, to: panoramaURL, encoding: encoding)
+        written.append(panoramaURL)
         progress?(.step(slides + 1, of: slides + 1, phase: .generatingCollage))
-        return folder
+        return written
     }
 
     /// «carrusel», o «carrusel_2», «carrusel_3»… si ya existe.

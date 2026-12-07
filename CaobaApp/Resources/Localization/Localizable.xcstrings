@@ -1,6 +1,1546 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Una foto menos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One photo fewer"
+          }
+        }
+      }
+    },
+    "Una foto más" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One more photo"
+          }
+        }
+      }
+    },
+    "La última vuelve a la lista y se elige la mejor plantilla del mismo formato" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last one goes back to the list and the best template of the same format is chosen"
+          }
+        }
+      }
+    },
+    "Entra la siguiente foto libre de la lista y se elige la mejor plantilla del mismo formato" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The next free photo from the list comes in and the best template of the same format is chosen"
+          }
+        }
+      }
+    },
+    "Otra plantilla del mismo formato con las mismas fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another template of the same format with the same photos"
+          }
+        }
+      }
+    },
+    "Otra plantilla del mismo formato con las mismas fotos, de mejor a peor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another template of the same format with the same photos, from best to worst"
+          }
+        }
+      }
+    },
+    "Una composición al azar con las mismas fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A random composition with the same photos"
+          }
+        }
+      }
+    },
+    "%lld composiciones" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld compositions"
+          }
+        }
+      }
+    },
+    "Composición al azar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Random composition"
+          }
+        }
+      }
+    },
+    "Sombra en las fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shadow on the photos"
+          }
+        }
+      }
+    },
+    "Cada foto con su sombra (también las tarjetas con marco). Con poca separación apenas se nota." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each photo with its shadow (framed cards too). With little spacing it barely shows."
+          }
+        }
+      }
+    },
+    "Recomponer al meter fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recompose when adding photos"
+          }
+        }
+      }
+    },
+    "Marcada, una foto que entra y no tiene casilla vacía recompone desde el collage que se ve (los de candado y los libres no se tocan). Desmarcada, solo entra en una casilla vacía y no se mueve nada más, como el reparto a mano del álbum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When on, a photo added with no empty cell recomposes from the collage on screen (locked and free ones are left alone). When off, it only goes into an empty cell and nothing else moves, like the album’s manual layout."
+          }
+        }
+      }
+    },
+    "%lld fotos no tienen casilla vacía. Quita alguna, cambia un tramo por otro con más casillas, usa «Componer…» o marca «Recomponer al meter fotos»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld photos have no empty cell. Remove some, change a segment for one with more cells, use “Compose…” or turn on “Recompose when adding photos”."
+          }
+        }
+      }
+    },
+    "%lld fotos no tienen casilla vacía. Añade un collage, cambia uno por una plantilla con más casillas, usa «Componer…» o marca «Recomponer al meter fotos»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld photos have no empty cell. Add a collage, change one for a template with more cells, use “Compose…” or turn on “Recompose when adding photos”."
+          }
+        }
+      }
+    },
+    "Sin tramos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No segments"
+          }
+        }
+      }
+    },
+    "Candado, estirar, cortes, libre, centrar encuadres y quitar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock, stretch, cuts, free, reset framing and remove"
+          }
+        }
+      }
+    },
+    "Con candado: «Componer» y «Aleatorio» no lo tocan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked: “Compose” and “Random” leave it alone"
+          }
+        }
+      }
+    },
+    "Libre: «Componer» y «Aleatorio» no lo tocan; para volver, elige una plantilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free: “Compose” and “Random” leave it alone; to go back, choose a template"
+          }
+        }
+      }
+    },
+    "Tramo…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segment…"
+          }
+        }
+      }
+    },
+    "Cambiarla: las fotos se quedan en orden; si la nueva tiene menos casillas, las últimas salen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change it: the photos keep their order; if the new one has fewer cells, the last ones are taken out"
+          }
+        }
+      }
+    },
+    "Tramo anterior (←)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous segment (←)"
+          }
+        }
+      }
+    },
+    "Collage anterior (←)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous collage (←)"
+          }
+        }
+      }
+    },
+    "Tramo siguiente (→)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next segment (→)"
+          }
+        }
+      }
+    },
+    "Collage siguiente (→)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next collage (→)"
+          }
+        }
+      }
+    },
+    "«Componer», «Aleatorio» y meter fotos no tocan este tramo. Solo lo pones y lo quitas tú." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Compose”, “Random” and adding photos leave this segment alone. Only you can lock or unlock it."
+          }
+        }
+      }
+    },
+    "«Componer», «Aleatorio» y meter fotos no tocan este collage. Solo lo pones y lo quitas tú." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Compose”, “Random” and adding photos leave this collage alone. Only you can lock or unlock it."
+          }
+        }
+      }
+    },
+    "Llena todo aunque alguna foto se recorte más de la cuenta." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fills everything even if a photo is cropped more than it should be."
+          }
+        }
+      }
+    },
+    "Libre: para volver, elige una plantilla en «Plantilla…»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free: to go back, choose a template in “Template…”."
+          }
+        }
+      }
+    },
+    "Tramo libre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free segment"
+          }
+        }
+      }
+    },
+    "Collage libre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free collage"
+          }
+        }
+      }
+    },
+    "Cada foto en un marco suelto que mueves y estiras a mano. «Componer» y «Aleatorio» ya no lo tocan; para volver, elige una plantilla." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each photo in a loose frame you move and stretch by hand. “Compose” and “Random” leave it alone; to go back, choose a template."
+          }
+        }
+      }
+    },
+    "Quitar este tramo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove this segment"
+          }
+        }
+      }
+    },
+    "Quitar este collage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove this collage"
+          }
+        }
+      }
+    },
+    "Sus fotos vuelven a la lista" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its photos go back to the list"
+          }
+        }
+      }
+    },
+    "Mueve y amplía la foto dentro de su marco (también con doble clic)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move and enlarge the photo inside its frame (also by double-clicking)"
+          }
+        }
+      }
+    },
+    "Alejar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom out"
+          }
+        }
+      }
+    },
+    "Menos zoom en la foto de la casilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Less zoom on the cell’s photo"
+          }
+        }
+      }
+    },
+    "Acercar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom in"
+          }
+        }
+      }
+    },
+    "Más zoom en la foto de la casilla (también pellizcando)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More zoom on the cell’s photo (also by pinching)"
+          }
+        }
+      }
+    },
+    "Vuelve la foto al encuadre automático y sin zoom" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Returns the photo to the automatic framing, without zoom"
+          }
+        }
+      }
+    },
+    "Marco blanco y sombra" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "White border and shadow"
+          }
+        }
+      }
+    },
+    "Traer delante el marco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring the frame to the front"
+          }
+        }
+      }
+    },
+    "Llevar detrás el marco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send the frame to the back"
+          }
+        }
+      }
+    },
+    "La foto vuelve a la lista (también con Borrar)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo goes back to the list (also with Delete)"
+          }
+        }
+      }
+    },
+    "Centrar encuadre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset framing"
+          }
+        }
+      }
+    },
+    "Generar carrusel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate carousel"
+          }
+        }
+      }
+    },
+    "Generar este collage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate this collage"
+          }
+        }
+      }
+    },
+    "%@ · JPEG" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · JPEG"
+          }
+        }
+      }
+    },
+    "Respetar los cortes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the cuts"
+          }
+        }
+      }
+    },
+    "Al ajustar, los ejes que están en un corte entre diapositivas no se mueven: ninguna foto que iba entera en una diapositiva acaba partida. Cada tramo puede cambiarlo en su barra." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When fitting, the dividers that sit on a cut between slides don’t move: no photo that was whole on one slide ends up split. Each segment can change this in its bar."
+          }
+        }
+      }
+    },
+    "Cada casilla con la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1) y solo una recortada, como mucho un 30 %, para llenar; si no, el tramo queda centrado con borde. Solo en los tramos de rejilla." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each cell takes its photo’s print ratio (2:3, 3:4, 4:5, 5:7 or 1:1) and only one is cropped, at most 30 %, to fill; otherwise the segment is centred with a border. Grid segments only."
+          }
+        }
+      }
+    },
+    "Como todo el carrusel (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Like the whole carousel (%@)"
+          }
+        }
+      }
+    },
+    "sí" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yes"
+          }
+        }
+      }
+    },
+    "no" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no"
+          }
+        }
+      }
+    },
+    "Los ejes pueden cruzar los cortes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dividers can cross the cuts"
+          }
+        }
+      }
+    },
+    "Cortes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuts"
+          }
+        }
+      }
+    },
+    "Si al ajustar se mueven los ejes que están en un corte entre diapositivas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whether fitting moves the dividers that sit on a cut between slides"
+          }
+        }
+      }
+    },
+    "Pasa a libre: cada foto en un marco suelto que mueves y estiras a mano. «Componer» y «Aleatorio» ya no lo tocan; para volver, elige una plantilla." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to free: each photo in a loose frame you move and stretch by hand. “Compose” and “Random” leave it alone; to go back, choose a template."
+          }
+        }
+      }
+    },
+    "Marco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frame"
+          }
+        }
+      }
+    },
+    "Marco blanco y sombra en el marco elegido" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "White border and shadow on the selected frame"
+          }
+        }
+      }
+    },
+    "Delante" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Front"
+          }
+        }
+      }
+    },
+    "Detrás" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        }
+      }
+    },
+    "Traer delante el marco elegido" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring the selected frame to the front"
+          }
+        }
+      }
+    },
+    "Llevar detrás el marco elegido" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send the selected frame to the back"
+          }
+        }
+      }
+    },
+    "Libre: arrastra los marcos para moverlos y sus tiradores para estirarlos (⌘ para no imantar). Doble clic para encuadrar la foto. Suelta fotos de la lista en un hueco para añadir un marco; Borrar quita el elegido." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free: drag frames to move them and their handles to stretch them (⌘ to stop snapping). Double-click to frame the photo. Drop photos from the list on an empty spot to add a frame; Delete removes the selected one."
+          }
+        }
+      }
+    },
+    "Pasar a libre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to free"
+          }
+        }
+      }
+    },
+    "Añadir marco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add frame"
+          }
+        }
+      }
+    },
+    "Mover marco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move frame"
+          }
+        }
+      }
+    },
+    "Quitar marco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove frame"
+          }
+        }
+      }
+    },
+    "Traer delante" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring to front"
+          }
+        }
+      }
+    },
+    "Llevar detrás" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send to back"
+          }
+        }
+      }
+    },
+    "Marco y sombra" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Border and shadow"
+          }
+        }
+      }
+    },
+    "Dibujando…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drawing…"
+          }
+        }
+      }
+    },
+    "Fotos del carrusel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carousel photos"
+          }
+        }
+      }
+    },
+    "%lld de %lld en el carrusel · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld in the carousel · %3$@"
+          }
+        }
+      }
+    },
+    "Meter en el carrusel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to the carousel"
+          }
+        }
+      }
+    },
+    "Quitar del carrusel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from the carousel"
+          }
+        }
+      }
+    },
+    "En el carrusel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the carousel"
+          }
+        }
+      }
+    },
+    "Meterlas también en el carrusel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also add them to the carousel"
+          }
+        }
+      }
+    },
+    "Carrusel %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carousel %@"
+          }
+        }
+      }
+    },
+    "%lld de %lld diapositivas · %lld de %lld fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld slides · %3$lld of %4$lld photos"
+          }
+        }
+      }
+    },
+    "%lld de %lld diapositivas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld slides"
+          }
+        }
+      }
+    },
+    "%@ %lld de %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld of %3$lld"
+          }
+        }
+      }
+    },
+    "Tramo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segment"
+          }
+        }
+      }
+    },
+    "Cambiar el tramo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the segment"
+          }
+        }
+      }
+    },
+    "Cambiar el formato" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the format"
+          }
+        }
+      }
+    },
+    "Quitar tramo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove segment"
+          }
+        }
+      }
+    },
+    "Componer el carrusel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compose the carousel"
+          }
+        }
+      }
+    },
+    "Carrusel de Instagram" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instagram carousel"
+          }
+        }
+      }
+    },
+    "Nuevo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
+          }
+        }
+      }
+    },
+    "panorámica" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "panorama"
+          }
+        }
+      }
+    },
+    "Un carrusel tiene como mucho %lld diapositivas: ese tramo no cabe." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A carousel has at most %lld slides: that segment doesn’t fit."
+          }
+        }
+      }
+    },
+    "%lld fotos no caben en las %lld diapositivas del carrusel y se han quedado fuera." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld photos don’t fit in the carousel’s %2$lld slides and have been left out."
+          }
+        }
+      }
+    },
+    "No hay ningún tramo con fotos que generar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no segment with photos to generate."
+          }
+        }
+      }
+    },
+    "Pulsa fotos de la lista, «Todas» o «Componer…» para empezar el carrusel." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click photos in the list, “All” or “Compose…” to start the carousel."
+          }
+        }
+      }
+    },
+    "Crea un collage o un carrusel de Instagram y carga sus fotos. Cada sesión puede tener varios, cada uno con su lista de fotos, y se guardan en la carpeta Collages." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a collage or an Instagram carousel and load its photos. Each session can have several, each with its own photo list, and they are saved in the Collages folder."
+          }
+        }
+      }
+    },
+    "Reparte las fotos en tramos del carrusel (hasta 10 diapositivas), al azar o según su contenido. Los tramos con candado no se tocan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lays out the photos in carousel segments (up to 10 slides), at random or by their content. Locked segments are left alone."
+          }
+        }
+      }
+    },
+    "Con candado, «Componer», «Aleatorio» y meter fotos no tocan este tramo. Solo lo pones y lo quitas tú." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When locked, “Compose”, “Random” and adding photos leave this segment alone. Only you can lock or unlock it."
+          }
+        }
+      }
+    },
+    "Vuelve todas las fotos al encuadre automático y sin zoom" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Returns every photo to the automatic framing, without zoom"
+          }
+        }
+      }
+    },
+    "Quitar este tramo (sus fotos vuelven a la lista)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove this segment (its photos go back to the list)"
+          }
+        }
+      }
+    },
+    "Una tira de hasta 10 diapositivas que se corta al generar. Empieza con la lista de fotos de la sesión y sin tramos: pulsa fotos para meterlas o «Componer…» para repartirlas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A strip of up to 10 slides that is cut when generating. It starts with the session’s photo list and no segments: click photos to add them or use “Compose…” to lay them out."
+          }
+        }
+      }
+    },
+    "Abre una sesión o una carpeta de fotos para hacer collages." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open a session or a photo folder to make collages."
+          }
+        }
+      }
+    },
+    "Abrir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        }
+      }
+    },
+    "Ajustes de salida" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Output settings"
+          }
+        }
+      }
+    },
+    "Cambiar la plantilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the template"
+          }
+        }
+      }
+    },
+    "Casilla vacía: suelta aquí una foto de la lista" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empty cell: drop a photo from the list here"
+          }
+        }
+      }
+    },
+    "Centrar encuadres" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset framing"
+          }
+        }
+      }
+    },
+    "Clic para verlo en grande; arrastra para cambiar el orden; suelta encima una foto para meterla en una casilla vacía" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click to see it large; drag to reorder; drop a photo on it to put it in an empty cell"
+          }
+        }
+      }
+    },
+    "Componer los collages" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compose the collages"
+          }
+        }
+      }
+    },
+    "Componer…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compose…"
+          }
+        }
+      }
+    },
+    "Con candado, «Componer», «Aleatorio» y meter fotos no tocan este collage. Solo lo pones y lo quitas tú." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When locked, “Compose”, “Random” and adding photos leave this collage alone. Only you can lock or unlock it."
+          }
+        }
+      }
+    },
+    "Crea un collage y carga sus fotos. Cada sesión puede tener varios, cada uno con su lista de fotos, y se guardan en la carpeta Collages." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a collage and load its photos. Each session can have several, each with its own photo list, and they are saved in the Collages folder."
+          }
+        }
+      }
+    },
+    "Cómo se ordena la lista: por nombre o por fecha de disparo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How the list is sorted: by name or by capture date"
+          }
+        }
+      }
+    },
+    "Empieza con la lista de fotos de la sesión y sin collages: pulsa fotos para meterlas o «Componer…» para repartirlas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It starts with the session’s photo list and no collages: click photos to add them or use “Compose…” to lay them out."
+          }
+        }
+      }
+    },
+    "En los collages" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the collages"
+          }
+        }
+      }
+    },
+    "Entra vacío detrás del que se ve; luego suelta fotos en sus casillas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is added empty after the one on screen; then drop photos into its cells."
+          }
+        }
+      }
+    },
+    "Fotos del collage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collage photos"
+          }
+        }
+      }
+    },
+    "Genera las imágenes en «%@»; las de la vez anterior que ya no tocan van a la Papelera" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creates the images in “%@”; images from the last time that are no longer needed go to the Trash"
+          }
+        }
+      }
+    },
+    "Generar solo el collage %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate only collage %lld"
+          }
+        }
+      }
+    },
+    "Generar solo este" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate only this one"
+          }
+        }
+      }
+    },
+    "Generar todos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate all"
+          }
+        }
+      }
+    },
+    "Las fotos se quedan en orden; si la nueva tiene menos casillas, las últimas salen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photos keep their order; if the new one has fewer cells, the last ones are taken out."
+          }
+        }
+      }
+    },
+    "Meter en los collages" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to the collages"
+          }
+        }
+      }
+    },
+    "Meterlas también en los collages" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also add them to the collages"
+          }
+        }
+      }
+    },
+    "No hay ningún collage con fotos que generar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no collage with photos to generate."
+          }
+        }
+      }
+    },
+    "No se puede abrir el collage «%@»: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t open the collage “%1$@”: %2$@"
+          }
+        }
+      }
+    },
+    "No se puede guardar el collage: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t save the collage: %@"
+          }
+        }
+      }
+    },
+    "Nuevo collage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New collage"
+          }
+        }
+      }
+    },
+    "Nuevo collage…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New collage…"
+          }
+        }
+      }
+    },
+    "Ordenar collages" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reorder collages"
+          }
+        }
+      }
+    },
+    "Pulsa fotos de la lista para meterlas, «Todas» para usarlas todas o «Componer…» para repartirlas en collages." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click photos in the list to add them, “All” to use them all or “Compose…” to lay them out in collages."
+          }
+        }
+      }
+    },
+    "Pulsa una foto para meterla o ir a su casilla; arrástrala a una casilla para ponerla ahí" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click a photo to add it or go to its cell; drag it onto a cell to put it there"
+          }
+        }
+      }
+    },
+    "Quitar collage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove collage"
+          }
+        }
+      }
+    },
+    "Quitar de los collages" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from the collages"
+          }
+        }
+      }
+    },
+    "Quitar este collage (sus fotos vuelven a la lista)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove this collage (its photos go back to the list)"
+          }
+        }
+      }
+    },
+    "Renombrar collage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename collage"
+          }
+        }
+      }
+    },
+    "Reparte las fotos en collages con las plantillas que elijas, al azar o según su contenido. Los collages con candado no se tocan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lays out the photos in collages with the templates you choose, at random or by their content. Locked collages are left alone."
+          }
+        }
+      }
+    },
+    "Se copian a la carpeta del collage: siguen ahí aunque desconectes el disco de origen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They are copied to the collage folder: they stay there even if you disconnect the source drive."
+          }
+        }
+      }
+    },
+    "Sin collages en esta sesión" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No collages in this session"
+          }
+        }
+      }
+    },
+    "Soltar foto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop photo"
+          }
+        }
+      }
+    },
+    "Su carpeta, con las imágenes generadas dentro, va a la Papelera." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its folder, with the generated images inside, goes to the Trash."
+          }
+        }
+      }
+    },
+    "Tiene casillas vacías" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It has empty cells"
+          }
+        }
+      }
+    },
+    "Vuelve a sortear las plantillas de los collages sin candado, con las mismas fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draws new templates for the unlocked collages, with the same photos"
+          }
+        }
+      }
+    },
+    "Vuelve todas las fotos de este collage al encuadre automático y sin zoom" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Returns every photo in this collage to the automatic framing, without zoom"
+          }
+        }
+      }
+    },
+    "Ya hay un collage que se llama «%@»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is already a collage called “%@”."
+          }
+        }
+      }
+    },
+    "Zoom de la foto de la casilla elegida" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom of the photo in the selected cell"
+          }
+        }
+      }
+    },
+    "%lld de %lld en los collages · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld in the collages · %3$@"
+          }
+        }
+      }
+    },
+    "%lld collages · %lld de %lld fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld collages · %2$lld of %3$lld photos"
+          }
+        }
+      }
+    },
+    "¿Borrar el collage «%@»?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the collage “%@”?"
+          }
+        }
+      }
+    },
+    "Así quedará con las opciones de salida. Vuelve a «Encuadre» para retocarlo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is how it will look with the output options. Go back to “Framing” to adjust it."
+          }
+        }
+      }
+    },
+    "Suelta fotos de la lista en las casillas o arrastra una casilla a otra para cambiarlas. Pulsa una casilla para encuadrarla: arrastra la foto, amplía con el gesto de pellizcar o con «Zoom», y Borrar quita su foto." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop photos from the list onto the cells or drag one cell onto another to swap them. Click a cell to frame it: drag the photo, zoom with a pinch or the zoom slider, and Delete removes its photo."
+          }
+        }
+      }
+    },
+    "Las fotos de los collages sin candado (y las que aún no están en ninguno) se reparten al azar entre las plantillas marcadas, en el orden de la lista." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photos of the unlocked collages (and those not in any yet) are spread at random over the selected templates, in list order."
+          }
+        }
+      }
+    },
+    "Se analizan las fotos para dar a cada grupo la plantilla que mejor le encaje. Los collages con candado no se tocan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photos are analysed to give each group the template that suits it best. Locked collages are left alone."
+          }
+        }
+      }
+    },
     "Cada casilla con la proporción de copia de su foto (2:3, 3:4, 4:5, 5:7 o 1:1) y solo una recortada, como mucho un 30 %, para llenar; si no, queda centrado con borde. Solo en las plantillas de rejilla." : {
       "localizations" : {
         "en" : {

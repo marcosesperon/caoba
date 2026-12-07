@@ -92,10 +92,13 @@ final class AppState {
     /// Álbumes de la carpeta de origen y el que está abierto. Aquí y no en la vista, para que
     /// siga abierto al cambiar de módulo.
     let album = AlbumWorkspace()
+    /// Collages con nombre de la sesión y el que está abierto (como el álbum).
+    let collage = CollageWorkspace()
 
     init(app: AppModel) {
         self.app = app
         album.window = self
+        collage.window = self
         jobRunner.onFinish = { [weak self] outcome, quiet in self?.jobFinished(outcome, quiet: quiet) }
     }
 
@@ -240,12 +243,13 @@ final class AppState {
     }
 
     func rescan() async {
-        guard let folder = sourceFolder else { files = []; album.folderChanged(); return }
+        guard let folder = sourceFolder else { files = []; album.folderChanged(); collage.folderChanged(); return }
         isScanning = true
         defer {
             isScanning = false
             // El álbum busca los de esta carpeta (o, si es la misma, toma el formato y la fecha al día).
             album.folderChanged()
+            collage.folderChanged()
         }
         let scanner = FolderScanner()
         knownNames = Set((try? scanner.listImageURLs(in: folder))?.map(\.lastPathComponent) ?? [])

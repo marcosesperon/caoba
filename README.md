@@ -22,7 +22,7 @@ La aplicación se organiza en **12 módulos** agrupados en tres secciones, como 
 ### Creadores
 
 1. **Slideshow** — Vídeos MP4 a partir de fotos o collages, con música, fundidos y efectos Ken Burns
-2. **Collage** — Collages fotográficos con 1049 plantillas y editor de encuadre, y carruseles de Instagram
+2. **Collage** — Collages y carruseles de Instagram con nombre, montados como el álbum, con 1049 plantillas
 3. **Álbum** — Maqueta de álbumes de fotos por pliegos, con reparto automático y exportación para el laboratorio
 4. **Contact Sheet** — Hojas de contacto con las miniaturas de tus fotos
 
@@ -73,13 +73,14 @@ Convierte una colección de fotos en un vídeo con música, montado en un **time
 
 ### 🧩 Collage
 
-- **1049 plantillas** para 1 a 9 fotos en seis proporciones (16:9, 5:4, 3:2, 9:16, 4:5, 2:3) y 1:1, con filtros por número de fotos y proporción.
-- **Secuencia** de collages: Componer al azar entre las plantillas elegidas, Añadir uno a uno, reordenar arrastrando.
-- **Editor de encuadre**: arrastra cada foto dentro de su celda; cambia la plantilla sin perder las fotos.
-- **Ajustar foco** automático por saliencia o por caras.
-- **Mantener las proporciones de las fotos** (activa por defecto): en las plantillas de rejilla, cada casilla con la proporción de copia de su foto y solo una recortada, como mucho un 30 %; si no llena, queda centrado con borde. Con «Estirar», un collage llena siempre. «Componer» y Aleatorias prefieren las plantillas que llenan. También en el Slideshow en modo collages.
-- Lado mayor configurable, separación, esquinas redondeadas, fondo, título, calidad y logo con posición y opacidad.
-- Salida a carpeta con nombres automáticos (`collage_01.jpg`, `collage_02.jpg`…).
+- **Collages y carruseles con nombre**, como los álbumes: varios por sesión, cada uno en `Collages/<nombre>/` con su propia **lista de fotos** (de la carpeta de la sesión, de una carpeta o de una etiqueta de Finder, o arrastradas desde Finder). Al crear uno eliges si son **collages** o un **carrusel de Instagram** (4:5, 1:1 o 3:4, hasta 10 diapositivas).
+- **1049 plantillas** para 1 a 9 fotos en seis proporciones (16:9, 5:4, 3:2, 9:16, 4:5, 2:3) y 1:1, y 30 tramos de carrusel.
+- **Componer** al azar o según el contenido (caras y sujeto), con las plantillas que elijas; los collages **con candado** no se tocan.
+- **Montado como el álbum**: la lista a la izquierda, el collage (o tramo) en grande y la fila abajo. Suelta fotos en las casillas, intercambia casillas (también entre collages), encuadra y amplía cada foto, cambia la plantilla, **− N +** fotos y **otras composiciones ‹ ›** o al azar con las mismas fotos. Se deshace con ⌘Z.
+- **Collage o tramo libre**: cada foto en un marco suelto que mueves y estiras a mano, con imán a bordes, centro, otros marcos y cortes de diapositiva; delante/detrás y marco con sombra.
+- **Mantener las proporciones de las fotos** (activa por defecto): en las plantillas de rejilla, cada casilla con la proporción de copia de su foto y solo una recortada, como mucho un 30 %; si no llena, queda centrado con borde. Con «Estirar», llena siempre. En el carrusel, además, **respetar los cortes** entre diapositivas. También en el Slideshow en modo collages.
+- Lado mayor, separación, esquinas, fondo, **sombra en las fotos**, título, calidad y logo con posición y opacidad.
+- **Generar** abajo, como en el álbum: «Nombre 01.jpg», «02»… (o el carrusel cortado en diapositivas y su panorámica) en la carpeta del collage, sustituyendo lo de la vez anterior.
 
 ### 📖 Álbum
 

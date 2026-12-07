@@ -201,7 +201,7 @@ struct TemplatePicker: View {
                             .frame(width: 90, height: 90)
                             .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(selected.contains(template.id) ? Color.accentColor : .clear, lineWidth: 2))
                             .overlay(alignment: .topTrailing) {
-                                if markUnfittable && !CollagePrintFit.canFit(template) {
+                                if markUnfittable && !CollagePrintFit.canFitSomehow(template) {
                                     Image(systemName: "aspectratio")
                                         .font(.system(size: 9, weight: .semibold))
                                         .foregroundStyle(.white)
