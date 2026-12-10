@@ -130,10 +130,11 @@ struct SessionLayoutTests {
         var layout = layout(root: root)
         let session = try layout.createSession(date: day(2026, 11, 15), name: "ALEX y SOFIA", calendar: calendar)
         #expect(layout.output(.processor, in: session, calendar: calendar).lastPathComponent == "JPG web")
-        let video = layout.output(.slideshow, in: session, fileExtension: "mp4", calendar: calendar)
-        #expect(video.lastPathComponent == "2026-11-15 ALEX y SOFIA - Slideshow.mp4")
-        fm.createFile(atPath: video.path, contents: Data())
-        #expect(layout.output(.slideshow, in: session, fileExtension: "mp4", calendar: calendar).lastPathComponent == "2026-11-15 ALEX y SOFIA - Slideshow 2.mp4")
+        #expect(layout.output(.slideshow, in: session, calendar: calendar).lastPathComponent == "Slideshows")
+        let sheet = layout.output(.contactSheet, in: session, fileExtension: "jpg", calendar: calendar)
+        #expect(sheet.lastPathComponent == "2026-11-15 ALEX y SOFIA - Contact Sheet.jpg")
+        fm.createFile(atPath: sheet.path, contents: Data())
+        #expect(layout.output(.contactSheet, in: session, fileExtension: "jpg", calendar: calendar).lastPathComponent == "2026-11-15 ALEX y SOFIA - Contact Sheet 2.jpg")
 
         layout.outputs[.collage] = "{sesion} / collages"
         #expect(layout.output(.collage, in: session, calendar: calendar).lastPathComponent == "ALEX y SOFIA - collages")
@@ -163,5 +164,10 @@ struct SessionLayoutTests {
         #expect(try JSONDecoder().decode(SessionLayout.self, from: saved).outputs[.album] == "Álbum")
         #expect(read.subfolders == ["RAW", "JPG", "Lightroom"])
         #expect(read.renamerPreset == nil)
+        // El nombre del vídeo de antes pasa a ser la carpeta «Slideshows»; uno cambiado a mano se queda.
+        let legacy = Data(#"{"outputs":{"slideshow":"{fecha_sesion} {sesion} - Slideshow"}}"#.utf8)
+        #expect(try JSONDecoder().decode(SessionLayout.self, from: legacy).outputs[.slideshow] == "Slideshows")
+        let custom = Data(#"{"outputs":{"slideshow":"Vídeos"}}"#.utf8)
+        #expect(try JSONDecoder().decode(SessionLayout.self, from: custom).outputs[.slideshow] == "Vídeos")
     }
 }

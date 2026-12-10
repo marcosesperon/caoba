@@ -86,10 +86,13 @@ enum EffectChoice: Hashable, Codable {
     }
 
     /// Etiqueta corta para la tarjeta del timeline.
+    /// La marca de «Aleatorio»: en el timeline se pinta con el icono de azar (`shuffle`).
+    static let randomBadge = "?"
+
     var badge: String? {
         switch self {
         case .none: return nil
-        case .random: return "?"
+        case .random: return Self.randomBadge
         case .effect(let e):
             switch e {
             case .zoomIn: return "Z+"
@@ -170,8 +173,9 @@ extension TimelineItem.Kind {
     var isTextKind: Bool { if case .text = self { return true } else { return false } }
 }
 
-/// Estado y lógica de la pantalla de Slideshow. Las vistas solo pintan y
-/// llaman aquí; también gestiona la carga y el guardado del `.caoba`.
+/// Estado y lógica de un slideshow con nombre (`Slideshows/<nombre>/`). Las vistas solo pintan
+/// y llaman aquí; también lo lee y lo guarda en su fichero. Lo abre y lo cierra
+/// `SlideshowWorkspace`; su lista de fotos está en `SlideshowDocument+List.swift`.
 @MainActor
 @Observable
 final class SlideshowDocument {
@@ -242,7 +246,13 @@ final class SlideshowDocument {
     var kbChoices: [String: EffectChoice] = [:]
     var kbPoints: [String: KenBurnsPoints] = [:]
     // Collages
-    var sequence: [SequenceItem] = []
+    /// Slideshow de Collages: los collages se montan con el editor del Collage, incrustado aquí.
+    /// `collageState` es su copia (lo que se guarda y lo que mira el deshacer); la pone al día el
+    /// propio editor con cada cambio.
+    let collageEditor = CollageWorkspace()
+    var collageState: CollageDocument?
+    /// Segundos que se mantiene cada collage (por su id), si no es el general.
+    var collageHolds: [String: Double] = [:]
     var selectedTemplates: Set<String> = [] { didSet { if selectedTemplates != oldValue { scheduleSave() } } }
     /// Reparto, reordenar y filtros de la hoja de Componer; se guardan en el preset de la carpeta.
     var composeSheet = ComposeSheetState() { didSet { if composeSheet != oldValue { scheduleSave() } } }
@@ -267,16 +277,48 @@ final class SlideshowDocument {
     private var pendingPreviewURL: URL?
     private var saveTask: Task<Void, Never>?
     private var suppressSave = false
-    private var loadedFolder: URL?
+    /// El fichero del slideshow (`Slideshows/<nombre>/<nombre>.caobaslideshow`) y su vídeo.
+    /// Sin fichero no se guarda nada (lo pone `SlideshowWorkspace` al abrirlo).
+    var fileURL: URL?
+    var videoURL: URL?
     let detector = FocusDetector()
+
+    // Lista de fotos (ver `SlideshowDocument+List.swift`).
+    /// Lo que se guarda de la lista: fotos, si sigue a la carpeta, de dónde salen y su orden.
+    var photoListState = SlideshowPhotoList()
+    /// La lista tal como se ve (y, en Fotos, el orden del vídeo).
+    var photoList: [String] = []
+    /// Las fotos de la lista que se encuentran, en su orden: lo que entra en el vídeo.
+    var files: [URL] = []
+    /// Fotos de la lista cuyo fichero no se encuentra.
+    var missingPhotos: Set<String> = []
+    /// Formato y fecha de las fotos de otras carpetas ya leídas (por su ruta guardada).
+    @ObservationIgnored var otherFiles: [String: ScannedFile] = [:]
+    /// Sube cada vez que se elige un frame desde fuera de la lista: la lista va hasta su foto.
+    var cellTapCount = 0
+    var listFocused = false
+    var lastError: String?
+    /// «Recomponer» (fecha + variedad) en marcha: se puede cancelar.
+    @ObservationIgnored var recomposeTask: Task<Void, Never>?
+    /// Al abrirlo se ha convertido algo de antes (la secuencia de collages): se guarda enseguida.
+    @ObservationIgnored private var convertedOnLoad = false
+
+    // Deshacer (ver «Deshacer y rehacer»).
+    /// El de la ventana (lo pone la vista).
+    @ObservationIgnored weak var undoManager: UndoManager? {
+        didSet { undoManager?.levelsOfUndo = 50 }
+    }
+    /// Cambia con cada paso que se apunta, se deshace o se rehace: los botones ↶ ↷ lo miran.
+    private(set) var undoToken = 0
+    /// Cómo estaba el slideshow tras el último cambio apuntado.
+    @ObservationIgnored private var undoBase: SlideshowPreset?
+    @ObservationIgnored private var lastUndoDate: Date?
 
     init(app: AppState) {
         self.app = app
     }
 
     // MARK: - Derivados
-
-    var files: [URL] { app.checkedFiles }
 
     func duration(of url: URL) -> Double {
         photoDurations[url.lastPathComponent] ?? durationPerPhoto
@@ -314,7 +356,28 @@ final class SlideshowDocument {
         photoDurations[name] = seconds
     }
 
-    var rows: [CollageRow] { CollageSequenceEditor.rows(from: sequence, files: files, fitGap: fitGap) }
+    /// Los collages del vídeo (los que tienen alguna foto), con su tiempo propio.
+    var rows: [CollageRow] {
+        guard mode == .collage, collageState != nil else { return [] }
+        return collageEditor.rows
+            .filter { $0.emptyCells.count < $0.template.photos }
+            .map { row in
+                var row = row
+                row.hold = collageHolds[row.id.uuidString]
+                return row
+            }
+    }
+
+    /// Un collage tal como lo edita «Frame», aunque aún no tenga fotos (recién añadido): esos no
+    /// salen en el vídeo ni en el timeline, pero se pueden llenar.
+    func editorRow(_ id: UUID) -> CollageRow? {
+        guard mode == .collage, var row = collageEditor.rows.first(where: { $0.id == id }) else { return nil }
+        row.hold = collageHolds[row.id.uuidString]
+        return row
+    }
+
+    /// Ids de los collages, en orden.
+    private var collageIDs: [UUID] { collageState?.collages.map(\.id) ?? [] }
 
     /// «Mantener las proporciones»: la separación en partes del lado mayor, o `nil` si está apagada.
     var fitGap: Double? { csKeepPrintRatios ? CollagePrintFit.relativeGap(collageOptions.collage) : nil }
@@ -635,7 +698,7 @@ final class SlideshowDocument {
     }
 
     var canGenerate: Bool {
-        guard app.destinationFile != nil else { return false }
+        guard videoURL != nil else { return false }
         switch mode {
         case .photos: return !files.isEmpty
         case .collage: return !rows.isEmpty
@@ -672,36 +735,34 @@ final class SlideshowDocument {
     }
 
     func setHold(_ seconds: Double?, for id: UUID) {
-        guard let i = sequence.firstIndex(where: { $0.id == id }) else { return }
         // Tocar el Mantener a mano (o quitarlo) hace que el ritmo ya no lo cuente como suyo.
         rhythmItems.remove(id.uuidString)
-        sequence[i].hold = seconds.map { max(0, min(60, ($0 * 2).rounded() / 2)) }
+        collageHolds[id.uuidString] = seconds.map { max(0, min(60, ($0 * 2).rounded() / 2)) }
     }
 
-    /// Los collages estrenan identificador cada vez que se abre la carpeta, así que en el
-    /// fichero se apuntan por su posición («collage:3»); las fotos, por su nombre como siempre.
+    /// Antes, los collages estrenaban identificador cada vez que se abría la carpeta y en el
+    /// fichero se apuntaban por su posición («collage:3»). Ahora su id se guarda con ellos y va tal cual.
     private static let savedCollagePrefix = "collage:"
 
-    private var savedRhythmItems: [String] {
-        let positions = Dictionary(uniqueKeysWithValues: sequence.enumerated().map { ($1.id.uuidString, $0) })
-        return rhythmItems.map { id in positions[id].map { Self.savedCollagePrefix + String($0) } ?? id }.sorted()
-    }
+    private var savedRhythmItems: [String] { rhythmItems.sorted() }
 
-    /// Al cargar: «collage:3» vuelve a ser el identificador del cuarto collage de la secuencia.
-    /// Lo que apunte a un collage que ya no existe (o a identificadores de versiones anteriores) se descarta.
+    /// Al cargar: «collage:3» (ficheros de antes) vuelve a ser el id del cuarto collage. Lo que
+    /// apunte a un collage que ya no existe se descarta.
     private func restoredRhythmItems(_ saved: Set<String>) -> Set<String> {
-        Set(saved.compactMap { id in
+        let ids = collageIDs
+        let known = Set(ids.map(\.uuidString))
+        return Set(saved.compactMap { id in
             if id.hasPrefix(Self.savedCollagePrefix) {
-                guard let i = Int(id.dropFirst(Self.savedCollagePrefix.count)), sequence.indices.contains(i) else { return nil }
-                return sequence[i].id.uuidString
+                guard let i = Int(id.dropFirst(Self.savedCollagePrefix.count)), ids.indices.contains(i) else { return nil }
+                return ids[i].uuidString
             }
-            return UUID(uuidString: id) == nil ? id : nil
+            return UUID(uuidString: id) == nil || known.contains(id) ? id : nil
         })
     }
 
     func equalizeDurations() {
         photoDurations = [:]
-        for i in sequence.indices { sequence[i].hold = nil }
+        collageHolds = [:]
         rhythmItems = []
     }
 
@@ -831,7 +892,7 @@ final class SlideshowDocument {
                 photoDurations[url.lastPathComponent] = (duration * 100).rounded() / 100
             case .collage(let row):
                 let fixed = CollageSlideshow.emptyFrameSeconds + reveal * Double(row.template.photos)
-                if let i = sequence.firstIndex(where: { $0.id == row.id }) { sequence[i].hold = max(0, ((duration - fixed) * 100).rounded() / 100) }
+                collageHolds[row.id.uuidString] = max(0, ((duration - fixed) * 100).rounded() / 100)
             case .cover, .credits, .text:
                 break
             }
@@ -840,13 +901,20 @@ final class SlideshowDocument {
         scheduleSave()
     }
 
-    func toggleExcluded(_ url: URL) {
-        if let file = app.files.first(where: { $0.url == url }) { app.toggle(file) }
+    /// Saca una foto del vídeo (la × del timeline): sigue en la lista, con fondo rojo.
+    func removePhoto(_ url: URL) {
+        if let photo = photoRef(for: url.lastPathComponent) { setInVideo(photo, false) }
     }
 
+    /// Mueve una foto delante de otra (arrastrando en el timeline): la lista pasa a orden manual.
     func movePhoto(named moved: String, before target: String) {
-        guard let from = app.files.firstIndex(where: { $0.name == moved }), let to = app.files.firstIndex(where: { $0.name == target }) else { return }
-        app.moveFiles(from: IndexSet(integer: from), to: to > from ? to + 1 : to)
+        guard let from = photoRef(for: moved), let to = photoRef(for: target) else { return }
+        var order = photoList
+        guard let i = order.firstIndex(of: from) else { return }
+        order.remove(at: i)
+        let j = order.firstIndex(of: to) ?? order.count
+        order.insert(from, at: i <= j ? j + 1 : j)
+        setManualOrder(order)
     }
 
     func choice(for url: URL) -> EffectChoice { kbChoices[url.lastPathComponent] ?? .none }
@@ -957,80 +1025,84 @@ final class SlideshowDocument {
 
     // MARK: Collages
 
+    /// Plantillas para «Añadir»: las de la proporción del vídeo, también las superpuestas (las
+    /// casillas pueden quedar vacías).
     var visibleTemplatesForAdd: [CollageTemplate] {
-        let assigned = rows.reduce(0) { $0 + $1.files.count }
-        return CollageTemplates.filter(includeOverlap: true).filter { $0.photos <= files.count - assigned }
+        CollageTemplates.filter(aspectLabel: format.label, includeOverlap: true)
     }
 
+    /// Plantillas de partida si no se marca ninguna: las de rejilla de 1 a 4 fotos con la
+    /// proporción del vídeo (o, si no hay, las de siempre).
+    var defaultCollageTemplates: [CollageTemplate] {
+        let own = CollageTemplates.filter(aspectLabel: format.label).filter { (1...4).contains($0.photos) }
+        return own.isEmpty ? CollageWorkspace.defaultTemplates : own
+    }
+
+    /// «Componer»: el editor reparte en collages (al azar o según el contenido, con las plantillas
+    /// marcadas) **todas** las fotos de la lista, como hacía siempre el Slideshow: también las que
+    /// aún no están en ninguno. Los collages con candado y los libres no se tocan.
     func compose() {
-        let templates = selectedTemplates.compactMap(CollageTemplates.template(id:))
         selection = .none
-        guard composeSheet.mode == .content else {
-            let (grouped, _) = CollageRenderer.group(files: files, templates: templates, mode: .random, fitGap: fitGap)
-            sequence = grouped.map { SequenceItem(templateID: $0.template.id, focusPoints: $0.focusPoints) }
-            return
-        }
-        // Según el contenido: analiza, reordena la lista de la app y deja el foco puesto.
-        composeTask?.cancel()
-        let snapshot = files
-        composeProgress = ComposeProgress(done: 0, total: snapshot.count)
-        composeTask = Task {
-            defer { composeProgress = nil; composeTask = nil }
-            do {
-                let result = try await ContentComposition.compose(files: snapshot, templates: templates, allowReorder: composeSheet.allowReorder,
-                                                                  detector: detector, fitGap: fitGap) { done in
-                    self.composeProgress = ComposeProgress(done: done, total: snapshot.count)
-                }
-                app.reorderCheckedFiles(to: result.order)
-                sequence = result.sequence
-            } catch {
-                // Cancelado: se deja todo como estaba.
-            }
-        }
+        collageEditor.updateCompose(composeSheet.settings(selectedTemplates: selectedTemplates))
+        let used = collageEditor.usedPhotos
+        collageEditor.recompose(from: 0, adding: collageEditor.photoList.filter { !used.contains($0) },
+                                mode: composeSheet.mode, action: L("Componer"))
     }
 
-    func cancelCompose() { composeTask?.cancel() }
+    func cancelCompose() { collageEditor.cancelCompose() }
 
+    /// Un collage vacío con esta plantilla, siempre al final del vídeo (se llena soltando fotos).
     func addTemplate(_ template: CollageTemplate) {
-        let item = SequenceItem(templateID: template.id, focusPoints: Array(repeating: nil, count: template.photos))
-        sequence.append(item)
-        selection = .collage(item.id)
+        // El editor añade detrás del elegido: se elige antes el último.
+        collageEditor.selectedItem = max(0, collageIDs.count - 1)
+        collageEditor.addCollage(template)
+        let ids = collageIDs
+        if ids.indices.contains(collageEditor.selectedItem) { selection = .collage(ids[collageEditor.selectedItem]) }
     }
 
+    /// Quita un collage: sus fotos vuelven a la lista.
     func removeCollage(_ id: UUID) {
-        sequence.removeAll { $0.id == id }
+        if let index = collageIDs.firstIndex(of: id) { collageEditor.removeCollage(at: index) }
         if case .collage(let selected) = selection, selected == id { selection = .none }
     }
 
     func moveCollage(_ moved: UUID, before target: UUID) {
-        guard let from = sequence.firstIndex(where: { $0.id == moved }), let to = sequence.firstIndex(where: { $0.id == target }) else { return }
-        sequence.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
+        collageEditor.moveCollage(moved, onto: target)
     }
 
-    func pruneSequence() {
-        var count = 0
-        sequence = sequence.filter { item in
-            guard let t = item.template, count + t.photos <= files.count else { return false }
-            count += t.photos
-            return true
+    /// Mueve un collage delante o detrás de otro (soltándolo en el timeline).
+    func moveCollage(_ moved: UUID, to target: UUID, after: Bool) {
+        collageEditor.moveCollage(moved, to: target, after: after)
+    }
+
+    /// Prepara el editor de collages con estos collages (al abrir el slideshow o al deshacer).
+    private func attachCollages(_ collages: CollageDocument) {
+        collageState = collages
+        if collageEditor.isEmbedded {
+            collageEditor.replaceEmbedded(collages)
+            return
+        }
+        collageEditor.embeddedDefaultTemplates = { [weak self] in self?.defaultCollageTemplates ?? CollageWorkspace.defaultTemplates }
+        collageEditor.embeddedAspectLabel = { [weak self] in self?.format.label ?? VideoFormat.landscape16x9.label }
+        let folder = fileURL?.deletingLastPathComponent()
+        collageEditor.attachEmbedded(collages, window: app, root: folder?.deletingLastPathComponent().deletingLastPathComponent(),
+                                     folder: folder) { [weak self] changed in
+            guard let self else { return }
+            self.collageState = changed
+            self.refreshList()
         }
     }
 
-    func adjustFocus(_ focusMode: FocusMode) {
-        let snapshot = rows
-        isAssigning = true
-        Task {
-            for row in snapshot {
-                guard let itemIndex = sequence.firstIndex(where: { $0.id == row.id }) else { continue }
-                for (cell, url) in row.files.enumerated() where !sequence[itemIndex].manualCells.contains(cell) {
-                    let result = await detector.focus(for: url, mode: focusMode)
-                    if sequence.indices.contains(itemIndex), sequence[itemIndex].focusPoints.indices.contains(cell) {
-                        sequence[itemIndex].focusPoints[cell] = focusMode == .center ? nil : result.point
-                    }
-                }
-            }
-            isAssigning = false
-        }
+    /// Lo del vídeo que el editor necesita para dibujar igual (fondo, separación, esquinas,
+    /// sombra y «Mantener las proporciones»). La vista lo llama con cada cambio.
+    func syncCollageSettings() {
+        guard mode == .collage, var settings = collageEditor.document?.settings else { return }
+        settings.gap = csGap
+        settings.background = csBackground
+        settings.cornerRadius = csRadius
+        settings.shadow = csShadow > 0
+        settings.keepPrintRatios = csKeepPrintRatios
+        collageEditor.updateSettings(settings)
     }
 
     // MARK: Teclado
@@ -1041,7 +1113,7 @@ final class SlideshowDocument {
         case .cover: coverURL = nil; selection = .none
         case .credits: creditsURL = nil; selection = .none
         case .text(let id): removeTextCard(id)
-        case .photo(let name): if let url = files.first(where: { $0.lastPathComponent == name }) { toggleExcluded(url) }; selection = .none
+        case .photo(let name): if let url = files.first(where: { $0.lastPathComponent == name }) { removePhoto(url) }; selection = .none
         case .track(let id): removeTrack(id)
         case .collage(let id): removeCollage(id)
         }
@@ -1179,9 +1251,16 @@ final class SlideshowDocument {
     }
 
     /// El vídeo final pasa por la cola: si otra ventana está generando el suyo, espera su turno.
+    /// Se guarda en la carpeta del slideshow (`<nombre>.mp4`), sin preguntar: el de la vez
+    /// anterior va a la Papelera justo antes de empezar.
     func generate() {
-        guard let output = app.destinationFile else { return }
-        app.app.videoQueue.submit(app) { [weak self] in self?.launch(output: output, preview: false) }
+        guard let output = videoURL else { return }
+        app.app.videoQueue.submit(app) { [weak self] in
+            if FileManager.default.fileExists(atPath: output.path) {
+                try? FileManager.default.trashItem(at: output, resultingItemURL: nil)
+            }
+            self?.launch(output: output, preview: false)
+        }
     }
 
     /// Solo para pruebas desde línea de comandos: vista previa a un fichero concreto.
@@ -1268,7 +1347,68 @@ final class SlideshowDocument {
         return String(format: "%d:%02d", s / 60, s % 60)
     }
 
-    // MARK: - Persistencia .caoba
+    // MARK: - Deshacer y rehacer
+
+    /// La vista lo llama con cada cambio del montaje (`snapshot`). Apunta en el deshacer cómo
+    /// estaba antes; los cambios seguidos en menos de 1 s (arrastrar un deslizador, teclear)
+    /// cuentan como un solo paso.
+    func noteChange() {
+        let now = makePreset()
+        guard let before = undoBase else { undoBase = now; return }
+        guard before != now else { return }
+        undoBase = now
+        // El encuadre automático de los collages (que se calcula solo) no es un paso que deshacer.
+        guard Self.undoKey(before) != Self.undoKey(now) else { return }
+        if let last = lastUndoDate, Date().timeIntervalSince(last) < 1, undoManager?.canUndo == true {
+            lastUndoDate = Date()
+            return
+        }
+        lastUndoDate = Date()
+        registerUndo(restoring: before)
+    }
+
+    /// Lo que cuenta para el deshacer: todo menos el encuadre automático y lo analizado de las fotos.
+    private static func undoKey(_ preset: SlideshowPreset) -> SlideshowPreset {
+        var key = preset
+        key.collage?.collages?.autoFocus = [:]
+        key.collage?.collages?.photoInfo = [:]
+        return key
+    }
+
+    /// Apunta cómo volver a `state`. Al deshacer, se apunta lo de ahora para poder rehacer.
+    private func registerUndo(restoring state: SlideshowPreset) {
+        undoManager?.registerUndo(withTarget: self) { doc in
+            let current = doc.makePreset()
+            doc.restore(state)
+            doc.registerUndo(restoring: current)
+        }
+        undoToken += 1
+    }
+
+    /// Vuelve a un estado guardado sin perder el frame elegido (si sigue existiendo).
+    private func restore(_ state: SlideshowPreset) {
+        let selected = selection
+        load(state)
+        undoBase = makePreset()
+        lastUndoDate = nil
+        if items.contains(where: { $0.selection == selected }) { selection = selected }
+        undoToken += 1
+        // `load` deja el guardado en pausa hasta la siguiente vuelta: se guarda justo después.
+        Task { @MainActor [weak self] in self?.scheduleSave() }
+    }
+
+    func undo() { undoManager?.undo(); undoToken += 1 }
+    func redo() { undoManager?.redo(); undoToken += 1 }
+
+    /// Al abrir otro slideshow, su historial empieza de cero.
+    private func clearUndo() {
+        undoManager?.removeAllActions(withTarget: self)
+        undoBase = nil
+        lastUndoDate = nil
+        undoToken += 1
+    }
+
+    // MARK: - Guardado en su fichero
 
     /// Todo lo que se guarda, en un valor comparable para detectar cambios.
     struct Snapshot: Equatable {
@@ -1281,9 +1421,9 @@ final class SlideshowDocument {
         var durations: [String: Double]
         var tracks: [AudioTrack]; var fadeOut: Bool; var normalize: Bool; var loopPlaylist: Bool; var crossfade: Double; var fadeOutDuration: Double
         var kb: KenBurnsSettings; var choices: [String: EffectChoice]; var points: [String: KenBurnsPoints]
-        var sequence: [SequenceItem]; var reveal: Double; var hold: Double; var bg: CanvasColor; var gap: Double; var radius: Double; var shadow: Double
+        var collages: CollageDocument?; var holds: [String: Double]; var reveal: Double; var hold: Double; var bg: CanvasColor; var gap: Double; var radius: Double; var shadow: Double
         var keepPrintRatios: Bool
-        var sortMode: SortMode; var manualOrder: Bool; var orientation: OrientationFilter; var order: [String]; var excluded: Set<String>
+        var list: SlideshowPhotoList
     }
 
     var snapshot: Snapshot {
@@ -1295,30 +1435,55 @@ final class SlideshowDocument {
                  watermark: watermarkURL, wmPosition: wmPosition, wmSize: wmSize, wmOpacity: wmOpacity,
                  durations: photoDurations, tracks: tracks, fadeOut: fadeOut, normalize: normalize, loopPlaylist: loopPlaylist, crossfade: crossfade, fadeOutDuration: fadeOutDuration,
                  kb: kbSettings, choices: kbChoices, points: kbPoints,
-                 sequence: sequence, reveal: reveal, hold: hold, bg: csBackground, gap: csGap, radius: csRadius, shadow: csShadow,
+                 collages: collageState, holds: collageHolds, reveal: reveal, hold: hold, bg: csBackground, gap: csGap, radius: csRadius, shadow: csShadow,
                  keepPrintRatios: csKeepPrintRatios,
-                 sortMode: app.sortMode, manualOrder: app.isManualOrder, orientation: app.orientationFilter, order: app.files.map(\.name), excluded: app.excludedNames)
+                 list: photoListState)
     }
 
+    /// Guarda a los 2 s del último cambio (los cambios seguidos se juntan en uno).
     func scheduleSave() {
-        guard !suppressSave, let folder = app.sourceFolder, loadedFolder == folder else { return }
+        guard !suppressSave, let file = fileURL else { return }
         saveTask?.cancel()
         let preset = makePreset()
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
-            if (try? preset.save(in: folder)) != nil { self?.app.markFolderConfigSaved() }
+            self?.write(preset, to: file)
         }
+    }
+
+    /// Guarda ya lo pendiente (al cerrar el slideshow o cambiar de sesión).
+    func flushSave() {
+        guard saveTask != nil else { return }
+        saveTask?.cancel()
+        saveTask = nil
+        guard let file = fileURL else { return }
+        write(makePreset(), to: file)
+    }
+
+    private func write(_ preset: SlideshowPreset, to file: URL) {
+        do {
+            try preset.save(to: file)
+        } catch {
+            lastError = L("No se puede guardar el slideshow: \(error.localizedDescription)")
+        }
+    }
+
+    /// Al cerrar: lo pendiente se guarda y lo que va en segundo plano se corta, para que nada
+    /// acabe tarde sobre otro slideshow.
+    func close() {
+        flushSave()
+        composeTask?.cancel()
+        recomposeTask?.cancel()
+        collageEditor.detachEmbedded()
+        clearUndo()
+        fileURL = nil
     }
 
     private func makePreset() -> SlideshowPreset {
         var p = SlideshowPreset()
         p.mode = mode.rawValue
-        // «manual» = orden hecho a mano arrastrando (el orden en sí va en `fileOrder`).
-        p.sortMode = app.isManualOrder ? "manual" : app.sortMode.rawValue
-        p.orientationFilter = app.orientationFilter.rawValue
-        p.fileOrder = app.files.map(\.name)
-        p.excludedFiles = Array(app.excludedNames).sorted()
+        p.photoList = photoListState
         p.videoFormat = format.rawValue
         p.durationPerPhoto = durationPerPhoto
         p.durations = photoDurations
@@ -1361,35 +1526,27 @@ final class SlideshowDocument {
         cs.shadowIntensity = csShadow
         // Se guarda siempre (también apagada): sin el campo, vale activa.
         cs.keepPrintRatios = csKeepPrintRatios
-        let stretched = sequence.indices.filter { sequence[$0].stretch }
-        cs.stretchRows = stretched.isEmpty ? nil : stretched
-        cs.sequence = sequence.compactMap { $0.template?.id }
-        var holds: [String: Double] = [:]
-        for (i, item) in sequence.enumerated() { if let h = item.hold { holds[String(i)] = h } }
-        cs.holdByRow = holds
-        var focus: [String: [SlideshowPreset.FocusPoint]] = [:]
-        for (i, row) in rows.enumerated() {
-            focus[String(i)] = row.files.enumerated().map { cell, url in
-                SlideshowPreset.FocusPoint(file: url.lastPathComponent, fx: row.focusPoints[cell].map { Double($0.x) }, fy: row.focusPoints[cell].map { Double($0.y) })
-            }
-        }
-        cs.focusPoints = focus
+        // Los collages van con el editor del Collage (con su lista); la secuencia de antes ya no.
+        cs.collages = collageState
+        cs.holdByCollage = collageHolds.isEmpty ? nil : collageHolds
         cs.compose = composeSheet.settings(selectedTemplates: selectedTemplates)
         p.collage = cs
         return p
     }
 
-    func loadPresetIfNeeded() {
-        guard let folder = app.sourceFolder, folder != loadedFolder else { return }
-        loadedFolder = folder
+    /// Abre un slideshow guardado. Con `template` (recién creado con una plantilla elegida en
+    /// «Nuevo slideshow…»), se le aplica; no cambia ni el tipo ni el formato, que ya vienen puestos.
+    func open(_ preset: SlideshowPreset, file: URL, video: URL, template: SlideshowPreset? = nil) {
+        fileURL = file
+        videoURL = video
         selection = .none
-        guard let preset = SlideshowPreset.load(from: folder) else {
-            resetToDefaults()
-            // Sesión sin montaje: se empieza con la plantilla de Ajustes › Sesiones, si hay.
-            applySessionTemplate()
-            return
-        }
+        convertedOnLoad = false
         load(preset)
+        if let template { apply(template: template) }
+        // Lo convertido se guarda ya: así el fichero queda en la forma nueva aunque no se toque nada.
+        if convertedOnLoad, let file = fileURL { write(makePreset(), to: file) }
+        // El punto de partida del deshacer: lo recién abierto.
+        undoBase = makePreset()
     }
 
     // MARK: - Plantillas
@@ -1413,30 +1570,25 @@ final class SlideshowDocument {
     /// `{sesion}` y `{fecha_sesion}` se rellenan con la sesión de las fotos.
     func apply(template: SlideshowPreset) {
         var merged = makePreset().applying(template: template, session: photoSession)
-        // El orden y las excluidas ya están en la lista de la app: no se vuelven a cargar (al abrir
-        // una sesión nueva la carpeta puede estar leyéndose todavía y se desordenaría).
-        merged.sortMode = nil; merged.orientationFilter = nil; merged.fileOrder = nil; merged.excludedFiles = nil
+        // Fotos o Collages y el formato se eligen al crear el slideshow: una plantilla no los cambia.
+        merged.mode = mode.rawValue
+        merged.videoFormat = format.rawValue
         load(merged)
         // `load` deja el guardado en pausa hasta la siguiente vuelta: se guarda justo después.
         Task { @MainActor [weak self] in self?.scheduleSave() }
     }
 
-    /// Con fotos de una sesión, la plantilla elegida en Ajustes › Sesiones › Slideshow (si existe).
-    private func applySessionTemplate() {
-        guard photoSession != nil, let name = app.sessions.layout.slideshowTemplate,
-              let template = PresetStore.shared.presets(.slideshow, as: SlideshowPreset.self).first(where: { $0.name == name })
-        else { return }
-        apply(template: template.settings)
-    }
 
     /// Pone en el documento un montaje guardado (o uno con una plantilla aplicada).
     private func load(_ preset: SlideshowPreset) {
         suppressSave = true
         defer { Task { @MainActor [weak self] in self?.suppressSave = false } }
         resetToDefaults()
-        if let m = preset.mode.flatMap(Mode.init(rawValue:)) { mode = m }
-        if let s = preset.sortMode.flatMap(SortMode.init(rawValue:)) { app.sortMode = s }
-        if let o = preset.orientationFilter.flatMap(OrientationFilter.init(rawValue:)) { app.orientationFilter = o }
+        mode = preset.mode.flatMap(Mode.init(rawValue:)) ?? .photos
+        // La lista va primero: lo demás (collages, pistas que empiezan en una foto) la necesita.
+        photoListState = preset.photoList ?? SlideshowPhotoList()
+        otherFiles = [:]
+        refreshList()
         if let f = preset.videoFormat.flatMap(VideoFormat.init(rawValue:)) { format = f }
         if let d = preset.durationPerPhoto { durationPerPhoto = d }
         photoDurations = preset.durations ?? [:]
@@ -1494,14 +1646,6 @@ final class SlideshowDocument {
         loopPlaylist = preset.audio?.loopPlaylist ?? true
         crossfade = preset.audio?.crossfade ?? AudioOptions.crossfadeSeconds
         fadeOutDuration = preset.audio?.fadeoutDuration ?? AudioOptions.fadeOutSeconds
-        // Manda el orden manual común de la carpeta (ya aplicado al abrirla). Solo sin él se usa
-        // el orden guardado del Slideshow; y si era manual (proyectos de antes, también de la app
-        // antigua), pasa a ser el orden común.
-        if !app.isManualOrder, let order = preset.fileOrder {
-            app.applyOrder(names: order)
-            if preset.sortMode == "manual" { app.adoptManualOrder(names: order) }
-        }
-        if let excluded = preset.excludedFiles { app.excludedNames = Set(excluded).intersection(app.files.map(\.name)) }
         if let kb = preset.kenBurns {
             kbSettings = KenBurnsSettings(intensity: kb.intensity.flatMap(KenBurnsIntensity.init(rawValue:)) ?? .normal,
                                           easing: kb.easing.flatMap(KenBurnsEasing.init(rawValue:)) ?? .easeInOut,
@@ -1527,23 +1671,35 @@ final class SlideshowDocument {
             composeSheet = ComposeSheetState(cs.compose)
             if cs.compose == nil { composeSheet.filters.aspect = format.label }
             selectedTemplates = Set(cs.compose?.selectedTemplates ?? [])
-            sequence = (cs.sequence ?? []).compactMap { id in
-                CollageTemplates.template(id: id).map { SequenceItem(templateID: $0.id, focusPoints: Array(repeating: nil, count: $0.photos)) }
-            }
-            if let holds = cs.holdByRow {
-                for (key, value) in holds { if let i = Int(key), sequence.indices.contains(i) { sequence[i].hold = value } }
-            }
             csKeepPrintRatios = cs.keepPrintRatios ?? true
-            for i in cs.stretchRows ?? [] where sequence.indices.contains(i) { sequence[i].stretch = true }
-            rhythmItems = restoredRhythmItems(rhythmItems)
-            if let focus = cs.focusPoints {
-                for (key, cells) in focus {
-                    guard let i = Int(key), sequence.indices.contains(i) else { continue }
-                    for (cell, fp) in cells.enumerated() where sequence[i].focusPoints.indices.contains(cell) {
-                        if let fx = fp.fx, let fy = fp.fy { sequence[i].focusPoints[cell] = CGPoint(x: fx, y: fy); sequence[i].manualCells.insert(cell) }
-                    }
-                }
+            collageHolds = cs.holdByCollage ?? [:]
+        }
+        // Slideshow de Collages: sus collages (o la secuencia de antes, convertida) al editor.
+        if mode == .collage {
+            let list = photoListState
+            var collages: CollageDocument
+            if let saved = preset.collage?.collages {
+                collages = saved
+            } else if let legacy = preset.legacyCollages(photos: photoList) {
+                collages = legacy.document
+                collageHolds = legacy.holds
+                convertedOnLoad = true
+            } else {
+                collages = CollageDocument(compose: preset.collage?.compose ?? ComposeSettings())
+                collages.order = list.order
+                collages.listFollowsFolder = list.followsFolder
+                collages.listOrigin = list.origin
+                collages.listSortByDate = list.sort == .date
             }
+            attachCollages(collages)
+            // Los de antes podían tener otra proporción que la del vídeo: se pasan a la suya.
+            if (collages.collages.contains { $0.template?.aspectLabel != format.label }) {
+                collageEditor.changeAspect(to: format.label)
+                convertedOnLoad = true
+            }
+            syncCollageSettings()
+            rhythmItems = restoredRhythmItems(rhythmItems)
+            refreshList()
         }
         // Pistas: el inicio por foto de los ficheros antiguos se convierte a tiempo del vídeo.
         let tl = timeline
@@ -1558,8 +1714,10 @@ final class SlideshowDocument {
         for track in tracks where !Self.isMissing(track.url) { Task { if let d = try? await AudioPlan.duration(of: track.url) { trackDurations[track.id] = d } } }
     }
 
+    /// Todo a sus valores de partida menos el tipo (Fotos o Collages) y la lista de fotos, que son
+    /// del slideshow y no de sus ajustes.
     func resetToDefaults() {
-        mode = .photos; format = .landscape16x9; durationPerPhoto = 4; photoDurations = [:]
+        format = .landscape16x9; durationPerPhoto = 4; photoDurations = [:]
         transitionChoice = .kind(.crossfade); transitionDuration = SlideshowSpec.transitionSeconds; itemTransitions = [:]; itemTransitionDurations = [:]
         coverURL = nil; coverDuration = 4; creditsURL = nil; creditsDuration = 4
         textCards = []
@@ -1569,7 +1727,7 @@ final class SlideshowDocument {
         crossfade = AudioOptions.crossfadeSeconds; fadeOutDuration = AudioOptions.fadeOutSeconds
         beatTracks = [:]; beatsPerCut = nil; rhythmItems = []; rhythmMessage = nil; crossfadeMessage = nil
         kbSettings = KenBurnsSettings(); kbChoices = [:]; kbPoints = [:]
-        sequence = []; reveal = 1.5; hold = 3; csBackground = .white; csGap = 10; csRadius = 0; csShadow = 50; csKeepPrintRatios = true
+        reveal = 1.5; hold = 3; csBackground = .white; csGap = 10; csRadius = 0; csShadow = 50; csKeepPrintRatios = true
         composeSheet = ComposeSheetState(); selectedTemplates = []; addFilters = TemplateFilterState()
         // Por defecto, plantillas de la proporción del vídeo.
         composeSheet.filters.aspect = format.label; addFilters.aspect = format.label

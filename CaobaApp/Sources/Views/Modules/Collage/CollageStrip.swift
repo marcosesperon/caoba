@@ -14,7 +14,9 @@ struct CollageStrip: View {
     @State private var showAdd = false
     @State private var addFilters = TemplateFilterState()
 
-    private var collage: CollageWorkspace { appState.collage }
+    /// El del entorno si va dentro de un slideshow; si no, el del módulo Collage de la ventana.
+    @Environment(\.collageWorkspace) private var embeddedCollage
+    private var collage: CollageWorkspace { embeddedCollage ?? appState.collage }
     /// Lado mayor de cada collage dibujado: de sobra para una fila de unos cientos de puntos.
     private static let side = 700
     /// Lo mismo por diapositiva en el carrusel.
@@ -207,7 +209,7 @@ struct CollageStrip: View {
             let free = Carousel.maxSlides - document.slideCount
             templates = CarouselTemplates.templates(for: format).filter { ($0.slides ?? 1) <= free }
         } else {
-            templates = CollageTemplates.filter(photos: addFilters.photos, aspectLabel: addFilters.aspect, type: addFilters.type)
+            templates = CollageTemplates.filter(photos: addFilters.photos, aspectLabel: addFilters.aspect, includeOverlap: collage.includesOverlap, type: addFilters.type)
         }
         return VStack(alignment: .leading, spacing: 8) {
             Text(document.isCarousel ? "Añadir tramo" : "Añadir collage").font(.headline)

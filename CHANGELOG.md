@@ -2,6 +2,20 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.48.0 — 2026-12-10
+
+- **Slideshow, como el Collage**: slideshows con nombre (varios por sesión, en `Slideshows/<nombre>/`), cada uno con su propia lista de fotos y su vídeo guardado en su carpeta (el anterior va a la Papelera). El slideshow que tenías se pasa solo a uno llamado «Slideshow».
+- **Tipo, plantilla y formato al crear**: Fotos o Collages, la plantilla (si tiene formato, se usa el suyo) y el formato del vídeo, que ya no cambia después.
+- **Nueva pantalla**: la lista a la izquierda; en el centro las pestañas Frame, Vídeo, Portada y texto y Música; el timeline abajo con el alto justo, y Vista previa y Generar en la barra de abajo. En «Frame», el elegido en grande a la izquierda y sus ajustes a la derecha, con ‹ N de M › para ir de uno a otro.
+- **Quitar fotos sin perderlas**: en Fotos, la × de una foto del timeline la saca del vídeo y en la lista queda en rojo; púlsala o arrástrala al timeline para volver a meterla.
+- **Arrastrar y soltar**: suelta fotos de la lista en el timeline (una barra marca el hueco) o sobre la foto del frame para cambiarles el sitio.
+- **Recomponer**: ordena por fecha sin dejar seguidas dos fotos casi iguales y alternando horizontales y verticales.
+- **Collages con el editor del Collage**: en un slideshow de Collages cada collage se edita como en el módulo Collage (encuadre en su sitio, libre, − N +, otras composiciones), solo con plantillas del formato del vídeo.
+- **Deshacer con ⌘Z** todo lo que cambias en el slideshow.
+- La vista previa de una foto se ve como en el vídeo: entera sobre negro si no lleva efecto.
+- La marca de efecto de las fotos del timeline dice cuál es al pasar el ratón; «Aleatorio» lleva el icono de azar.
+- **Arreglado**: la app se cerraba al abrir la vista previa del vídeo en macOS 27.
+
 ## 3.47.0 — 2026-12-07
 
 - **Collage, como el álbum**: collages con nombre (varios por sesión, en `Collages/<nombre>/`), cada uno con su propia lista de fotos (carpeta, etiqueta de Finder o arrastradas). La lista a la izquierda, el collage en grande y la fila abajo; suelta fotos en las casillas, intercambia casillas, encuadra y amplía cada foto en su sitio, candado por collage y deshacer con ⌘Z.

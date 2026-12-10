@@ -112,6 +112,11 @@ public struct SlideshowPreset: Codable, Sendable, Equatable {
         public var keepPrintRatios: Bool?
         /// Nuevo: collages (por su posición) que se estiran para llenar.
         public var stretchRows: [Int]?
+        /// Nuevo (slideshows con nombre de Collages): los collages hechos con el editor del Collage,
+        /// con su lista de fotos. Sustituye a `sequence`, `focusPoints`, `holdByRow` y `stretchRows`.
+        public var collages: CollageDocument?
+        /// Nuevo: segundos que se mantiene cada collage (por su id), si no es el general.
+        public var holdByCollage: [String: Double]?
         public init() {}
     }
 
@@ -167,6 +172,9 @@ public struct SlideshowPreset: Codable, Sendable, Equatable {
     public var beatsPerCut: Int?
     /// Nuevo: elementos (nombre de foto o id de collage) cuya duración la puso el ritmo.
     public var rhythmItems: [String]?
+    /// Nuevo (slideshows con nombre): la lista de fotos propia del slideshow. En los `.caoba` de
+    /// antes no está: allí las fotos eran las marcadas de la carpeta (`fileOrder`/`excludedFiles`).
+    public var photoList: SlideshowPhotoList?
 
     public init() {}
 

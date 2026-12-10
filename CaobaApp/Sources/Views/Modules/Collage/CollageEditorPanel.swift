@@ -1,6 +1,12 @@
 import SwiftUI
 import CaobaCore
 
+extension EnvironmentValues {
+    /// El modelo del Collage que usan el editor, el lienzo libre y la fila. Sin él, el del módulo
+    /// Collage de la ventana; el Slideshow pone el suyo (los collages de un slideshow de Collages).
+    @Entry var collageWorkspace: CollageWorkspace? = nil
+}
+
 /// El collage (o tramo) elegido en grande, para retocarlo, como el pliego del álbum: el lienzo y,
 /// debajo, su fila en un bloque aparte (opciones del collage, encuadre o resultado, ‹ N de M › y
 /// la plantilla). Lo de la casilla elegida va en su pastilla, sobre ella (`CollageCellToolbar`).
@@ -13,7 +19,9 @@ struct CollageEditorPanel: View {
     @State private var showOptions = false
     @State private var templateFilters = TemplateFilterState()
 
-    private var collage: CollageWorkspace { appState.collage }
+    /// El del entorno si va dentro de un slideshow; si no, el del módulo Collage de la ventana.
+    @Environment(\.collageWorkspace) private var embeddedCollage
+    private var collage: CollageWorkspace { embeddedCollage ?? appState.collage }
 
     var body: some View {
         let index = collage.selectedItem
@@ -67,7 +75,8 @@ struct CollageEditorPanel: View {
     /// su formato que caben en lo que queda hasta 10 diapositivas.
     private func templateChoices(for item: CollageItem) -> [CollageTemplate] {
         guard let format = document.carouselFormat else {
-            return CollageTemplates.filter(photos: templateFilters.photos, aspectLabel: templateFilters.aspect, type: templateFilters.type)
+            return CollageTemplates.filter(photos: templateFilters.photos, aspectLabel: collage.fixedAspectLabel ?? templateFilters.aspect,
+                                           includeOverlap: collage.includesOverlap, type: templateFilters.type)
         }
         let free = Carousel.maxSlides - document.slideCount + (item.template?.slides ?? 1)
         return CarouselTemplates.templates(for: format).filter { ($0.slides ?? 1) <= free }
@@ -89,33 +98,18 @@ struct CollageEditorPanel: View {
     /// centro, ‹ N de M ›; a la derecha, la plantilla y el estado (candado, libre).
     private func itemRow(item: CollageItem, index: Int) -> some View {
         let noun = document.isCarousel ? L("Tramo") : L("Collage")
-        return HStack(spacing: 10) {
-            Button { showOptions = true } label: {
-                Label(document.isCarousel ? "Tramo" : "Collage", systemImage: "slider.horizontal.3").labelStyle(.titleAndIcon)
+        // Tres partes: opciones a la izquierda, plantilla y estado a la derecha y, en el centro,
+        // dónde estamos (como en la fila del pliego). El centro no pisa los lados si falta ancho.
+        return CenteredRow(spacing: 10) {
+            HStack(spacing: 10) {
+                Button { showOptions = true } label: {
+                    Label(document.isCarousel ? "Tramo" : "Collage", systemImage: "slider.horizontal.3").labelStyle(.titleAndIcon)
+                }
+                .caobaTip(tip(document.isCarousel ? "Tramo" : "Collage", "Candado, estirar, cortes, libre, centrar encuadres y quitar"))
+                .popover(isPresented: $showOptions, arrowEdge: .top) { optionsPanel(item: item, index: index) }
+                CollageViewModePicker(showResult: $showResult)
             }
-            .caobaTip(tip(document.isCarousel ? "Tramo" : "Collage", "Candado, estirar, cortes, libre, centrar encuadres y quitar"))
-            .popover(isPresented: $showOptions, arrowEdge: .top) { optionsPanel(item: item, index: index) }
-            CollageViewModePicker(showResult: $showResult)
-            Spacer(minLength: 0)
-            // A la derecha, la plantilla (en un libre, para volver a una) y el estado.
-            if item.locked {
-                Image(systemName: "lock.fill").foregroundStyle(.secondary)
-                    .caobaTip("Con candado: «Componer» y «Aleatorio» no lo tocan")
-            }
-            if item.isFree {
-                Image(systemName: "rectangle.on.rectangle.angled").foregroundStyle(.secondary)
-                    .caobaTip("Libre: «Componer» y «Aleatorio» no lo tocan; para volver, elige una plantilla")
-            }
-            Button { templateFilters = TemplateFilterState(photos: item.isFree ? nil : item.photos.count); showTemplates = true } label: {
-                Label(document.isCarousel ? "Tramo…" : "Plantilla…", systemImage: "rectangle.3.group").labelStyle(.titleAndIcon)
-            }
-            .caobaTip(tip(document.isCarousel ? "Tramo…" : "Plantilla…", "Cambiarla: las fotos se quedan en orden; si la nueva tiene menos casillas, las últimas salen"))
-            .popover(isPresented: $showTemplates, arrowEdge: .top) { templatePanel(item: item, index: index) }
-        }
-        .buttonStyle(AlbumRowButtonStyle())
-        .frame(maxWidth: .infinity, minHeight: 26)
-        // En el centro, como las secciones de la fila del pliego: dónde estamos y ‹ ›.
-        .overlay {
+            .fixedSize()
             HStack(spacing: 8) {
                 Button { move(-1) } label: { Image(systemName: "chevron.left") }
                     .disabled(index <= 0)
@@ -132,9 +126,27 @@ struct CollageEditorPanel: View {
                     compositionControls(item: item, index: index)
                 }
             }
-            .buttonStyle(AlbumRowButtonStyle())
+            .fixedSize()
+            HStack(spacing: 10) {
+                // A la derecha, la plantilla (en un libre, para volver a una) y el estado.
+                if item.locked {
+                    Image(systemName: "lock.fill").foregroundStyle(.secondary)
+                        .caobaTip("Con candado: «Componer» y «Aleatorio» no lo tocan")
+                }
+                if item.isFree {
+                    Image(systemName: "rectangle.on.rectangle.angled").foregroundStyle(.secondary)
+                        .caobaTip("Libre: «Componer» y «Aleatorio» no lo tocan; para volver, elige una plantilla")
+                }
+                Button { templateFilters = TemplateFilterState(photos: item.isFree ? nil : item.photos.count); showTemplates = true } label: {
+                    Label(document.isCarousel ? "Tramo…" : "Plantilla…", systemImage: "rectangle.3.group").labelStyle(.titleAndIcon)
+                }
+                .caobaTip(tip(document.isCarousel ? "Tramo…" : "Plantilla…", "Cambiarla: las fotos se quedan en orden; si la nueva tiene menos casillas, las últimas salen"))
+                .popover(isPresented: $showTemplates, arrowEdge: .top) { templatePanel(item: item, index: index) }
+            }
             .fixedSize()
         }
+        .buttonStyle(AlbumRowButtonStyle())
+        .frame(maxWidth: .infinity, minHeight: 26)
     }
 
     /// − N + y ‹ composición › con el botón al azar.
@@ -230,7 +242,9 @@ struct CollageEditorPanel: View {
             Text(document.isCarousel ? "Cambiar el tramo" : "Cambiar la plantilla").font(.headline)
             Text("Las fotos se quedan en orden; si la nueva tiene menos casillas, las últimas salen.")
                 .font(.caption).foregroundStyle(.secondary)
-            if !document.isCarousel { TemplateFilters(filters: $templateFilters) }
+            if !document.isCarousel {
+                TemplateFilters(filters: $templateFilters, showType: collage.includesOverlap, fixedAspect: collage.fixedAspectLabel)
+            }
             TemplatePicker(templates: templateChoices(for: item),
                            selected: item.isFree ? [] : [item.templateID], markUnfittable: document.fitGap != nil) { template in
                 collage.changeTemplate(item: index, to: template)
@@ -255,7 +269,9 @@ struct CollageCellToolbar: View {
     var frame: CollageFreeFrame? = nil
     var onFrame: (() -> Void)? = nil
 
-    private var collage: CollageWorkspace { appState.collage }
+    /// El del entorno si va dentro de un slideshow; si no, el del módulo Collage de la ventana.
+    @Environment(\.collageWorkspace) private var embeddedCollage
+    private var collage: CollageWorkspace { embeddedCollage ?? appState.collage }
 
     var body: some View {
         // Encima de la casilla; si no cabe, debajo; y si tampoco, dentro de ella, arriba.
@@ -313,7 +329,9 @@ struct CollageEditorCanvas: View {
     @State private var zoomStart: Double?
     @FocusState private var focused: Bool
 
-    private var collage: CollageWorkspace { appState.collage }
+    /// El del entorno si va dentro de un slideshow; si no, el del módulo Collage de la ventana.
+    @Environment(\.collageWorkspace) private var embeddedCollage
+    private var collage: CollageWorkspace { embeddedCollage ?? appState.collage }
     /// Lado mayor del lienzo de cálculo (como el render de la vista previa).
     private static let side = 1000
 
@@ -484,5 +502,30 @@ enum CollageCellPayload {
         guard parts.count == 3, parts[0] == "cell", let id = UUID(uuidString: String(parts[1])), let cell = Int(parts[2]),
               let item = document?.collages.firstIndex(where: { $0.id == id }) else { return nil }
         return CollageCellRef(item: item, cell: cell)
+    }
+}
+
+/// Una fila de tres vistas: la primera a la izquierda, la última a la derecha y la del medio
+/// centrada en la fila si cabe; si no, se corre lo justo para no pisar a las de los lados.
+struct CenteredRow: Layout {
+    var spacing: CGFloat = 10
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let natural = sizes.reduce(0) { $0 + $1.width } + spacing * CGFloat(max(0, sizes.count - 1))
+        return CGSize(width: proposal.width ?? natural, height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let y = bounds.midY
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: y), anchor: .leading, proposal: ProposedViewSize(sizes[0]))
+        subviews[2].place(at: CGPoint(x: bounds.maxX, y: y), anchor: .trailing, proposal: ProposedViewSize(sizes[2]))
+        // El centro: en medio, pero sin meterse en las de los lados.
+        let lowest = bounds.minX + sizes[0].width + spacing
+        let highest = bounds.maxX - sizes[2].width - spacing - sizes[1].width
+        let x = min(max(bounds.midX - sizes[1].width / 2, lowest), max(lowest, highest))
+        subviews[1].place(at: CGPoint(x: x, y: y), anchor: .leading, proposal: ProposedViewSize(sizes[1]))
     }
 }

@@ -230,6 +230,8 @@ struct TemplateFilters: View {
     /// Si se ofrecen las superpuestas (solo en el Slideshow); el selector «Tipo» sale siempre,
     /// porque las redondas van en todas partes.
     var showType = false
+    /// Proporción fija (el Slideshow: la del vídeo). Se enseña, pero no se puede cambiar.
+    var fixedAspect: String? = nil
 
     var body: some View {
         // En dos filas: con el texto de uso ("9:16 · Reels, Shorts…") no caben las dos en una.
@@ -243,12 +245,16 @@ struct TemplateFilters: View {
                 .labelsHidden()
             }
             LabeledRow("Proporción") {
-                Picker("", selection: $filters.aspect) {
-                    Text("Todas").tag(String?.none)
-                    ForEach(CollageTemplates.aspectLabels, id: \.self) { AspectUsage.text(for: $0).tag(String?.some($0)) }
+                if let fixedAspect {
+                    Text(L("\(fixedAspect) (la del vídeo)")).foregroundStyle(.secondary)
+                } else {
+                    Picker("", selection: $filters.aspect) {
+                        Text("Todas").tag(String?.none)
+                        ForEach(CollageTemplates.aspectLabels, id: \.self) { AspectUsage.text(for: $0).tag(String?.some($0)) }
+                    }
+                    .frame(maxWidth: 320, alignment: .leading)
+                    .labelsHidden()
                 }
-                .frame(maxWidth: 320, alignment: .leading)
-                .labelsHidden()
             }
             LabeledRow("Tipo") {
                 Picker("", selection: $filters.type) {

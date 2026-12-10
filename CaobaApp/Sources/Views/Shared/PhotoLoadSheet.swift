@@ -113,7 +113,10 @@ struct PhotoLoadSheet<Model: PhotoListModel>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Toggle(texts.loadInclude, isOn: $include)
+            // En el Slideshow lo que entra en la lista entra en el vídeo: no hay nada que elegir.
+            if !model.listIsVideo {
+                Toggle(texts.loadInclude, isOn: $include)
+            }
             HStack {
                 Spacer()
                 Button("Cancelar", role: .cancel) { dismiss() }

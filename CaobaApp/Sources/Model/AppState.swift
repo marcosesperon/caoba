@@ -94,11 +94,14 @@ final class AppState {
     let album = AlbumWorkspace()
     /// Collages con nombre de la sesión y el que está abierto (como el álbum).
     let collage = CollageWorkspace()
+    /// Slideshows con nombre de la sesión y el que está abierto (como el álbum).
+    let slideshow = SlideshowWorkspace()
 
     init(app: AppModel) {
         self.app = app
         album.window = self
         collage.window = self
+        slideshow.window = self
         jobRunner.onFinish = { [weak self] outcome, quiet in self?.jobFinished(outcome, quiet: quiet) }
     }
 
@@ -243,13 +246,14 @@ final class AppState {
     }
 
     func rescan() async {
-        guard let folder = sourceFolder else { files = []; album.folderChanged(); collage.folderChanged(); return }
+        guard let folder = sourceFolder else { files = []; album.folderChanged(); collage.folderChanged(); slideshow.folderChanged(); return }
         isScanning = true
         defer {
             isScanning = false
             // El álbum busca los de esta carpeta (o, si es la misma, toma el formato y la fecha al día).
             album.folderChanged()
             collage.folderChanged()
+            slideshow.folderChanged()
         }
         let scanner = FolderScanner()
         knownNames = Set((try? scanner.listImageURLs(in: folder))?.map(\.lastPathComponent) ?? [])
@@ -456,11 +460,10 @@ final class AppState {
         case .renamer:
             // El Renombrador trabaja en el sitio (se puede deshacer desde el historial).
             destinationMode = .overwrite
-        case .slideshow:
-            destinationFile = layout.output(.slideshow, in: session, fileExtension: "mp4")
         case .contactSheet:
             destinationFile = layout.output(.contactSheet, in: session, fileExtension: "jpg")
-        case .metadata, .qr, .shutterCount, .cardImport, .recovery, .album:
+        // El Slideshow guarda cada vídeo en la carpeta de su slideshow (`Slideshows/<nombre>`).
+        case .metadata, .qr, .shutterCount, .cardImport, .recovery, .album, .slideshow:
             break
         }
     }

@@ -90,12 +90,17 @@ public struct SessionLayout: Sendable, Equatable, Codable {
         .processor: "JPG web",
         .watermark: "JPG marca",
         .collage: "Collages",
-        .slideshow: "{fecha_sesion} {sesion} - Slideshow",
+        // Carpeta con un slideshow por subcarpeta (su fichero y su vídeo). Antes era el nombre
+        // del vídeo («{fecha_sesion} {sesion} - Slideshow»): ese valor guardado pasa a esta.
+        .slideshow: "Slideshows",
         .contactSheet: "{fecha_sesion} {sesion} - Contact Sheet",
         // Carpeta con un álbum por subcarpeta (su fichero y sus pliegos exportados). Antes era
         // «Álbum»: los ajustes ya guardados la conservan.
         .album: "ALBUMES",
     ]
+
+    /// El nombre del vídeo del Slideshow de antes de los slideshows con nombre.
+    public static let legacySlideshowOutput = "{fecha_sesion} {sesion} - Slideshow"
 
     public init() {}
 
@@ -113,6 +118,8 @@ public struct SessionLayout: Sendable, Equatable, Codable {
         // Los nombres se guardan con la clave en texto, para que un módulo nuevo no rompa lo guardado.
         let saved = try c.decodeIfPresent([String: String].self, forKey: .outputs) ?? [:]
         outputs = base.outputs.merging(saved.compactMapKeys(SessionOutput.init(rawValue:))) { _, new in new }
+        // El Slideshow guardaba aquí el nombre del vídeo; ahora es la carpeta de los slideshows.
+        if outputs[.slideshow] == Self.legacySlideshowOutput { outputs[.slideshow] = Self.defaultOutputs[.slideshow] }
         renamerPreset = try c.decodeIfPresent(String.self, forKey: .renamerPreset)
         slideshowTemplate = try c.decodeIfPresent(String.self, forKey: .slideshowTemplate)
         contactSheetPreset = try c.decodeIfPresent(String.self, forKey: .contactSheetPreset)

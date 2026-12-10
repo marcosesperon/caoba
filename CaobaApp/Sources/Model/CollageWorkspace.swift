@@ -44,6 +44,70 @@ final class CollageWorkspace {
     @ObservationIgnored private var composeJob: UUID?
     @ObservationIgnored private let detector = FocusDetector()
 
+    // MARK: - Incrustado en un slideshow
+
+    /// Dentro de un slideshow de Collages (`SlideshowDocument.collageEditor`): sin carpeta propia
+    /// ni imágenes que generar; sus collages viven en el fichero del slideshow y cada cambio se le
+    /// pasa con `embeddedChange`. No apunta pasos para deshacer: eso lo lleva el slideshow.
+    @ObservationIgnored private(set) var embeddedChange: ((CollageDocument) -> Void)?
+    /// La carpeta de la sesión y la del slideshow (para «Fotos añadidas»), si va incrustado.
+    @ObservationIgnored private var embeddedRoot: URL?
+    @ObservationIgnored private var embeddedFolder: URL?
+    /// Plantillas de partida si no se ha marcado ninguna (en el slideshow, las de la proporción del vídeo).
+    @ObservationIgnored var embeddedDefaultTemplates: (() -> [CollageTemplate])?
+    /// Se ofrecen también las plantillas superpuestas (marco y sombra): solo en el slideshow.
+    var includesOverlap: Bool { embeddedChange != nil }
+    /// En el slideshow, la proporción del vídeo: solo se ofrecen (y se usan al componer) plantillas
+    /// de esa proporción. Fuera, `nil` (cualquiera).
+    @ObservationIgnored var embeddedAspectLabel: (() -> String)?
+    var fixedAspectLabel: String? { embeddedAspectLabel?() }
+
+    /// El vídeo ha cambiado de formato: cada collage pasa a su plantilla equivalente en la nueva
+    /// proporción, con las mismas fotos en su sitio (`CollageDocument.changeAspect`).
+    func changeAspect(to label: String) {
+        guard var doc = document, doc.changeAspect(to: label) > 0 else { return }
+        commit(doc, analyze: false)
+    }
+    var isEmbedded: Bool { embeddedChange != nil }
+
+    /// Lo prepara para ir dentro de un slideshow con estos collages.
+    func attachEmbedded(_ doc: CollageDocument, window: AppState, root: URL?, folder: URL?, onChange: @escaping (CollageDocument) -> Void) {
+        self.window = window
+        embeddedRoot = root
+        embeddedFolder = folder
+        embeddedChange = onChange
+        name = "·slideshow·"
+        document = doc
+        revision += 1
+        selectedItem = 0
+        selectedCell = nil
+        scanOtherFiles()
+        analyzeFocus()
+    }
+
+    /// El slideshow vuelve a un estado anterior (deshacer): se ponen esos collages, sin perder los
+    /// encuadres automáticos ya calculados.
+    func replaceEmbedded(_ doc: CollageDocument) {
+        var doc = doc
+        if let current = document { doc.autoFocus = current.autoFocus.merging(doc.autoFocus) { a, _ in a } }
+        cancelCompose()
+        document = doc
+        selectedItem = max(0, min(selectedItem, doc.collages.count - 1))
+        selectedCell = nil
+        scanOtherFiles()
+    }
+
+    /// La ventana ha vuelto a leer la carpeta: se pone al día lo que se sabe de las fotos.
+    func embeddedFolderRescanned() { scanOtherFiles() }
+
+    /// Corta lo que va en segundo plano (al cerrar el slideshow).
+    func detachEmbedded() {
+        composeTask?.cancel(); composeTask = nil; composeProgress = nil
+        focusTask?.cancel(); focusTask = nil
+        embeddedChange = nil
+        document = nil
+    }
+
     /// Plantillas que se usan si no se ha marcado ninguna: las de rejilla de 1 a 4 fotos.
     static var defaultTemplates: [CollageTemplate] {
         CollageTemplates.all.filter { !$0.overlap && (1...4).contains($0.photos) }
@@ -211,7 +275,7 @@ final class CollageWorkspace {
     private(set) var missingPhotos: Set<String> = []
 
     /// Lee las fotos de la lista que no son de la carpeta de la ventana y apunta las que no están.
-    private func scanOtherFiles() {
+    func scanOtherFiles() {
         guard let doc = document, let base = window?.sourceFolder else { return }
         let inFolder = Set((window?.files ?? []).map(\.name))
         var missing = Set<String>()
@@ -224,11 +288,12 @@ final class CollageWorkspace {
 
     /// La carpeta de la sesión: la de encima de la carpeta de collages.
     private var sessionRoot: URL? {
-        library?.folder.deletingLastPathComponent() ?? window?.sourceFolder
+        embeddedRoot ?? library?.folder.deletingLastPathComponent() ?? window?.sourceFolder
     }
 
     /// Carpeta del collage abierto, donde van las imágenes generadas (junto a su fichero).
     var outputFolder: URL? {
+        if isEmbedded { return embeddedFolder }
         guard let library, let name else { return nil }
         return library.folder(of: name)
     }
@@ -584,6 +649,16 @@ final class CollageWorkspace {
         if let selectedID, let index = doc.collages.firstIndex(where: { $0.id == selectedID }) { selectedItem = index }
     }
 
+    /// Mueve un collage delante (o detrás, con `after`) de otro (el timeline del Slideshow).
+    func moveCollage(_ moved: UUID, to target: UUID, after: Bool) {
+        guard var doc = document else { return }
+        let selectedID = doc.collages.indices.contains(selectedItem) ? doc.collages[selectedItem].id : nil
+        record(L("Ordenar collages"))
+        moveItem(&doc.collages, moved: moved, to: target, after: after)
+        commit(doc, analyze: false)
+        if let selectedID, let index = doc.collages.firstIndex(where: { $0.id == selectedID }) { selectedItem = index }
+    }
+
     func setLocked(_ locked: Bool, item index: Int) {
         guard var doc = document, doc.collages.indices.contains(index), doc.collages[index].locked != locked else { return }
         record(locked ? L("Poner candado") : L("Quitar candado"))
@@ -681,8 +756,9 @@ final class CollageWorkspace {
             let chosen = all.filter { selected.contains(CarouselTemplates.baseID(of: $0)) }
             return chosen.isEmpty ? all : chosen
         }
-        let chosen = selected.compactMap(CollageTemplates.template(id:))
-        return chosen.isEmpty ? Self.defaultTemplates : chosen
+        // En el slideshow, solo las marcadas de la proporción del vídeo.
+        let chosen = selected.compactMap(CollageTemplates.template(id:)).filter { fixedAspectLabel == nil || $0.aspectLabel == fixedAspectLabel }
+        return chosen.isEmpty ? (embeddedDefaultTemplates?() ?? Self.defaultTemplates) : chosen
     }
 
     /// Cambia el formato del carrusel: cada tramo pasa al mismo tramo del formato nuevo.
@@ -1041,6 +1117,13 @@ final class CollageWorkspace {
     }
 
     private func scheduleSave() {
+        // Incrustado: el slideshow se entera ya (y él guarda y apunta el deshacer).
+        if let embeddedChange, let document {
+            var doc = document
+            doc.order = list(of: doc)
+            embeddedChange(doc)
+            return
+        }
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(700))

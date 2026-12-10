@@ -325,4 +325,24 @@ final class CollageDocumentTests: XCTestCase {
         doc.applyAlternative(try XCTUnwrap(three.first), photos: ["a", "b", "x"], at: 0)
         XCTAssertEqual(Set(doc.collages[0].placedPhotos), ["a", "b", "x"])
     }
+
+    /// Al cambiar de proporción, cada collage pasa a la misma plantilla en la nueva, con sus fotos en su sitio.
+    func testChangesAspect() throws {
+        let single = try XCTUnwrap(CollageTemplates.template(id: "single_16_9"))
+        XCTAssertEqual(CollageTemplates.equivalent(of: single, aspectLabel: "9:16")?.id, "single_9_16")
+        let split = try XCTUnwrap(CollageTemplates.all.first { $0.aspectLabel == "16:9" && $0.photos == 3 && !$0.overlap })
+        var doc = CollageDocument()
+        doc.collages = [CollageItem(templateID: single.id, photos: ["a.jpg"], focus: [CGPoint(x: 0.2, y: 0.3)], locked: true),
+                        CollageItem(templateID: split.id, photos: ["b.jpg", nil, "c.jpg"])]
+        XCTAssertEqual(doc.changeAspect(to: "9:16"), 2)
+        XCTAssertTrue(doc.collages.allSatisfy { $0.template?.aspectLabel == "9:16" })
+        XCTAssertEqual(doc.collages[0].focus, [CGPoint(x: 0.2, y: 0.3)])
+        XCTAssertTrue(doc.collages[0].locked)
+        // Las casillas vacías se quedan donde estaban.
+        XCTAssertEqual(doc.collages[1].photos, ["b.jpg", nil, "c.jpg"])
+        XCTAssertEqual(doc.collages[1].template?.photos, 3)
+        // Ya en la proporción: no cambia nada.
+        XCTAssertEqual(doc.changeAspect(to: "9:16"), 0)
+    }
 }
+

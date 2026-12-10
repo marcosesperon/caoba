@@ -1,6 +1,566 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "%lld de %lld en el vídeo · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld in the video · %3$@"
+          }
+        }
+      }
+    },
+    "Pulsa una foto para ir a su frame, o para volver a meterla en el vídeo si está en rojo; Borrar la quita de la lista." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click a photo to go to its frame, or to put it back in the video if it's red; Delete removes it from the list."
+          }
+        }
+      }
+    },
+    "Efecto: " : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effect: "
+          }
+        }
+      }
+    },
+    " · se sortea al generar el vídeo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · picked at random when the video is generated"
+          }
+        }
+      }
+    },
+    "Vista previa: el vídeo entero, en pequeño y sin normalizar el audio." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview: the whole video, small and without normalizing the audio."
+          }
+        }
+      }
+    },
+    "%@ (%@) · el de la plantilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (%@) · the template's"
+          }
+        }
+      }
+    },
+    "Ni el tipo ni el formato se pueden cambiar después: para tener otro, crea otro slideshow." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neither the type nor the format can be changed later: to have another, create another slideshow."
+          }
+        }
+      }
+    },
+    "El formato se elige al crear el slideshow y no se cambia. Para otro formato, crea otro slideshow." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The format is chosen when creating the slideshow and can't be changed. For another format, create another slideshow."
+          }
+        }
+      }
+    },
+    "%@ (la del vídeo)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (the video's)"
+          }
+        }
+      }
+    },
+    "Elige qué plantillas pueden usarse. Se repartirán al azar entre las %lld fotos de la lista." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose which templates can be used. They'll be spread randomly across the %lld photos in the list."
+          }
+        }
+      }
+    },
+    "Elige qué plantillas pueden usarse. Se analizarán las %lld fotos de la lista para dar a cada grupo la plantilla que mejor le encaje." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose which templates can be used. The %lld photos in the list will be analyzed to give each group the template that fits it best."
+          }
+        }
+      }
+    },
+    "Un collage vacío con la plantilla que elijas, al final del vídeo: se llena soltando fotos de la lista. Hasta que tenga alguna foto no sale en el vídeo ni en el timeline." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An empty collage with the template you choose, at the end of the video: fill it by dropping photos from the list. Until it has a photo, it's not in the video or the timeline."
+          }
+        }
+      }
+    },
+    "Añadir…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add…"
+          }
+        }
+      }
+    },
+    "Reparte las fotos de la lista en collages con las plantillas que elijas, al azar o según su contenido. Los collages con candado y los libres no se tocan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spreads the list's photos into collages with the templates you choose, randomly or by content. Locked and free collages are left alone."
+          }
+        }
+      }
+    },
+    "Marcada, una foto que entra y no tiene casilla vacía recompone desde el collage que se ve (los de candado y los libres no se tocan). Desmarcada, solo entra en una casilla vacía." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When checked, a photo that comes in with no empty cell recomposes from the collage shown (locked and free ones are left alone). When unchecked, it only goes into an empty cell."
+          }
+        }
+      }
+    },
+    "Quitar este collage del vídeo (sus fotos vuelven a la lista)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove this collage from the video (its photos go back to the list)"
+          }
+        }
+      }
+    },
+    "%lld fotos de la lista sin collage." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld photos in the list without a collage."
+          }
+        }
+      }
+    },
+    "Recomponer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recompose"
+          }
+        }
+      }
+    },
+    "Rehacer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redo"
+          }
+        }
+      }
+    },
+    "Ordena las fotos por fecha de disparo sin dejar seguidas dos casi iguales y alternando horizontales y verticales cuando se pueda. Se deshace con ⌘Z." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorts the photos by capture date without putting two near-identical ones in a row, alternating landscape and portrait when possible. Undo with ⌘Z."
+          }
+        }
+      }
+    },
+    "Pulsa un frame en el timeline o una foto de la lista para editarlo, o usa ‹ ›. Suelta una foto de la lista sobre la del frame para cambiarles el sitio." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click a frame in the timeline or a photo in the list to edit it, or use ‹ ›. Drop a photo from the list onto the frame's photo to swap their places."
+          }
+        }
+      }
+    },
+    "Abre una sesión o una carpeta de fotos para hacer slideshows." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open a session or a photo folder to make slideshows."
+          }
+        }
+      }
+    },
+    "Crea un slideshow de fotos o de collages. Cada sesión puede tener varios, cada uno con su lista de fotos, y se guardan en la carpeta Slideshows." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a slideshow of photos or of collages. Each session can have several, each with its own photo list, and they are saved in the Slideshows folder."
+          }
+        }
+      }
+    },
+    "En el vídeo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the video"
+          }
+        }
+      }
+    },
+    "Fotos del vídeo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video photos"
+          }
+        }
+      }
+    },
+    "Frame" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frame"
+          }
+        }
+      }
+    },
+    "Frame anterior (←)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous frame (←)"
+          }
+        }
+      }
+    },
+    "Frame siguiente (→)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next frame (→)"
+          }
+        }
+      }
+    },
+    "Genera el vídeo en «%@»; el de la vez anterior va a la Papelera" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generates the video in “%@”; the previous one goes to the Trash"
+          }
+        }
+      }
+    },
+    "Las fotos de la lista se reparten en orden entre los collages de la secuencia. Pulsa una para ir a su collage; Borrar o el clic derecho la quitan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list's photos are spread in order across the sequence's collages. Click one to go to its collage; Delete or right-click removes it."
+          }
+        }
+      }
+    },
+    "Meter en el vídeo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to the video"
+          }
+        }
+      }
+    },
+    "Meterlas también en el vídeo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also add them to the video"
+          }
+        }
+      }
+    },
+    "No se puede abrir el slideshow «%@»: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't open the slideshow “%@”: %@"
+          }
+        }
+      }
+    },
+    "No se puede crear el slideshow: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't create the slideshow: %@"
+          }
+        }
+      }
+    },
+    "No se puede duplicar: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't duplicate: %@"
+          }
+        }
+      }
+    },
+    "No se puede guardar el slideshow: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't save the slideshow: %@"
+          }
+        }
+      }
+    },
+    "No se puede pasar el slideshow de la sesión a «%@»: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't move the session's slideshow to “%@”: %@"
+          }
+        }
+      }
+    },
+    "Nuevo slideshow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New slideshow"
+          }
+        }
+      }
+    },
+    "Nuevo slideshow…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New slideshow…"
+          }
+        }
+      }
+    },
+    "Plantilla que se aplica al crear un slideshow en una sesión." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Template applied when creating a slideshow in a session."
+          }
+        }
+      }
+    },
+    "Renombrar slideshow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename slideshow"
+          }
+        }
+      }
+    },
+    "Se copian a la carpeta del slideshow: siguen ahí aunque desconectes el disco de origen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They're copied to the slideshow's folder: they stay there even if you disconnect the source drive."
+          }
+        }
+      }
+    },
+    "Sin slideshows en esta sesión" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No slideshows in this session"
+          }
+        }
+      }
+    },
+    "Su carpeta, con el vídeo generado dentro, va a la Papelera." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its folder, with the generated video inside, goes to the Trash."
+          }
+        }
+      }
+    },
+    "Todas las fotos de la lista entran en el vídeo, en su orden. Pulsa una para ir a su frame; Borrar o el clic derecho la quitan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every photo in the list goes into the video, in order. Click one to go to its frame; Delete or right-click removes it."
+          }
+        }
+      }
+    },
+    "Ya hay un slideshow que se llama «%@»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There's already a slideshow called “%@”."
+          }
+        }
+      }
+    },
+    "%@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        }
+      }
+    },
+    "%lld frames" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld frames"
+          }
+        }
+      }
+    },
+    "¿Borrar el slideshow «%@»?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the slideshow “%@”?"
+          }
+        }
+      }
+    },
+    "Ningún frame elegido" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No frame selected"
+          }
+        }
+      }
+    },
+    "Sin frames" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No frames"
+          }
+        }
+      }
+    },
+    "Añade fotos a la lista de la izquierda: todas entran en el vídeo, en su orden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add photos to the list on the left: they all go into the video, in order."
+          }
+        }
+      }
+    },
+    "Pulsa Componer o Añadir para repartir las fotos de la lista en collages." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click Compose or Add to spread the list's photos into collages."
+          }
+        }
+      }
+    },
+    "Una foto detrás de otra. Empieza con los JPG de la sesión: todas las fotos de la lista entran en el vídeo, en su orden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One photo after another. It starts with the session's JPGs: every photo in the list goes into the video, in order."
+          }
+        }
+      }
+    },
+    "Las fotos van apareciendo en collages. Empieza con los JPG de la sesión: pulsa «Componer» para repartirlas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos appear in collages. It starts with the session's JPGs: click “Compose” to spread them out."
+          }
+        }
+      }
+    },
+    "Añade fotos a la lista de la izquierda: todas entran en el vídeo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add photos to the list on the left: they all go into the video."
+          }
+        }
+      }
+    },
     "Una foto menos" : {
       "localizations" : {
         "en" : {
@@ -16622,16 +17182,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preview"
-          }
-        }
-      }
-    },
-    "Vista previa: primeras fotos a media resolución, sin normalizar el audio." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preview: first photos at half resolution, audio not normalized."
           }
         }
       }

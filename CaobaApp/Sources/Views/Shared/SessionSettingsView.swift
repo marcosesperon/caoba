@@ -102,7 +102,7 @@ struct SessionSettingsView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         presetPicker(.slideshow, as: SlideshowPreset.self, selection: $sessions.layout.slideshowTemplate,
                                      none: String(localized: "Ninguna"))
-                        Text("Plantilla que se aplica al abrir una sesión que todavía no tiene montaje.")
+                        Text("Plantilla que se aplica al crear un slideshow en una sesión.")
                             .font(.caption).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }

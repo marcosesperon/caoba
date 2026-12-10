@@ -1,11 +1,11 @@
 import SwiftUI
 import CaobaCore
 
-/// Editor de Foto en columnas fijas (`InspectorSplit`): a la izquierda lo que pase quien
-/// llama (`leading`: efecto; `trailing`: tiempo, transición, pie); en el centro el grupo
-/// «Encuadre» con Inicio y Fin en pequeño, arrastrables y con zoom, más ajuste, caras y
-/// retardo, solo con el efecto «Personalizado» (los demás no usan Inicio y Fin); a la
-/// derecha la previsualización animada, calculada igual que el motor.
+/// Editor de Foto con la misma disposición que el de Collage: a la izquierda, con el ancho justo
+/// para llenar el alto, la previsualización animada (calculada igual que el motor); con el efecto
+/// «Personalizado», el grupo «Encuadre» (Inicio y Fin en pequeño, arrastrables y con zoom, más
+/// ajuste, caras y retardo; los demás efectos no los usan); y a la derecha, en una columna
+/// que se lleva el ancho que sobre, lo que pase quien llama (`leading`: efecto; `trailing`: tiempo, transición, pie).
 struct KenBurnsFramingView<Leading: View, Trailing: View>: View {
     @Bindable var doc: SlideshowDocument
     let url: URL
@@ -35,22 +35,17 @@ struct KenBurnsFramingView<Leading: View, Trailing: View>: View {
     }
 
     var body: some View {
-        // La previsualización toma lo justo para llenar el alto, como mucho un tercio del
-        // ancho, y encoge si las columnas de controles no caben.
-        InspectorSplit(minSettingsWidth: isCustom ? Self.columnWidth + 16 + Self.framingColumnWidth : Self.columnWidth, balancesSettings: false,
-                       previewOnTrailingSide: true, maxPreviewFraction: 1.0 / 3,
-                       previewWidth: { height in (height - Self.previewControlsHeight) * doc.format.aspectRatio }) {
-            previewRow
-        } settings: {
-            HStack(alignment: .top, spacing: 16) {
-                InspectorScroll {
-                    VStack(alignment: .leading, spacing: 12) {
-                        leading
-                        trailing
-                    }
-                }
+        GeometryReader { geo in
+            // La previsualización toma lo justo para llenar el alto con la proporción del vídeo
+            // (encoge si no caben las columnas); lo que sobre de ancho es para los ajustes.
+            let framing = isCustom ? Self.framingColumnWidth + Self.spacing : 0
+            let room = geo.size.width - framing - Self.spacing - Self.columnWidth
+            let previewWidth = max(120, min(room, (geo.size.height - Self.previewControlsHeight) * doc.format.aspectRatio))
+            HStack(alignment: .top, spacing: Self.spacing) {
+                previewRow
+                    .frame(width: previewWidth)
                 if isCustom {
-                    // Del ancho justo para Inicio y Fin: lo que sobre es para la columna de la izquierda.
+                    // Del ancho justo para Inicio y Fin.
                     InspectorScroll {
                         OptionGroup(title: "Encuadre") {
                             stackedPanels
@@ -59,14 +54,25 @@ struct KenBurnsFramingView<Leading: View, Trailing: View>: View {
                     }
                     .frame(width: Self.framingColumnWidth)
                 }
+                // Lo del vídeo: efecto, tiempo, transición y pie. Al menos tan ancha como la del
+                // Collage, y con todo lo que deje la previsualización.
+                InspectorScroll {
+                    VStack(alignment: .leading, spacing: 12) {
+                        leading
+                        trailing
+                    }
+                }
+                .frame(minWidth: Self.columnWidth, maxWidth: .infinity)
             }
         }
         .onAppear { imageSize = ImageIOHelpers.displaySize(of: url) }
         .onChange(of: url) { imageSize = ImageIOHelpers.displaySize(of: url); isPlaying = false }
     }
 
-    /// Ancho mínimo de la columna de ajustes (efecto, tiempo, transición, pie).
-    private static var columnWidth: CGFloat { 280 }
+    /// Ancho mínimo de la columna de ajustes (efecto, tiempo, transición, pie), el de la del Collage.
+    private static var columnWidth: CGFloat { 240 }
+    /// Separación entre columnas.
+    private static var spacing: CGFloat { 16 }
     /// Ancho máximo de los paneles de Inicio y Fin.
     private static var panelMaxWidth: CGFloat { 260 }
     /// Columna del Encuadre: los paneles, el margen del bloque (10 a cada lado) y el hueco de la barra de desplazamiento.
@@ -160,7 +166,7 @@ struct KenBurnsFramingView<Leading: View, Trailing: View>: View {
     @ViewBuilder
     private func panelImage(focus: CGPoint, zoom: Double, size: CGSize, focusChanged: @escaping (CGPoint) -> Void) -> some View {
         if current.fit == .contain {
-            ThumbnailView(url: url, maxPixelSize: 1200, displaySize: min(size.width, size.height))
+            ThumbnailView(url: url, maxPixelSize: 1200, displaySize: max(size.width, size.height), showsBackground: false, square: false)
                 .frame(width: size.width, height: size.height).background(Color.black)
         } else {
             CellPhotoView(url: url, focus: focus, size: size, zoom: zoom, onFocusChange: focusChanged)
@@ -190,10 +196,29 @@ struct KenBurnsFramingView<Leading: View, Trailing: View>: View {
         }
     }
 
+    /// Sin efecto (o con el encuadre en «contener») el vídeo pone la foto entera sobre negro, sin
+    /// recortar: una vertical en un vídeo horizontal se ajusta al alto (`VideoWriter.photoFrame`).
+    private var showsWholePhoto: Bool {
+        choice == .none || current.fit == .contain
+    }
+
     /// La foto moviéndose como en el vídeo, a ese ancho.
+    @ViewBuilder
     private func animatedPreview(width: CGFloat) -> some View {
         let size = CGSize(width: width, height: width / doc.format.aspectRatio)
-        return TimelineView(.animation(minimumInterval: 1 / 30, paused: !isPlaying)) { context in
+        if showsWholePhoto {
+            // Igual que en el vídeo: entera, ajustada al lado que toque, sobre negro.
+            ThumbnailView(url: url, maxPixelSize: 1200, displaySize: max(size.width, size.height), showsBackground: false, square: false)
+                .frame(width: size.width, height: size.height)
+                .background(Color.black)
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+        } else {
+            movingPreview(size: size)
+        }
+    }
+
+    private func movingPreview(size: CGSize) -> some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !isPlaying)) { context in
             let elapsed = isPlaying ? context.date.timeIntervalSince(playStart).truncatingRemainder(dividingBy: segmentDuration) : 0
             let (focus, zoom) = frame(at: elapsed)
             CellPhotoView(url: url, focus: focus, size: size, zoom: zoom)

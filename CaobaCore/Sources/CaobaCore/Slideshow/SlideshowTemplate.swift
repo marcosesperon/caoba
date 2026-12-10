@@ -21,6 +21,7 @@ extension SlideshowPreset {
         t.orientationFilter = nil
         t.fileOrder = nil
         t.excludedFiles = nil
+        t.photoList = nil
         t.durations = nil
         t.beatsPerCut = nil
         t.rhythmItems = nil
@@ -63,6 +64,7 @@ extension SlideshowPreset {
         }
         if var cs = t.collage {
             cs.focusPoints = nil; cs.sequence = nil; cs.holdByRow = nil
+            cs.collages = nil; cs.holdByCollage = nil; cs.stretchRows = nil
             t.collage = cs
         }
         return (t, dropped)
@@ -82,6 +84,7 @@ extension SlideshowPreset {
         result.orientationFilter = orientationFilter
         result.fileOrder = fileOrder
         result.excludedFiles = excludedFiles
+        result.photoList = photoList
         result.durations = durations
         result.beatsPerCut = beatsPerCut
         result.rhythmItems = rhythmItems
@@ -123,6 +126,7 @@ extension SlideshowPreset {
 
         var cs = general.collage ?? CollageSection()
         cs.focusPoints = collage?.focusPoints; cs.sequence = collage?.sequence; cs.holdByRow = collage?.holdByRow
+        cs.collages = collage?.collages; cs.holdByCollage = collage?.holdByCollage; cs.stretchRows = collage?.stretchRows
         result.collage = cs
         return result
     }

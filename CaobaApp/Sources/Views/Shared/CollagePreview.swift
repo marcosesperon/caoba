@@ -99,6 +99,15 @@ func moveItem<Item: Identifiable>(_ items: inout [Item], moved: Item.ID, onto ta
     items.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
 }
 
+/// Mueve un elemento justo delante (o, con `after`, justo detrás) de otro. Es lo que hace el
+/// timeline del Slideshow, que marca con una barra en qué lado va a caer.
+func moveItem<Item: Identifiable>(_ items: inout [Item], moved: Item.ID, to target: Item.ID, after: Bool) {
+    guard moved != target, let from = items.firstIndex(where: { $0.id == moved }) else { return }
+    let item = items.remove(at: from)
+    guard let to = items.firstIndex(where: { $0.id == target }) else { items.insert(item, at: from); return }
+    items.insert(item, at: after ? to + 1 : to)
+}
+
 /// Opciones con las que de verdad sale el carrusel (cada diapositiva a 1080 px, sin título).
 enum CarouselPreviewOptions {
     static func make(_ options: CollageOptions, format: CarouselFormat, slides: Int) -> CollageOptions {

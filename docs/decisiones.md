@@ -8744,3 +8744,173 @@ En la fila del collage (o tramo) en grande, como en la del pliego del álbum:
 ### 6. Pendiente de comprobar
 - Con muchas plantillas de carrusel no hay otra de ±1 foto con las mismas diapositivas: el botón queda apagado. Si se echa de menos, se podría permitir otras diapositivas cuando quepan en 10.
 - Probado en la instancia: ‹ › en un collage de 3 fotos y +1 en un tramo del carrusel (de 1 a 2 fotos con una libre de la lista); con todas las fotos usadas, «+» apagado.
+
+
+## 2026-12-09 — Slideshow montado como el álbum y el collage (análisis)
+
+### 1. La petición tal como se ha entendido
+Pasar el Slideshow al mismo modelo que el álbum y el Collage:
+
+- **Varios slideshows con nombre** por sesión, cada uno en `Slideshows/<nombre>/`. Se crean con «Nuevo…» y se renombran y borran desde el selector de arriba. Al crearlo se elige si es de **Fotos** o de **Collages**, y no se cambia después.
+- **Lo que ya hay**: el slideshow guardado hoy en el `.caoba` de la sesión se convierte en uno con nombre, con todo lo que tenía (orden, efectos, duraciones, textos, música, collages).
+- **Lista de fotos propia**, la del álbum (cargar de carpeta o por etiqueta, ordenar por fecha…):
+  - en **Fotos**, la lista es el vídeo: todo lo que hay en ella entra, en su orden;
+  - en **Collages**, la lista es la reserva, como en el Collage.
+- **Pantalla** como el álbum más el timeline:
+  - lista a la izquierda;
+  - en el centro, pestañas **Frame | Vídeo | Portada y texto | Música**. «Frame» muestra el frame elegido en grande, con ‹ N de M › y su editor;
+  - el timeline debajo;
+  - Vista previa y Generar abajo del todo.
+- **Frame de Fotos**: lo de hoy (Ken Burns, duración, transición y pie), y además:
+  - soltar una foto de la lista para cambiarla o meterla;
+  - reordenar en el timeline, y la lista sigue el orden;
+  - ⌘Z;
+  - «Recomponer» por fecha más variedad: sin fotos casi iguales seguidas y alternando horizontales y verticales.
+- **Frame de Collages**: el editor del Collage para cada frame (soltar, intercambiar, encuadre en el sitio, candado, libre, − N + y ‹ ›, Recomponer y «Recomponer al meter fotos», ⌘Z). Se mantienen la duración por frame y las plantillas superpuestas del Slideshow.
+- **Generar** guarda en `Slideshows/<nombre>/<nombre>.mp4` sin preguntar, y el anterior va a la papelera.
+- **Las plantillas de Slideshow** (guardar el montaje para usarlo en otras sesiones) se mantienen.
+- **Por fases**, probando entre cada una:
+  1. Slideshows con nombre, migración, lista propia, vídeo en su carpeta y pantalla nueva con pestañas.
+  2. Frame de Fotos.
+  3. Modo Collages con el editor del Collage.
+
+*Confirmado por el usuario («ok», 2026-12-09). Se trabaja en la rama `slideshow-con-nombre`.*
+
+Petición original: «analiza la posibilidad de aplicar el mismo cambio (lo que aplicamos del album al collage) para la funcionalidad de slideshow: posibilidad de tener varios slideshows, la gestión de la lista de fotos, el gestionar cada uno de los frames del slideshow, etc».
+
+### 2. Preguntas y respuestas
+- **¿Varios slideshows con nombre?** → Sí, como el Collage: cada uno en `Slideshows/<nombre>/` de la sesión, con su montaje y el vídeo dentro; Nuevo…, renombrar y borrar desde el selector.
+- **¿Qué pasa con el slideshow que ya está en el `.caoba`?** → Se pasa a uno con nombre dentro de `Slideshows/`, con todo lo que tenía.
+- **En modo Fotos, ¿cómo va la lista con el vídeo?** → La lista es el vídeo: lista propia como la del álbum (carpeta o etiqueta, por fecha…), y todo lo que hay en ella entra en su orden; para dejar una fuera, se quita de la lista.
+- **Modo Collages: ¿editor nuevo del Collage?** → Sí, un collage por frame con el panel del Collage (soltar desde la lista, intercambiar, encuadre en el sitio, candado, libre, − N + y ‹ ›, Recomponer, ⌘Z), manteniendo la duración por frame y las plantillas superpuestas.
+- **¿Cómo queda la pantalla?** → Como el álbum más el timeline: lista a la izquierda, el frame elegido en grande en el centro (‹ N de M › y su editor), el timeline debajo y Generar abajo del todo.
+- **¿Dónde van Vídeo, Portada y texto y Música?** → Pestañas encima del centro: Frame | Vídeo | Portada y texto | Música.
+- **¿Modo Fotos/Collages al crear o cambiable?** → Al crear, en «Nuevo…»; para tener los dos, dos slideshows.
+- **Modo Fotos: ¿qué más se hace con cada frame?** → Todo lo propuesto: soltar una foto de la lista para cambiarla o meterla, reordenar en el timeline (la lista sigue el orden), deshacer ⌘Z y recomponer por contenido.
+- **¿Qué orden busca «Recomponer» en Fotos?** → Fecha más variedad: por fecha de toma, sin dejar seguidas fotos casi iguales y alternando horizontales y verticales cuando se pueda.
+- **¿Dónde se guarda el vídeo?** → En su carpeta, `Slideshows/<nombre>/<nombre>.mp4`, sin preguntar; el anterior va a la papelera.
+- **Modo Collages: ¿cómo va la lista?** → Como en el Collage: es la reserva, Componer reparte, las usadas llevan marca y se respeta «Recomponer al meter fotos».
+- **¿De una vez o por fases?** → Por fases, con pruebas al final de cada una y release cuando lo diga el usuario.
+
+### 3. Fuentes analizadas
+- `SlideshowDocument.swift` (app), `SlideshowView.swift`, `SlideshowPreset.swift` (core), `CollageSequenceEditor.swift`, en la 3.47.0.
+- Estado actual: un solo montaje por carpeta, guardado en la sección `slideshow` del `.caoba`; las fotos son las marcadas en la lista de la carpeta (`FileListView`, `app.checkedFiles`); dos modos, «Fotos» y «Collages» (este último con la secuencia de plantillas del Collage antiguo: `SequenceItem` + `CollageSequenceEditor.rows`); el vídeo se genera al destino que se elige al pulsar Generar.
+
+### 4. Decisiones
+Plan de la fase 1 aprobado («dale»). Lo hecho en la fase 1:
+- **Fichero propio por slideshow** (`Slideshows/<nombre>/<nombre>.caobaslideshow`) con el mismo `SlideshowPreset`, más `photoList`: se reutiliza todo lo que ya sabía leer y guardar (efectos, textos, música, collages) y las plantillas siguen funcionando igual.
+- **La lista vive en el documento** (`SlideshowDocument+List.swift`, que cumple `PhotoListModel`), no en el `SlideshowWorkspace`: el documento ya usaba `files` para todo (timeline, render, collages), y así solo cambia de dónde salen.
+- **`files` pasa a ser guardado** (no calculado) y se rehace al cambiar la lista o la carpeta (`refreshList`): con fotos ordenadas por fecha se pedía muchas veces por dibujo.
+- **Conversión sin tocar el `.caoba`** y solo si no hay carpeta `Slideshows`: si hay que volver a `main`, la versión de antes sigue viendo su slideshow; y no se repite cada vez que se abre la sesión.
+- **El tipo no se cambia al aplicar una plantilla**: se fija en la app (`apply(template:)`), no en el motor, para no romper la ida y vuelta de las plantillas (`SlideshowTemplateTests`).
+- **Salida de sesión del Slideshow = carpeta**: el valor guardado de antes (el nombre del vídeo) se traduce a `Slideshows` al leer los ajustes; uno cambiado a mano se respeta.
+- **Panel con `listIsContent`**: en el Slideshow todo lo de la lista está dentro, así que fuera «Todas/Ninguna», marcas verdes/rojas y «Meter/Quitar». Borrar quita de la lista.
+- **Sin elegir nada, «Frame»** explica cómo empezar; el editor del elegido ocupa todo el centro (dentro de un `ScrollView` el editor de foto se quedaba sin alto).
+- **La vista se rehace con cada documento** (`.id`): los ganchos de prueba y los `onAppear` van con el slideshow que se acaba de abrir.
+
+### 5. Alternativas descartadas
+- Lista con fotos dentro y fuera del vídeo (como las casillas de antes): el usuario eligió que la lista sea el vídeo.
+- Borrar la sección `slideshow` del `.caoba` tras convertirla: la versión de `main` perdería el slideshow si se vuelve atrás.
+- Guardar varios slideshows dentro del `.caoba`: el usuario eligió una carpeta por slideshow, como el Collage.
+- Popover de opciones o panel a la derecha para Vídeo, Portada y texto y Música: el usuario eligió pestañas en el centro.
+
+### 6. Pendiente de comprobar
+- Fase 1 probada en una instancia aparte con la sesión de Sam: la conversión crea «Slideshow» (Collages, 67 fotos, 14 collages, 2 pistas); uno nuevo de Fotos sale con los 67 JPG; elegir una foto de la lista abre su frame («3 de 67»); el editor de collage se ve en «Frame»; «Generar vídeo» deja `Slideshows/Slideshow/Slideshow.mp4`. Después se borró la carpeta `Slideshows` de la prueba y se devolvieron las preferencias.
+- Falta probar a mano: arrastrar en el timeline (orden manual), cargar por etiqueta, quitar fotos con Borrar, renombrar y borrar slideshows, y generar dos veces (el anterior a la Papelera).
+- El modo Collages sigue con el editor de secuencia antiguo hasta la fase 3.
+
+### Fase 2 (frame de Fotos) — 2026-12-09
+Plan aprobado («si»). Decisiones:
+- **Soltar sobre el timeline = mover delante; sobre el frame grande = intercambiar.** Como en Fotos la lista es el vídeo, la foto soltada ya estaba dentro: «cambiar la foto» de un frame es cambiarles el sitio a las dos.
+- **Deshacer por estados completos** (`SlideshowPreset` de antes de cada cambio) y no acción por acción: el Slideshow tiene muchos controles enlazados directamente al documento, y así todo se deshace sin tocar cada uno. Se juntan los cambios de menos de 1 s.
+- **Parecido con la huella de Vision** (`VNGenerateImageFeaturePrintRequest`) y umbral 0,52, calibrado mirando las parejas de la sesión de Sam.
+- **Ventana de 4 fotos** al recomponer: mejora la variedad sin desordenar la historia.
+
+Alternativas descartadas:
+- Parecido por la hora de disparo (ráfagas del mismo segundo): no detecta dos fotos iguales hechas con unos segundos de diferencia.
+- Reordenar toda la lista buscando la máxima variedad: rompería el orden temporal, que es lo que cuenta la historia del vídeo.
+
+Probado en una instancia aparte con Sam: intercambiar las fotos 1 y 3 (la lista pasa a manual), «Recomponer» (las parejas casi iguales 23/24, 35/36 y 43/44 quedan separadas, en unos segundos) y deshacer un intercambio (vuelve el orden de antes y se enciende ↷). Después se borró el slideshow de prueba y se devolvieron las preferencias. Falta probar a mano el arrastre con el ratón (lista → timeline y lista → frame).
+
+### Fase 3 (slideshows de Collages con el editor del Collage) — 2026-12-09
+Plan aprobado («sigue»). Decisiones:
+- **Un `CollageWorkspace` incrustado por slideshow** en vez de copiar su lógica: el editor, las alternativas, el libre, recomponer y la lista son los mismos que en el módulo Collage, y lo que se arregle allí vale aquí.
+- **Los collages dentro del fichero del slideshow** (`collage.collages`) y no en `Collages/`: son parte del vídeo, no collages sueltos.
+- **Un solo deshacer, el del slideshow**: si el editor también apuntara pasos, cada cambio se deshacería dos veces.
+- **«Componer…» reparte toda la lista** (no solo lo colocado, como en el Collage): es lo que hacía el Slideshow y lo que se espera al empezar uno nuevo.
+- **Se mantiene «Añadir…»** en la cabecera: el editor no tiene fila de collages (en el Slideshow la fila es el timeline) y era la única forma de añadir uno vacío. En el plan se dijo que desaparecía; se ha dejado por eso.
+- **Fuera «Ajustar foco» y «Vaciar»**: el encuadre automático lo hace el editor solo y vaciar es «Ninguna» en la lista.
+- **La conversión de la secuencia se guarda al abrir**: el fichero queda ya en la forma nueva.
+- **`CenteredRow` en la fila del editor**: con la columna del vídeo al lado faltaba ancho y el centro pisaba los botones; ahora se corre. Mejora también el módulo Collage en ventanas estrechas.
+
+Alternativas descartadas:
+- Reescribir el editor de secuencia antiguo con las funciones nuevas: duplicaría todo lo del Collage.
+- Guardar los collages del slideshow como un collage con nombre en `Collages/`: aparecerían en el módulo Collage y se podrían borrar desde allí.
+- Columna de tiempo, transición y pie en un popover: se usan mucho y se quedan a la vista, más estrecha (240 pt).
+
+Probado en una instancia aparte con Sam: el slideshow de Collages de antes se abre con sus 14 collages en el editor y se guarda convertido; la vista previa sale entera (96,5 s, los collages apareciendo foto a foto); uno nuevo de Collages con «Componer» según el contenido da 25 collages con las 67 fotos y plantillas 16:9; «Aleatorio» y ⌘Z vuelven a lo de antes. Después se borró el de prueba, se devolvió `Slideshows/Slideshow` a como estaba (se convertirá al abrirlo el usuario) y las preferencias.
+
+Pendiente de comprobar a mano: soltar fotos y arrastrar entre casillas, encuadre con zoom, modo libre y «Plantilla…» con superpuestas dentro del slideshow; generar el vídeo final de un slideshow de Collages.
+- Arreglo claro, hecho directamente (2026-12-09): «Añadir…» dejaba «Frame» en blanco. El collage vacío se creaba, pero «Frame» lo buscaba solo entre los collages del vídeo (los que tienen alguna foto). Ahora «Frame» muestra también los vacíos (`editorRow`) para llenarlos; siguen sin salir en el vídeo ni en el timeline hasta que tengan alguna foto, y la ayuda del botón lo dice.
+- Arreglo claro, hecho directamente (2026-12-09): «Añadir…» del Slideshow añade el collage **siempre al final** del vídeo (el usuario: «siempre al final»), no detrás del elegido. En el módulo Collage sigue añadiendo detrás del que se ve.
+
+### Collages del Slideshow solo en la proporción del vídeo — 2026-12-09
+- **Pregunta:** ¿tiene sentido elegir plantillas de otra proporción que la del vídeo? → No: el vídeo encaja el collage entero en su fotograma y sale con franjas negras (no con el fondo del collage). Se propuso limitarlo y el usuario contestó «si, que se reajusten solos».
+- **Decisiones:**
+  - En un slideshow de Collages solo se ofrecen y se usan plantillas de la proporción del vídeo: «Plantilla…» (los filtros enseñan la proporción, pero no dejan cambiarla), «Añadir…», «Componer…» (también las marcadas de antes de otra proporción se ignoran) y las otras composiciones (‹ ›, − N +), que ya iban en la misma proporción.
+  - Al cambiar el formato del vídeo, cada collage pasa solo a su plantilla equivalente (`CollageTemplates.equivalent`: la del mismo nombre sin la proporción; si no, la del mismo tipo y fotos), con las fotos en las mismas casillas, sus encuadres, candado y «Estirar»; los libres conservan sus marcos. Se deshace con ⌘Z como cualquier cambio.
+  - Al abrir un slideshow cuyos collages no van en la proporción del vídeo (de antes), se pasan a ella y se guarda.
+- **Alternativas descartadas:** solo avisar de los que no cuadran (el usuario prefirió que se reajusten solos); dejar elegir cualquier proporción (franjas negras).
+- **Probado** en una instancia aparte: «Componer» en 16:9 y cambio a 9:16 → los 21 collages pasan a plantillas 9:16 con sus fotos; y al revés, 20 collages a 16:9, guardado. Después se borró la prueba, se devolvió `Slideshows/Slideshow` a como estaba y las preferencias.
+
+### Formato y plantilla al crear el slideshow — 2026-12-10
+- **Petición:** «el formato del video debería pedirse al crear el slideshow, y ya no cambia»; y, durante el trabajo, «tambien preguntar por la plantilla al crear el slideshow (antes que formato de video), si se selecciona una plantilla se usará el formato de video de la plantilla».
+- **Decisiones:**
+  - «Nuevo slideshow…» pide, en este orden: tipo (Fotos/Collages), plantilla, formato y nombre. Con una plantilla, el formato es el suyo (se enseña, no se elige); con «Ninguna» o una plantilla sin formato, se elige (de partida, el último elegido, `slideshow.newFormat`).
+  - En una sesión sale ya elegida la plantilla de Ajustes › Sesiones › Slideshow; ya no se aplica sola por detrás.
+  - Después, el formato no se cambia: en la pestaña Vídeo se enseña. Aplicar una plantilla desde la barra no cambia ni el tipo ni el formato.
+  - Con el formato fijo sobra el reajuste al cambiarlo; se queda solo al abrir un slideshow de antes cuyos collages no van en su proporción.
+- **Alternativas descartadas:** dejar cambiar el formato con reajuste (lo que se acababa de hacer): el usuario prefiere fijarlo al crear; que la plantilla también fije Fotos/Collages: no se pidió, y una plantilla sirve para los dos tipos.
+- **Probado** en una instancia aparte: uno nuevo de Collages en 9:16 sale con sus 20 collages en 9:16; uno con la plantilla «Sesion Familia» (16:9) pidiendo 9:16 sale en 16:9 y con los ajustes de la plantilla; captura de la hoja. Después, pruebas borradas y preferencias devueltas.
+- Arreglo claro, hecho directamente (2026-12-10): la app se cerraba al abrir la vista previa del vídeo. El informe de fallo apunta a `_AVKit_SwiftUI`, que falla al preparar el `VideoPlayer` de SwiftUI en macOS 27.2.1 (antes de reproducir nada). La vista previa usa ahora el reproductor de AppKit (`AVPlayerView`, en `PlayerView`), que hace lo mismo sin pasar por ahí. Probado en una instancia aparte: la vista previa se abre y se reproduce. Afecta también a `main` (la hoja de vista previa es la misma). De paso, el texto de la hoja ya no dice «primeras fotos a media resolución» (la vista previa es el vídeo entero, en pequeño).
+- Arreglo claro, hecho directamente (2026-12-10): la marca de efecto de las fotos del timeline («?», «Z+», «←»…) no decía qué era. Al pasar el ratón ahora dice «Efecto: <nombre>» y, en «Aleatorio», que se sortea al generar el vídeo (lo pidió el usuario: «si, añade la ayuda»).
+- Arreglo claro, hecho directamente (2026-12-10): esa ayuda de la marca de efecto usa el globo rojo propio de CAOBA (`caobaTip`, sale a los 0,3 s) en vez del tooltip de macOS; el timeline hace de `caobaTipHost`.
+- Arreglo claro, hecho directamente (2026-12-10): en el timeline, la marca de «Aleatorio» es el icono de azar (`shuffle`) en vez de «?» (lo pidió el usuario).
+- Arreglo claro, hecho directamente (2026-12-10): al arrastrar en el timeline no se veía dónde iba a caer lo arrastrado, y además el sitio dependía de hacia dónde se arrastraba (hacia la derecha caía detrás de la tarjeta; hacia la izquierda, delante). Ahora cada tarjeta mira en qué mitad está el ratón (`TimelineDropDelegate`): en la izquierda cae delante y en la derecha detrás, y una barra roja marca el hueco. Vale para fotos (también las que vienen de la lista), collages y textos (`movePhoto(_:to:after:)`, `moveCollage(_:to:after:)`). Pendiente de probar a mano con el ratón.
+- Arreglo claro, hecho directamente (2026-12-10): el usuario vio una foto vertical recortada a lo ancho en un vídeo horizontal. El vídeo ya la ajustaba al alto: sin efecto (o con el encuadre en «contener»), `VideoWriter.photoFrame` pone la foto entera sobre negro. Lo que salía mal era la vista previa de «Frame», que siempre llenaba el recuadro recortando. Ahora enseña lo mismo que el vídeo: entera sobre negro sin efecto o en «contener», y recortada y en movimiento con efecto Ken Burns. `ThumbnailView` gana `showsBackground` para no pintar su cuadro gris detrás.
+- Arreglo claro, hecho directamente (2026-12-10): en esa vista previa, una foto horizontal que no era 16:9 salía pequeña, encajada en un cuadrado del lado corto (así dibuja `ThumbnailView`). Ahora se encaja en el fotograma entero (`ThumbnailView(square: false)`): una 3:2 llena el alto con franjas a los lados y una vertical igual, como en el vídeo. Comprobado con 01.jpg (horizontal) y 03.jpg (vertical).
+
+- Arreglo claro, hecho directamente (2026-12-10): sobraba el divisor entre las pestañas y el timeline del Slideshow (el usuario: «el timeline ocupa siempre lo necesario abajo y lo que crece es el area del frame»). Se quita el `BottomSplit`: el timeline toma su alto justo (`fixedSize` vertical, según las pistas que tenga) y las pestañas se quedan con el resto. Se borra la preferencia `slideshow.timelineHeight`, que ya no se usa. El Collage sigue con su divisor.
+- Arreglo claro, hecho directamente (2026-12-10): la casilla de las fotos del timeline venía de cuando se podía dejar una foto fuera sin quitarla. Ahora siempre salía marcada y desmarcarla quitaba la foto de la lista, lo que confundía. Pasa a ser un botón «×» (con el globo «Quitar del vídeo») que quita la foto de la lista, igual que Borrar o el clic derecho en la lista; se deshace con ⌘Z. La función pasa a llamarse `removePhoto` (era `toggleExcluded`). Lo pidió el usuario: «si, cámbialo por la ×».
+
+## 2026-12-10 — Quitar del vídeo sin quitar de la lista
+1. **La petición tal como se ha entendido** — confirmada («si»)
+   - En un slideshow de Fotos, la × de una foto del timeline la saca del vídeo pero la deja en la lista.
+   - En la lista, las fotos que no van en el vídeo salen atenuadas. Pulsar una atenuada la vuelve a meter en el vídeo, en su sitio según el orden de la lista. Pulsar una que sí va sigue llevando a su frame.
+   - Borrar y el clic derecho «Quitar» de la lista siguen sacando la foto de la lista (y así del vídeo).
+   - El vídeo son las fotos de la lista no quitadas, en el orden de la lista. Ordenar, Recomponer y arrastrar mueven toda la lista, quitadas incluidas. Las fotos nuevas que entran al seguir a la carpeta van al vídeo.
+   - Lo quitado se guarda en el fichero del slideshow y se deshace con ⌘Z.
+   - Los slideshows de Collages no cambian (sus fotos ya se ven atenuadas cuando están en un collage).
+2. **Preguntas y respuestas**
+   - Petición: «y si hacemos que la quite del video, pero no de la lista?» (la × de las fotos del timeline). Cambia la decisión de la fase 1 «la lista es el vídeo»: la lista pasaría a ser la reserva y el vídeo, las fotos de la lista que no se hayan quitado.
+   - P1: ¿cómo se ve en la lista una foto quitada del vídeo y cómo se vuelve a meter? → «Atenuada + pulsar»: sale atenuada y basta con pulsarla para volver a meterla en su sitio. Descartadas: atenuada y volver por menú o arrastrando; una casilla por foto en la lista.
+   - Plan aprobado («adelante»), con una propuesta añadida: al pasar el slideshow antiguo del `.caoba`, las fotos desmarcadas se quedan en la lista como quitadas, en vez de salir de ella.
+3. **Fuentes analizadas** — `SlideshowDocument`, `SlideshowDocument+List`, `PhotoListPanel` (rama `slideshow-con-nombre`, sin commit).
+4. **Decisiones**
+   - Lo quitado se guarda en la lista: `SlideshowPhotoList.excluded` (opcional, así los ficheros de antes se leen igual: entran todas).
+   - El vídeo (`files`) es la lista sin las que no se encuentran ni las quitadas. `setInVideo` mete o saca una foto; la × del timeline y Borrar con un frame elegido la sacan del vídeo (`removePhoto`).
+   - En la lista: pulsar una quitada la vuelve a meter y elige su frame; clic derecho y visor, «Meter/Quitar del vídeo»; Borrar y «Quitar de la lista» la sacan de la lista y de las quitadas. Cargar fotos que estaban quitadas las vuelve a meter.
+   - El panel cambia `listIsContent` («todo está dentro») por `listDimsUnused`: las de fuera atenuadas (0,35), sin fondo rojo ni check verde, sin «Todas/Ninguna». La cabecera: «N de M en el vídeo».
+   - Conversión del `.caoba`: las desmarcadas se quedan en la lista como quitadas y la lista sigue a la carpeta salvo con filtro de orientación (antes, con alguna desmarcada, dejaba de seguirla).
+5. **Alternativas descartadas**
+   - Mantener «la lista es el vídeo» (fase 1): quitar una foto obligaba a volver a buscarla para meterla.
+   - Volver a meterla solo por menú o arrastrando: el usuario prefirió pulsarla.
+   - Una casilla por foto en la lista: más ruido en la lista.
+6. **Pendiente de comprobar**
+   - Probado en una instancia aparte: con las fotos 2 y 3 quitadas, la lista dice «65 de 67 en el vídeo», salen atenuadas y no están en el timeline; el fichero guarda `"excluded": ["02.jpg", "03.jpg"]`. Tests del núcleo en verde (169 XCTest + 222 Swift Testing). Prueba borrada, `Slideshows/Slideshow` como estaba y preferencias devueltas.
+   - A mano, con el ratón: la × del timeline, pulsar una atenuada para volver a meterla, el clic derecho y ⌘Z.
+- Cambio pedido por el usuario (2026-12-10): las fotos quitadas del vídeo ya no salen atenuadas, sino con el fondo rojo, y las que van, con el check verde, como en el Álbum y el Collage. Preguntó «por que en lugar del atenuado no usamos el fondo rojo…?»: no había razón de peso (el atenuado lo propuse yo y el rojo no estaba entre las opciones de P1). Se le preguntó si también el check verde (casi todas lo llevarían) o solo el rojo, y contestó «las dos marcas». `listDimsUnused` pasa a ser `listIsVideo`: ya no cambia las marcas; solo quita «Todas/Ninguna», hace que Borrar quite de la lista y que al cargar no se pregunte si meterlas. Comprobado con captura (02 y 03 en rojo, las demás con check). Prueba borrada y preferencias devueltas.
+- Arreglo claro, hecho directamente (2026-12-10): el usuario: «al arrastrar desde la lista una foto que no está en el video, debería crear el frame y agregar la foto al video». Antes se movía en la lista pero seguía quitada, y no salía nada. Ahora `movePhoto(_:to:after:)` la saca de las quitadas: aparece su frame en el hueco donde se suelta y queda elegido. Soltarla sobre la foto del frame grande (`swapPhotos`) también la mete en el vídeo; la otra sigue en él, en el sitio de la soltada. Probado con el gancho `slideshow.dropBefore=3,1` tras quitar la 2 y la 3: la 03 entra la primera y elegida, la 02 sigue en rojo («66 de 67»). Pendiente de probar arrastrando con el ratón. Prueba borrada y preferencias devueltas.
+- Arreglo claro, hecho directamente (2026-12-10): el usuario pidió que el editor de Foto del área «Frame» tuviera la misma disposición que el de Collage: «primero el detalle de frame a la izquierda y luego los campos de ajustes a la derecha». `KenBurnsFramingView` ya no usa `InspectorSplit`: la previsualización va a la izquierda, lo más grande que quepa (antes, como mucho un tercio del ancho y a la derecha); con «Personalizado», el Encuadre en el centro; y Efecto, Tiempo, Transición y Pie a la derecha en una columna de 240 puntos, como la del Collage. Nuevo gancho de prueba `slideshow.custom=1`. Comprobado con captura con «Ninguno» y con «Personalizado». Pruebas borradas y preferencias devueltas.
+- Arreglo claro, hecho directamente (2026-12-10): el usuario propuso pasar ‹ N de M › a la cabecera del editor, delante de «Editando», para ganar sitio (en Fotos y en Collages). Sale de `FrameTab` a su propia vista, `FrameNavigator`, que va en `EditorHeader` (todos los editores) separada por una raya; sin nada elegido sigue arriba, centrada, con «N frames». Comprobado con captura de una foto y de un collage. Pruebas borradas y preferencias devueltas.
+- Arreglo claro, hecho directamente (2026-12-10): el usuario: «si sobran huecos en la zona de detalle del frame, los campos pueden crecer». En el editor de Foto, la previsualización toma solo el ancho justo para llenar el alto (encoge si no caben las columnas) y la columna de Efecto, Tiempo, Transición y Pie se lleva lo que sobre (como mínimo 240 puntos), en vez de dejar huecos a los lados de la previsualización. Con «Personalizado», el Encuadre sigue con su ancho fijo. El editor de Collage no se ha tocado. Comprobado con captura con «Ninguno» y con «Personalizado». Pruebas borradas y preferencias devueltas.

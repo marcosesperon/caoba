@@ -23,13 +23,14 @@ struct SelectionEditor: View {
                 // Identificado por la pista: al pasar a otra, el reproductor de la anterior se para.
                 if let track = doc.tracks.first(where: { $0.id == id }) { TrackInspector(doc: doc, track: track).id(track.id) }
             case .collage(let id):
-                if let row = doc.rows.first(where: { $0.id == id }) { CollageInspector(doc: doc, row: row) }
+                // También los vacíos (recién añadidos), para llenarlos soltando fotos.
+                if let row = doc.editorRow(id) { CollageInspector(doc: doc, row: row) }
             }
         }
     }
 }
 
-/// Cabecera de los editores: «Editando · tipo · nombre», las acciones de ese elemento y
+/// Cabecera de los editores: ‹ N de M ›, «Editando · tipo · nombre», las acciones de ese elemento y
 /// «Cerrar» (también con Esc), que deselecciona el elemento y vuelve a dejar ver las pestañas.
 struct EditorHeader<Actions: View>: View {
     @Bindable var doc: SlideshowDocument
@@ -39,6 +40,9 @@ struct EditorHeader<Actions: View>: View {
 
     var body: some View {
         HStack(spacing: 10) {
+            // ‹ N de M › delante, para ir al frame de al lado sin perder sitio arriba.
+            FrameNavigator(doc: doc)
+            Divider().frame(height: 18)
             HStack(spacing: 6) {
                 Text("Editando").foregroundStyle(Color.accentColor)
                 Text("·").foregroundStyle(.secondary)
@@ -73,11 +77,10 @@ struct VideoTab: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             OptionGroup(title: "Formato y ritmo") {
+                // Se elige al crear el slideshow y ya no cambia (los collages van en su proporción).
                 LabeledRow("Formato") {
-                    Picker("", selection: $doc.format) {
-                        ForEach(VideoFormat.allCases) { f in Text("\(Text(f.usageTitle)) (\(f.label)) · \(f.size.width)×\(f.size.height)").tag(f) }
-                    }
-                    .labelsHidden()
+                    Text("\(Text(doc.format.usageTitle)) (\(doc.format.label)) · \(doc.format.size.width)×\(doc.format.size.height)")
+                        .help("El formato se elige al crear el slideshow y no se cambia. Para otro formato, crea otro slideshow.")
                 }
                 if doc.mode == .photos {
                     LabeledSlider(title: "Segundos por foto", value: $doc.durationPerPhoto, in: 0.1...15, step: 0.1) { Text("\(doc.durationPerPhoto, specifier: "%.1f") s") }
@@ -922,8 +925,8 @@ struct TransitionOverrideRow: View {
     }
 }
 
-/// Foto seleccionada: a la izquierda efecto, tiempo, transición y pie; con «Personalizado»,
-/// el encuadre en el centro; a la derecha la previsualización (ver `KenBurnsFramingView`).
+/// Foto seleccionada, como el Collage: a la izquierda la previsualización; con «Personalizado»,
+/// el encuadre en el centro; a la derecha efecto, tiempo, transición y pie (ver `KenBurnsFramingView`).
 struct PhotoInspector: View {
     @Bindable var doc: SlideshowDocument
     let url: URL
@@ -1256,93 +1259,40 @@ struct BalancedColumns: Layout {
 struct CollageInspector: View {
     @Bindable var doc: SlideshowDocument
     let row: CollageRow
-    @State private var showTemplates = false
-    @State private var showResult = false
-
-    private var itemIndex: Int? { doc.sequence.firstIndex { $0.id == row.id } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            header
-            // El collage con la proporción de su plantilla (más la línea de ayuda); los ajustes, el resto.
-            InspectorSplit(previewWidth: { height in (height - 24) * row.template.aspectRatio }) {
-                collageView
-            } settings: {
-                OptionGroup(title: "Tiempo") {
-                    StackedSlider(title: "Mantener", value: Binding(get: { row.hold ?? doc.hold }, set: { doc.setHold($0, for: row.id) }),
-                                  in: 0...30, step: 0.5, onReset: row.hold == nil ? nil : { doc.setHold(nil, for: row.id) }) {
-                        Text("\(row.hold ?? doc.hold, specifier: "%.1f") s")
-                    }
-                    Text("Segundos con el collage ya completo, antes de pasar al siguiente.")
-                        .font(.caption).foregroundStyle(.secondary)
+            EditorHeader(doc: doc, kind: "Collage", name: row.template.name) {
+                Button(role: .destructive) { doc.removeCollage(row.id) } label: { Label("Quitar", systemImage: "trash") }
+                    .help("Quitar este collage del vídeo (sus fotos vuelven a la lista)")
+            }
+            HStack(alignment: .top, spacing: 12) {
+                // El editor del Collage: lienzo, encuadre en el sitio, libre, fila con candado,
+                // − N +, ‹ › y «Plantilla…». Va con el modelo del slideshow (`collageEditor`).
+                if let document = doc.collageEditor.document {
+                    CollageEditorPanel(document: document)
+                        .environment(\.collageWorkspace, doc.collageEditor)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                OptionGroup(title: "Transición") { TransitionOverrideRow(doc: doc, id: row.id.uuidString, stacked: true) }
-                OptionGroup(title: "Pie") { CaptionOverrideRow(doc: doc, id: row.id.uuidString, stacked: true) }
+                // Lo del vídeo: cuánto se mantiene, cómo entra y su pie.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        OptionGroup(title: "Tiempo") {
+                            StackedSlider(title: "Mantener", value: Binding(get: { row.hold ?? doc.hold }, set: { doc.setHold($0, for: row.id) }),
+                                          in: 0...30, step: 0.5, onReset: row.hold == nil ? nil : { doc.setHold(nil, for: row.id) }) {
+                                Text("\(row.hold ?? doc.hold, specifier: "%.1f") s")
+                            }
+                            Text("Segundos con el collage ya completo, antes de pasar al siguiente.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        OptionGroup(title: "Transición") { TransitionOverrideRow(doc: doc, id: row.id.uuidString, stacked: true) }
+                        OptionGroup(title: "Pie") { CaptionOverrideRow(doc: doc, id: row.id.uuidString, stacked: true) }
+                    }
+                }
+                // Estrecha: la fila del editor (opciones, ‹ N de M ›, − N +, plantilla) necesita el ancho.
+                .frame(width: 240)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    /// «Editando · Collage · plantilla» y acciones: modo de vista, centrar, cambiar plantilla y quitar.
-    private var header: some View {
-        EditorHeader(doc: doc, kind: "Collage", name: row.template.name) {
-            CollageViewModePicker(showResult: $showResult)
-            if !showResult {
-                Button { centerCells() } label: { Label("Centrar", systemImage: "scope") }
-                    .help("Volver a centrar todas las fotos en su celda")
-                Button { showTemplates = true } label: { Label("Cambiar", systemImage: "rectangle.3.group") }
-                    .help("Cambiar la plantilla por otra con el mismo número de fotos")
-                    .popover(isPresented: $showTemplates, arrowEdge: .bottom) { templatePicker }
-                // Con «Mantener las proporciones», este collage puede llenar el 100 % (solo rejillas).
-                if doc.fitGap != nil, let i = doc.sequence.firstIndex(where: { $0.id == row.id }),
-                   let template = doc.sequence[i].template, CollagePrintFit.canFit(template) {
-                    Toggle(isOn: Binding(get: { doc.sequence[i].stretch }, set: { doc.sequence[i].stretch = $0 })) {
-                        Label("Estirar", systemImage: "arrow.up.left.and.arrow.down.right")
-                    }
-                    .toggleStyle(.button)
-                    .help("Llena todo el collage aunque alguna foto se recorte más de la cuenta")
-                }
-            }
-            Button(role: .destructive) { doc.removeCollage(row.id) } label: { Label("Quitar", systemImage: "trash") }
-                .help("Quitar este collage del vídeo")
-        }
-    }
-
-    /// El collage a todo el espacio que quede: resultado final o encuadre arrastrable por celda.
-    @ViewBuilder
-    private var collageView: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if showResult {
-                // Con las opciones de collage del vídeo, que son las que se usan al generar.
-                CollageResultView(row: row, options: doc.collageOptions.collage)
-            } else {
-                TemplateView(template: row.template, files: row.files, focusPoints: row.focusPoints, gap: 3) { cell, point in
-                    guard let i = itemIndex, doc.sequence[i].focusPoints.indices.contains(cell) else { return }
-                    doc.sequence[i].focusPoints[cell] = point
-                    doc.sequence[i].manualCells.insert(cell)
-                }
-                Text("Arrastra cada foto para encuadrarla en su celda.").font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    /// Plantillas con el mismo número de fotos; al elegir una se aplica y se cierra el popover.
-    private var templatePicker: some View {
-        TemplatePicker(templates: CollageTemplates.filter(photos: row.template.photos, includeOverlap: true), selected: [row.template.id]) { template in
-            guard let i = itemIndex else { return }
-            doc.sequence[i].templateID = template.id
-            doc.sequence[i].focusPoints = Array(repeating: nil, count: template.photos)
-            doc.sequence[i].manualCells = []
-            showTemplates = false
-        }
-        .frame(width: 360, height: 440)
-        .padding(10)
-    }
-
-    private func centerCells() {
-        guard let i = itemIndex else { return }
-        doc.sequence[i].focusPoints = Array(repeating: nil, count: row.template.photos)
-        doc.sequence[i].manualCells = []
     }
 }

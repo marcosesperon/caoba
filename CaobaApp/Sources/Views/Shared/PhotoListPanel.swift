@@ -45,6 +45,18 @@ protocol PhotoListModel: AnyObject {
     func outsideSession(_ urls: [URL]) -> [URL]
     func importFiles(_ urls: [URL], copy: Bool) -> [String]
     func addToList(_ photos: [String], replace: Bool, include: Bool, origin: AlbumListOrigin)
+
+    /// La lista va en el orden guardado (hecho a mano), ni por nombre ni por fecha.
+    var listSortManual: Bool { get }
+    /// La lista de un slideshow de Fotos: lo de la lista entra en el vídeo salvo lo quitado. No
+    /// hay «Todas o ninguna», Borrar la quita de la lista (no del vídeo) y al cargar fotos no se
+    /// pregunta si meterlas. Las marcas son las mismas (check verde, fondo rojo).
+    var listIsVideo: Bool { get }
+}
+
+extension PhotoListModel {
+    var listSortManual: Bool { false }
+    var listIsVideo: Bool { false }
 }
 
 /// Los textos que cambian entre Álbum y Collage.
@@ -79,6 +91,24 @@ struct PhotoListTexts {
         viewerToggle: "En los collages", loadInclude: "Meterlas también en los collages",
         copyHelp: "Se copian a la carpeta del collage: siguen ahí aunque desconectes el disco de origen.",
         launchPickKey: "collage.listpick")
+
+    @MainActor static let slideshow = PhotoListTexts(
+        title: "Fotos del vídeo",
+        count: { L("\($0) de \($1) en el vídeo · \($2)") },
+        hint: "Pulsa una foto para ir a su frame, o para volver a meterla en el vídeo si está en rojo; Borrar la quita de la lista.",
+        include: "Meter en el vídeo", exclude: "Quitar del vídeo",
+        viewerToggle: "En el vídeo", loadInclude: "Meterlas también en el vídeo",
+        copyHelp: "Se copian a la carpeta del slideshow: siguen ahí aunque desconectes el disco de origen.",
+        launchPickKey: "slideshow.listpick")
+
+    @MainActor static let slideshowCollages = PhotoListTexts(
+        title: "Fotos del vídeo",
+        count: { L("\($0) de \($1) en los collages · \($2)") },
+        hint: "Pulsa una foto para meterla o ir a su casilla; arrástrala a una casilla para ponerla ahí",
+        include: "Meter en los collages", exclude: "Quitar de los collages",
+        viewerToggle: "En los collages", loadInclude: "Meterlas también en los collages",
+        copyHelp: "Se copian a la carpeta del slideshow: siguen ahí aunque desconectes el disco de origen.",
+        launchPickKey: "slideshow.listpick")
 
     @MainActor static let carousel = PhotoListTexts(
         title: "Fotos del carrusel",
@@ -138,9 +168,10 @@ struct PhotoListPanel<Model: PhotoListModel & Observable>: View {
                 .help("Cargar fotos en la lista (una etiqueta de Finder o una carpeta), volver a los JPG de la sesión o vaciarla. También puedes arrastrar fotos desde Finder.")
                 Menu {
                     // Cómo se ve la lista (no cambia el orden de lo montado).
-                    let byDate = model.listSortByDate
-                    Button { model.sortList(byDate: false) } label: { Label("Ordenar por nombre", systemImage: byDate ? "" : "checkmark") }
-                    Button { model.sortList(byDate: true) } label: { Label("Ordenar por fecha de disparo", systemImage: byDate ? "checkmark" : "") }
+                    // En orden manual (el Slideshow, tras mover fotos en el timeline) no va marcada ninguna.
+                    let byDate = model.listSortByDate, manual = model.listSortManual
+                    Button { model.sortList(byDate: false) } label: { Label("Ordenar por nombre", systemImage: byDate || manual ? "" : "checkmark") }
+                    Button { model.sortList(byDate: true) } label: { Label("Ordenar por fecha de disparo", systemImage: byDate && !manual ? "checkmark" : "") }
                 } label: {
                     Image(systemName: "arrow.up.arrow.down")
                 }
@@ -148,10 +179,12 @@ struct PhotoListPanel<Model: PhotoListModel & Observable>: View {
                 .fixedSize()
                 .disabled(list.isEmpty)
                 .help("Cómo se ordena la lista: por nombre o por fecha de disparo")
-                Button(usedCount == list.count && !list.isEmpty ? "Ninguna" : "Todas") { model.toggleAll() }
-                    .controlSize(.small)
-                    .fixedSize()
-                    .disabled(list.isEmpty)
+                if !model.listIsVideo {
+                    Button(usedCount == list.count && !list.isEmpty ? "Ninguna" : "Todas") { model.toggleAll() }
+                        .controlSize(.small)
+                        .fixedSize()
+                        .disabled(list.isEmpty)
+                }
         }
         VStack(alignment: .leading, spacing: 6) {
             // Si el título no cabe en una línea junto a los botones, va arriba y los botones debajo.
@@ -216,7 +249,14 @@ struct PhotoListPanel<Model: PhotoListModel & Observable>: View {
                 .focused($listFocused)
                 .focusEffectDisabled()
                 .onDeleteCommand {
-                    guard let photo = listSelected, model.usedPhotos.contains(photo) else { return }
+                    guard let photo = listSelected else { return }
+                    // En el Slideshow, Borrar la quita de la lista (esté o no en el vídeo).
+                    if model.listIsVideo {
+                        listSelected = nil
+                        model.removeFromList([photo])
+                        return
+                    }
+                    guard model.usedPhotos.contains(photo) else { return }
                     model.toggle(photo)
                 }
                 // El editor lo mira para saber a quién va la tecla Borrar; y si el editor le quita el

@@ -34,10 +34,12 @@ struct SlideshowTimelineView: View {
             }
         }
         .caobaPanel(padding: 0, fill: Color(nsColor: .controlBackgroundColor).opacity(0.5))
+        // Los globos de ayuda de las tarjetas (p. ej. el efecto de cada foto), por fuera del recorte.
+        .caobaTipHost()
         .overlay {
             if doc.items.isEmpty {
                 ContentUnavailableView(doc.mode == .photos ? "Sin fotos" : "Sin collages", systemImage: "film",
-                                       description: Text(doc.mode == .photos ? "Elige una sesión o una carpeta para montar el slideshow." : "Pulsa Componer o Añadir para empezar."))
+                                       description: Text(doc.mode == .photos ? "Añade fotos a la lista de la izquierda: todas entran en el vídeo." : "Pulsa Componer o Añadir para empezar."))
             }
         }
     }
@@ -232,13 +234,27 @@ struct TimelineCard: View {
                 VStack(alignment: .leading) {
                     HStack {
                         if case .photo(let url) = item.kind, hovering || isSelected {
-                            Toggle("", isOn: Binding(get: { true }, set: { _ in doc.toggleExcluded(url) }))
-                                .toggleStyle(.checkbox).labelsHidden().help("Quitar del vídeo")
+                            // Quita la foto de la lista (y así del vídeo); se deshace con ⌘Z.
+                            Button { doc.removePhoto(url) } label: {
+                                Image(systemName: "xmark")
+                                    .font(.caption2.bold())
+                                    .foregroundStyle(.white)
+                                    .frame(width: 18, height: 18)
+                                    .background(Color.black.opacity(0.6), in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .caobaTip("Quitar del vídeo")
                         }
                         Spacer()
                         if let badge = badge {
-                            Text(badge).font(.caption2.bold()).padding(.horizontal, 5).padding(.vertical, 2)
+                            // «Aleatorio» con el icono de azar; los demás efectos, con su marca de texto.
+                            Group {
+                                if badge == EffectChoice.randomBadge { Image(systemName: "shuffle") } else { Text(badge) }
+                            }
+                            .font(.caption2.bold()).padding(.horizontal, 5).padding(.vertical, 2)
                                 .background(Color.accentColor.opacity(0.85)).clipShape(Capsule()).foregroundStyle(.white)
+                                // El globo rojo de CAOBA (sale enseguida); lo dibuja el timeline (`caobaTipHost`).
+                                .caobaTip(badgeHelp)
                         }
                     }
                     Spacer()
@@ -288,6 +304,15 @@ struct TimelineCard: View {
     private var badge: String? {
         if case .photo(let url) = item.kind { return doc.choice(for: url).badge }
         return nil
+    }
+
+    /// Lo que dice la marca al pasar el ratón: el efecto Ken Burns de la foto (y, si es
+    /// «Aleatorio», que se sortea al generar).
+    private var badgeHelp: Text {
+        guard case .photo(let url) = item.kind else { return Text(verbatim: "") }
+        let choice = doc.choice(for: url)
+        let effect = Text("Efecto: ") + Text(choice.title)
+        return choice == .random ? effect + Text(" · se sortea al generar el vídeo") : effect
     }
 
     private var label: String {
@@ -342,7 +367,7 @@ struct TimelineCard: View {
     private var contextMenu: some View {
         switch item.kind {
         case .photo(let url):
-            Button("Quitar del vídeo") { doc.toggleExcluded(url) }
+            Button("Quitar del vídeo") { doc.removePhoto(url) }
             Menu("Efecto") {
                 ForEach(EffectChoice.all, id: \.self) { choice in Button(choice.title) { doc.setChoice(choice, for: url) } }
             }
@@ -361,48 +386,118 @@ struct TimelineCard: View {
     }
 }
 
-/// Arrastrar y soltar para reordenar fotos y collages.
+/// Arrastrar y soltar para reordenar fotos, collages y textos. Mientras se arrastra encima, una
+/// barra roja marca dónde va a caer: en la mitad izquierda de la tarjeta, delante de ella; en la
+/// derecha, detrás.
 private struct ReorderModifier: ViewModifier {
     @Bindable var doc: SlideshowDocument
     let item: TimelineItem
+    /// El lado de la tarjeta donde caería lo que se arrastra (`nil`: no se arrastra nada encima).
+    @State private var dropSide: HorizontalEdge?
+    @State private var width: CGFloat = 0
 
-    /// Una tarjeta de texto soltada sobre cualquier elemento se coloca delante de él.
-    private func dropText(_ payload: String) -> Bool {
-        guard payload.hasPrefix("text:"), let id = UUID(uuidString: String(payload.dropFirst(5))) else { return false }
-        if case .text(let card) = item.kind { doc.moveTextCard(id, beforeCard: card.id) } else { doc.moveTextCard(id, beforeElement: item.id) }
-        return true
+    func body(content: Content) -> some View {
+        content
+            .modifier(DragSource(item: item))
+            .background(GeometryReader { geo in
+                Color.clear.onAppear { width = geo.size.width }.onChange(of: geo.size.width) { width = geo.size.width }
+            })
+            .onDrop(of: [.text], delegate: TimelineDropDelegate(width: width, side: $dropSide) { payload, after in
+                drop(payload, after: after)
+            })
+            // La barra, en el hueco entre esta tarjeta y la de al lado.
+            .overlay(alignment: dropSide == .trailing ? .trailing : .leading) {
+                if dropSide != nil {
+                    Capsule().fill(Color.accentColor)
+                        .frame(width: 4)
+                        .padding(.vertical, -4)
+                        .offset(x: dropSide == .trailing ? 4 : -4)
+                        .allowsHitTesting(false)
+                }
+            }
     }
+
+    /// Coloca lo soltado delante o detrás de esta tarjeta. Devuelve si se ha podido.
+    private func drop(_ payload: String, after: Bool) -> Bool {
+        if payload.hasPrefix("text:"), let id = UUID(uuidString: String(payload.dropFirst(5))) {
+            dropText(id, after: after)
+            return true
+        }
+        switch item.kind {
+        case .photo(let url):
+            // Otra foto del timeline o una de la lista.
+            guard let moved = doc.droppedPhoto(payload) else { return false }
+            doc.movePhoto(URL(fileURLWithPath: moved).lastPathComponent, to: url.lastPathComponent, after: after)
+            return true
+        case .collage(let row):
+            guard payload.hasPrefix("collage:"), let id = UUID(uuidString: String(payload.dropFirst(8))) else { return false }
+            doc.moveCollage(id, to: row.id, after: after)
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Una tarjeta de texto: delante de esta tarjeta o, con `after`, delante de la siguiente
+    /// (al final del vídeo si no hay más).
+    private func dropText(_ id: UUID, after: Bool) {
+        var target = item
+        if after {
+            let items = doc.items
+            guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+            guard items.indices.contains(index + 1) else {
+                doc.moveTextCard(id, beforeElement: TextCard.endAnchor)
+                return
+            }
+            target = items[index + 1]
+        }
+        if case .text(let card) = target.kind { doc.moveTextCard(id, beforeCard: card.id) } else { doc.moveTextCard(id, beforeElement: target.id) }
+    }
+}
+
+/// Lo que se puede arrastrar de cada tarjeta (como texto: «photo:», «collage:» o «text:»).
+private struct DragSource: ViewModifier {
+    let item: TimelineItem
 
     func body(content: Content) -> some View {
         switch item.kind {
-        case .photo(let url):
-            content
-                .draggable("photo:" + url.lastPathComponent)
-                .dropDestination(for: String.self) { items, _ in
-                    guard let payload = items.first else { return false }
-                    if dropText(payload) { return true }
-                    guard payload.hasPrefix("photo:") else { return false }
-                    doc.movePhoto(named: String(payload.dropFirst(6)), before: url.lastPathComponent)
-                    return true
-                }
-        case .collage(let row):
-            content
-                .draggable("collage:" + row.id.uuidString)
-                .dropDestination(for: String.self) { items, _ in
-                    guard let payload = items.first else { return false }
-                    if dropText(payload) { return true }
-                    guard payload.hasPrefix("collage:"), let id = UUID(uuidString: String(payload.dropFirst(8))) else { return false }
-                    doc.moveCollage(id, before: row.id)
-                    return true
-                }
-        case .text(let card):
-            content
-                .draggable("text:" + card.id.uuidString)
-                .dropDestination(for: String.self) { items, _ in items.first.map(dropText) ?? false }
-        default:
-            content
-                .dropDestination(for: String.self) { items, _ in items.first.map(dropText) ?? false }
+        case .photo(let url): content.draggable("photo:" + url.lastPathComponent)
+        case .collage(let row): content.draggable("collage:" + row.id.uuidString)
+        case .text(let card): content.draggable("text:" + card.id.uuidString)
+        default: content
         }
+    }
+}
+
+/// Sigue el ratón mientras se arrastra encima de una tarjeta (para la barra) y, al soltar, lee el
+/// texto arrastrado.
+private struct TimelineDropDelegate: DropDelegate {
+    let width: CGFloat
+    @Binding var side: HorizontalEdge?
+    let perform: @MainActor (String, Bool) -> Bool
+
+    func dropEntered(info: DropInfo) { update(info) }
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        update(info)
+        return DropProposal(operation: .move)
+    }
+    func dropExited(info: DropInfo) { side = nil }
+
+    func performDrop(info: DropInfo) -> Bool {
+        let after = info.location.x > width / 2
+        side = nil
+        guard let provider = info.itemProviders(for: [.text]).first else { return false }
+        _ = provider.loadObject(ofClass: NSString.self) { object, _ in
+            guard let text = object as? NSString else { return }
+            let payload = String(text)
+            Task { @MainActor in _ = perform(payload, after) }
+        }
+        return true
+    }
+
+    private func update(_ info: DropInfo) {
+        let wanted: HorizontalEdge = info.location.x > width / 2 ? .trailing : .leading
+        if side != wanted { side = wanted }
     }
 }
 

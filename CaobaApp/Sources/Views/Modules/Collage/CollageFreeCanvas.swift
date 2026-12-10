@@ -22,7 +22,9 @@ struct CollageFreeCanvas: View {
     @State private var zoomStart: Double?
     @FocusState private var focused: Bool
 
-    private var collage: CollageWorkspace { appState.collage }
+    /// El del entorno si va dentro de un slideshow; si no, el del módulo Collage de la ventana.
+    @Environment(\.collageWorkspace) private var embeddedCollage
+    private var collage: CollageWorkspace { embeddedCollage ?? appState.collage }
     private static let side = 1000
     /// A cuántos puntos de pantalla se imanta un borde.
     private static let snapPoints = 6.0
