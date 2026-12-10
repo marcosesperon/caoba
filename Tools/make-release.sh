@@ -63,6 +63,17 @@ PHOTOREC_SOURCES="CaobaApp/Vendor/photorec-source"
   exit 1
 }
 
+# F3 tambien es obligatorio («Comprobar tarjeta») y su codigo fuente va a la release (GPL).
+F3_SOURCES="CaobaApp/Vendor/f3-source"
+[ -x CaobaApp/Vendor/f3/f3write ] && [ -x CaobaApp/Vendor/f3/f3read ] || {
+  echo "Falta F3 en CaobaApp/Vendor; lanza Tools/build-f3.sh." >&2
+  exit 1
+}
+[ -f "$F3_SOURCES/f3-$(cat CaobaApp/Vendor/f3/VERSION).tar.gz" ] || {
+  echo "Falta el codigo fuente de F3 en $F3_SOURCES; lanza Tools/build-f3.sh." >&2
+  exit 1
+}
+
 echo "-- Tests del motor"
 (cd CaobaCore && swift test --parallel 2>&1 | tail -1)
 
@@ -81,14 +92,19 @@ lipo -info "$APP/Contents/MacOS/CAOBA"
 
 # Firma: con CAOBA_SIGN_IDENTITY (p. ej. "Developer ID Application: Nombre (EQUIPO)") se firma
 # con ese certificado y hardened runtime; sin ella, firma ad hoc como hasta ahora.
-# PhotoRec es un ejecutable suelto en Resources: `--deep` no lo firma, asi que va primero y aparte.
+# PhotoRec y F3 son ejecutables sueltos en Resources: `--deep` no los firma, asi que van primero y aparte.
 PHOTOREC_BIN="$APP/Contents/Resources/photorec/photorec"
+F3_BINS="$APP/Contents/Resources/f3/f3write $APP/Contents/Resources/f3/f3read"
 if [ -n "${CAOBA_SIGN_IDENTITY:-}" ]; then
   [ -f "$PHOTOREC_BIN" ] && codesign --force --options runtime --timestamp --sign "$CAOBA_SIGN_IDENTITY" "$PHOTOREC_BIN"
+  # shellcheck disable=SC2086 # lista de rutas sin espacios
+  codesign --force --options runtime --timestamp --sign "$CAOBA_SIGN_IDENTITY" $F3_BINS
   codesign --force --deep --options runtime --timestamp --sign "$CAOBA_SIGN_IDENTITY" "$APP"
   codesign --verify --deep --strict "$APP" && echo "Firma Developer ID correcta"
 else
   [ -f "$PHOTOREC_BIN" ] && codesign --force --options runtime --sign - "$PHOTOREC_BIN"
+  # shellcheck disable=SC2086 # lista de rutas sin espacios
+  codesign --force --options runtime --sign - $F3_BINS
   codesign --force --deep --sign - "$APP" 2>/dev/null
   codesign --verify --deep --strict "$APP" && echo "Firma ad hoc correcta"
 fi
@@ -124,6 +140,8 @@ if [ "$PUBLISH" = "1" ]; then
   # Con PhotoRec dentro, su codigo fuente exacto y el script de compilacion van adjuntos (GPL).
   ASSETS="$DMG"
   [ -f "$PHOTOREC_BIN" ] && ASSETS="$ASSETS $(ls "$PHOTOREC_SOURCES"/* | tr '\n' ' ')"
+  # Lo mismo con F3 (y argp): su codigo fuente exacto y el script de compilacion.
+  ASSETS="$ASSETS $(ls "$F3_SOURCES"/* | tr '\n' ' ')"
   # shellcheck disable=SC2086 # ASSETS es una lista de rutas sin espacios
   gh release create "$TAG" $ASSETS --title "CAOBA $VERSION" --notes "$NOTES"
   echo "Release publicada: $(gh release view "$TAG" --json url --jq .url)"

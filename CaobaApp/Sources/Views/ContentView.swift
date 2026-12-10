@@ -126,6 +126,7 @@ struct ContentView: View {
         case .shutterCount: ShutterCountView()
         case .cardImport: CardImportView()
         case .recovery: RecoveryView()
+        case .cardCheck: CardCheckView()
         }
     }
 

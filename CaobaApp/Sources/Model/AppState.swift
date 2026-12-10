@@ -177,6 +177,7 @@ final class AppState {
     var sessions: StudioSessions { app.sessions }
     var cardImport: CardImportSession { app.cardImport }
     var recovery: RecoverySession { app.recovery }
+    var cardCheck: CardCheckSession { app.cardCheck }
     var thumbnails: ThumbnailProvider { app.thumbnails }
     var recentFolders: [URL] { app.recentFolders }
     /// Algunos módulos borran su clave al usarla, para no repetirla al volver a entrar.
@@ -463,7 +464,7 @@ final class AppState {
         case .contactSheet:
             destinationFile = layout.output(.contactSheet, in: session, fileExtension: "jpg")
         // El Slideshow guarda cada vídeo en la carpeta de su slideshow (`Slideshows/<nombre>`).
-        case .metadata, .qr, .shutterCount, .cardImport, .recovery, .album, .slideshow:
+        case .metadata, .qr, .shutterCount, .cardImport, .recovery, .cardCheck, .album, .slideshow:
             break
         }
     }

@@ -1,6 +1,606 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Comprobar tarjeta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check card"
+          }
+        }
+      }
+    },
+    "Comprobación de la tarjeta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card check"
+          }
+        }
+      }
+    },
+    "Comprueba que la tarjeta graba y lee bien antes de confiarle una sesión: sin sectores defectuosos, sin capacidad falsa y con su velocidad real." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check that the card writes and reads correctly before trusting it with a shoot: no bad sectors, no fake capacity and its real speed."
+          }
+        }
+      }
+    },
+    "Conecta la tarjeta o el lector. Aparecerá aquí sola si está montada (si el Mac no la reconoce, formatéala en la cámara). Los discos y SSD externos no salen: aquí se escribe en la tarjeta." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect the card or the reader. It will show up here on its own if it is mounted (if the Mac doesn't recognize it, format it in the camera). External disks and SSDs are not listed: this writes to the card."
+          }
+        }
+      }
+    },
+    "Comprobación" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check"
+          }
+        }
+      }
+    },
+    "Completa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full"
+          }
+        }
+      }
+    },
+    "Escribe y lee todo el espacio. Es la única que garantiza la tarjeta entera y descubre las de capacidad falsa." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writes and reads all the space. It is the only one that vouches for the whole card and uncovers fake-capacity cards."
+          }
+        }
+      }
+    },
+    "Escribe y lee los primeros 4 GB: da la velocidad real y descubre fallos gordos en un par de minutos, pero no garantiza el resto de la tarjeta." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writes and reads the first 4 GB: it gives the real speed and uncovers serious faults in a couple of minutes, but it doesn't vouch for the rest of the card."
+          }
+        }
+      }
+    },
+    "Lo que hay en la tarjeta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What's on the card"
+          }
+        }
+      }
+    },
+    "Borrarla y comprobarla entera" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erase it and check all of it"
+          }
+        }
+      }
+    },
+    "Comprobar solo el espacio libre, sin tocar nada" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check only the free space, without touching anything"
+          }
+        }
+      }
+    },
+    "Se borra todo lo que tiene (te pedirá confirmación). Copia antes lo que quieras conservar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything on it is erased (you'll be asked to confirm). Copy anything you want to keep first."
+          }
+        }
+      }
+    },
+    "F3 solo puede comprobar el espacio libre: lo que ocupan las fotos que ya tiene se queda sin comprobar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "F3 can only check the free space: the space taken by the photos already on it is not checked."
+          }
+        }
+      }
+    },
+    "Comprobada el %@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked on %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "Comprobará %@ · unos %@ (depende de la tarjeta y el lector)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Will check %1$@ · about %2$@ (depends on the card and the reader)"
+          }
+        }
+      }
+    },
+    "Borrar y comprobar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erase and check"
+          }
+        }
+      }
+    },
+    "Comprobar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check"
+          }
+        }
+      }
+    },
+    "¿Borrar «%@»?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erase “%@”?"
+          }
+        }
+      }
+    },
+    "Se borra todo lo que hay en la tarjeta (%lld elementos, %@ usados de %@). No se puede deshacer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything on the card is erased (%1$lld items, %2$@ used of %3$@). This can't be undone."
+          }
+        }
+      }
+    },
+    "quedan %@ en este paso" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left in this step"
+          }
+        }
+      }
+    },
+    "No saques la tarjeta hasta que acabe. El Mac no se dormirá mientras tanto." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't remove the card until it finishes. The Mac won't sleep in the meantime."
+          }
+        }
+      }
+    },
+    "Cancelando…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelling…"
+          }
+        }
+      }
+    },
+    "Escribir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write"
+          }
+        }
+      }
+    },
+    "Leer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read"
+          }
+        }
+      }
+    },
+    "· borrando los ficheros de prueba" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· deleting the test files"
+          }
+        }
+      }
+    },
+    "Comprobación cancelada. Los ficheros de prueba se han borrado de la tarjeta." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check cancelled. The test files have been deleted from the card."
+          }
+        }
+      }
+    },
+    "Comprobar otra tarjeta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check another card"
+          }
+        }
+      }
+    },
+    "Detalle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        }
+      }
+    },
+    "Comprobado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked"
+          }
+        }
+      }
+    },
+    "Bien" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "Perdido" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lost"
+          }
+        }
+      }
+    },
+    "Corrupto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrupted"
+          }
+        }
+      }
+    },
+    "Cambiado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed"
+          }
+        }
+      }
+    },
+    "Sobrescrito" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overwritten"
+          }
+        }
+      }
+    },
+    "%@ (%lld sectores)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$lld sectors)"
+          }
+        }
+      }
+    },
+    "Escritura" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write"
+          }
+        }
+      }
+    },
+    "Lectura" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read"
+          }
+        }
+      }
+    },
+    "Informe de F3" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "F3 report"
+          }
+        }
+      }
+    },
+    "Historial" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "History"
+          }
+        }
+      }
+    },
+    "Aquí quedarán las tarjetas que compruebes: cuándo, qué salió y a qué velocidad." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cards you check will be listed here: when, the result and the speed."
+          }
+        }
+      }
+    },
+    "Quitar del historial" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from history"
+          }
+        }
+      }
+    },
+    "correcta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "con fallos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "faulty"
+          }
+        }
+      }
+    },
+    "capacidad falsa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fake capacity"
+          }
+        }
+      }
+    },
+    "La tarjeta está bien" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The card is fine"
+          }
+        }
+      }
+    },
+    "La tarjeta tiene fallos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The card has faults"
+          }
+        }
+      }
+    },
+    "La tarjeta tiene capacidad falsa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The card has fake capacity"
+          }
+        }
+      }
+    },
+    " Solo se ha comprobado una parte: para garantizarla entera, haz una completa con la tarjeta vacía." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " Only part of it was checked: to vouch for all of it, run a full check with the card empty."
+          }
+        }
+      }
+    },
+    "Todo lo escrito se ha leído igual. Formatéala en la cámara antes de usarla." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything written was read back the same. Format it in the camera before using it."
+          }
+        }
+      }
+    },
+    "Se han perdido datos al leer lo escrito. No la uses para trabajar. Si es nueva, devuélvela; prueba también con otro lector, por si el fallo es suyo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data was lost when reading back what was written. Don't use it for work. If it's new, return it; also try another reader, in case the fault is the reader's."
+          }
+        }
+      }
+    },
+    "Dice tener más capacidad de la que tiene: al llenarla, lo nuevo pisa lo de antes y se pierden fotos. No la uses; si es nueva, devuélvela." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It claims more capacity than it has: when it fills up, new data overwrites old data and photos are lost. Don't use it; if it's new, return it."
+          }
+        }
+      }
+    },
+    "toda la tarjeta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the whole card"
+          }
+        }
+      }
+    },
+    "solo el espacio libre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "only the free space"
+          }
+        }
+      }
+    },
+    "Esta copia de CAOBA no lleva F3: no se puede comprobar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This copy of CAOBA doesn't include F3: cards can't be checked."
+          }
+        }
+      }
+    },
+    "La tarjeta no está montada. Si macOS no la reconoce, formatéala en la cámara." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The card isn't mounted. If macOS doesn't recognize it, format it in the camera."
+          }
+        }
+      }
+    },
+    "Después de borrarla, la tarjeta no se ha vuelto a montar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After erasing, the card didn't mount again."
+          }
+        }
+      }
+    },
+    "F3 no ha podido escribir en la tarjeta." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "F3 couldn't write to the card."
+          }
+        }
+      }
+    },
+    "— Aún queda espacio libre: se sigue escribiendo desde el siguiente fichero. —" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "— There's still free space left: writing continues from the next file. —"
+          }
+        }
+      }
+    },
+    "La tarjeta no se ha vuelto a montar para leerla." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The card didn't mount again to be read."
+          }
+        }
+      }
+    },
+    "F3 no ha terminado de leer la tarjeta." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "F3 didn't finish reading the card."
+          }
+        }
+      }
+    },
     "%lld de %lld en el vídeo · %@" : {
       "localizations" : {
         "en" : {

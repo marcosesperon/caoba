@@ -2,6 +2,14 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.49.0 — 2026-12-10
+
+- **Comprobar tarjeta** (nuevo, en Otras herramientas): comprueba que una tarjeta graba y lee bien antes de confiarle una sesión. Descubre sectores defectuosos y tarjetas de **capacidad falsa**, y da su velocidad real de escritura y lectura.
+- **Completa** (todo el espacio) o **rápida** (los primeros 4 GB, en un par de minutos). Si la tarjeta tiene fotos, puedes borrarla antes (con confirmación) o comprobar solo el espacio libre sin tocarlas.
+- Resultado claro (correcta, con fallos o capacidad falsa), con el detalle y el informe, e **historial** de cada tarjeta. Solo salen tarjetas en un lector, nunca discos externos, y el Mac no se duerme mientras comprueba.
+- Usa **F3** (Fight Flash Fraud, GPL), incluido en la app.
+- La web, con las capturas nuevas del Slideshow, el Collage y el Álbum.
+
 ## 3.48.0 — 2026-12-10
 
 - **Slideshow, como el Collage**: slideshows con nombre (varios por sesión, en `Slideshows/<nombre>/`), cada uno con su propia lista de fotos y su vídeo guardado en su carpeta (el anterior va a la Papelera). El slideshow que tenías se pasa solo a uno llamado «Slideshow».

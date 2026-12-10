@@ -17,6 +17,8 @@ final class AppModel {
     /// siga al cambiar de módulo (y, con varias ventanas, se vea el mismo en todas).
     let recovery: RecoverySession
     let cardImport: CardImportSession
+    /// Comprobar tarjeta: una comprobación de una hora sigue al cambiar de módulo.
+    let cardCheck: CardCheckSession
     let thumbnails = ThumbnailProvider()
     /// Estructura de sesiones de Ajustes y lista de la carpeta raíz. La sesión activa es de cada ventana.
     let sessions = StudioSessions()
@@ -74,6 +76,7 @@ final class AppModel {
         recentFolders = RecentFolders.load()
         recovery = RecoverySession(diskMonitor: disks)
         cardImport = CardImportSession(diskMonitor: disks)
+        cardCheck = CardCheckSession(diskMonitor: disks)
         // Al acabar una descarga, el destino vuelve a ser el de la ventana de delante (pudo cambiar mientras descargaba).
         cardImport.onIdle = { [weak self] in self?.frontWindow?.applyCardDestination() }
         Self.current = self
@@ -152,6 +155,7 @@ final class AppModel {
         }
         if cardImport.isBusy { work.append(L("Descarga de la tarjeta")) }
         if recovery.isBusy { work.append(L("Búsqueda de Recuperar fotos")) }
+        if cardCheck.isBusy { work.append(L("Comprobación de la tarjeta")) }
         return work
     }
 
@@ -194,6 +198,7 @@ final class AppModel {
         for window in openWindows { window.jobRunner.cancel() }
         if cardImport.isBusy { cardImport.cancel() }
         if recovery.isBusy { recovery.cancel() }
+        if cardCheck.isBusy { cardCheck.cancel() }
     }
 
     /// Guarda qué ventanas hay abiertas (sesión o carpeta y módulo de cada una), para volver a

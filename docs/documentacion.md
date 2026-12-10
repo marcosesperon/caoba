@@ -154,11 +154,21 @@ Capturas y estados usados:
 | `album-grid`, `album-edit` | `--state album.grid=1` / `--state album.spread=5 --state album.select=2` |
 | `album-options`, `album-review` | `--state album.options=1` / `album.review=1`, con `capture.sheets=1` |
 
+**Batería de capturas de la web (10-12-2026, v3.48 + Comprobar tarjeta).** Se rehicieron las del Slideshow, el Collage y el Álbum (y la principal, `og.png`, que es la misma, y la de varias ventanas), y se añadió la de Comprobar tarjeta. Sesión de Sam, modo oscuro, 1440×900.
+
+- **Arranque**: como la de noviembre, con la captura propia de la app (`--delay N --screenshot <png>`), que sale con la ventana activa. Capturar la ventana desde fuera la deja inactiva (semáforo gris, acentos apagados).
+- **Slideshow**: uno de muestra, «Un paseo con Sam», copia del «Slideshow» de la sesión (con su música) y el título puesto una vez con `text.demo=card`, `text.title`, `text.subtitle`. `slideshow` (principal y `og`): `slideshow.listpick=2` (una foto apaisada en Frame); `slideshow-new`: `slideshow.newSheet=1` con `capture.sheets=1`; `slideshow-photo`: `slideshow.select=photo` y `slideshow.custom=1` (efecto Personalizado); `slideshow-text`: `slideshow.select=text`; `slideshow-collages`: `slideshow.demo=Collages de Sam`, `slideshow.kind=collage`, `slideshow.composeAll=random`, `slideshow.select=collage`. Se quitaron `slideshow-video` y `slideshow-music`.
+- **Collage**: `collage.demo=Paseo` con `collage.item=2` (principal), `collage.compose=1` + `capture.sheets=1`, `collage.item=2 collage.cell=2` (editor), `collage.item=4 collage.free=1 collage.cell=1` (libre, nueva) y el «Carrusel» de la sesión con `collage.item=2` (al crear uno nuevo de 4:5 sale el aviso de las fotos que no caben y la captura queda oscurecida). Se quitó `collage-templates` (las plantillas salen en la hoja Componer).
+- **Álbum**: el «Sam» de la sesión con `album.spread=3`, `album.grid=1`, `album.spread=5 album.select=2`, `album.spread=3 album.options=1` y `album.review=1` (con `capture.sheets=1` las dos últimas). `album-types` (Ajustes) no cambió y se dejó.
+- **Varias ventanas**: el álbum capturado desde fuera (inactivo) y Shutter Count con `--screenshot` (activo), juntos con un script de CoreGraphics en un lienzo transparente de 2880×1800: el de detrás al 76 % en (58, 47) y el de delante al 63,3 % en (995, 545), con sombra (desplazamiento 24, desenfoque 70, negro al 55 %).
+- **Comprobar tarjeta** (`card-check`): imagen exFAT de 16 GB «EOS_R6» (`hdiutil create -size 16g -type SPARSE -fs ExFAT -layout MBRSPUD`), con `-caoba.dev.recoveryDiskImages YES` como argumento; primero una rápida y después la completa con `cardcheck.card=EOS_R6 cardcheck.start=1` y 110 s de espera. El historial del usuario se apartó durante la captura. En «Tarjeta» sale el nombre del fichero de la imagen como lector.
+- Antes, copia de las preferencias y de `Slideshows`, `Collages` y `ALBUMES` de la sesión; después, todo devuelto.
+
 Las capturas de la landing están en `assets/screenshots/` a tamaño real (2880×1800) en PNG y WebP: la página usa `<picture>` con WebP y PNG de respaldo, los enlaces a la imagen completa y la imagen social (`og:image`) van en PNG.
 
 ### La web: «Lo que hace», paso a paso
 
-La sección `#modulos` de `index.html` enseña las funcionalidades **una a una con el scroll**: en pantallas de más de 900 px hay tres columnas, un índice fino a la izquierda, los textos en medio (cada paso ocupa casi una pantalla y los que no se están leyendo salen atenuados) y, a la derecha, la captura fija que cambia con un fundido según el paso. Son 14 pasos: la sesión en el título, las varias ventanas, Ajustes › Sesiones y los 11 módulos, con las cabeceras de grupo (Sesión, Creadores, Utilidades, Otras herramientas) como separadores.
+La sección `#modulos` de `index.html` enseña las funcionalidades **una a una con el scroll**: en pantallas de más de 900 px hay tres columnas, un índice fino a la izquierda, los textos en medio (cada paso ocupa casi una pantalla y los que no se están leyendo salen atenuados) y, a la derecha, la captura fija que cambia con un fundido según el paso. Son 16 pasos: la sesión en el título, las varias ventanas, Ajustes › Sesiones y los 13 módulos, con las cabeceras de grupo (Sesión, Creadores, Utilidades, Otras herramientas) como separadores.
 
 Cada paso es un `<article class="step" id="…">` con todo lo suyo dentro: su captura (`<a class="shot">`, con `portrait` si es vertical), el número, el título, una frase y como mucho 3 puntos, en español e inglés. El índice y el escenario de la derecha **no se escriben a mano**: el JS del final los monta copiando los títulos y las capturas de los pasos, así cada funcionalidad se escribe en un solo sitio. El paso activo es el último cuyo principio ha pasado la mitad de la pantalla (se mira al hacer scroll, una vez por fotograma) y se marca con la clase `on` en el texto, la captura y el índice.
 
@@ -917,6 +927,41 @@ Para probarla **desde la app**, como si fuera una tarjeta: `hdiutil attach -nomo
 - **Resultados** (`RecoveryResults`; `RecoveryResultsView`): lista lo recuperado fuera del hilo principal, filtro por tipo (Todo, JPG, RAW, HEIC, Vídeo y Otros, con recuento), cuadrícula `LazyVGrid` con miniaturas de QuickLook (`QuickLookThumbnails`: caché de 1.500, como mucho la mitad de los núcleos a la vez, y la petición se cancela si la celda sale de la pantalla), vista previa con `.quickLookPreview` (doble clic o espacio; las flechas recorren lo filtrado) y **«Ordenar por fecha…»** (solo al terminar): copia lo que se ve (el filtro actual) con `PhotoOrganizer` a la carpeta que se elija, con la hoja de progreso de `JobRunner`, y enseña el resumen (con fecha, sin fecha y fallos) encima de la cuadrícula con «Mostrar en el Finder». Se usa QuickLook y no el `ThumbnailProvider` del motor porque ImageIO no saca fotogramas de vídeo. Probado con 2.000 ficheros (JPG, HEIC, MP4 y PDF falsos). Captura: `--module recovery --state recovery.results=<carpeta recuperada>`.
 - **Módulo**: `Module.recovery` («Recuperar fotos», icono `sdcard`), en «Otras herramientas», sin carpeta de origen y con su propia barra de acción. Mientras se desarrolló estuvo oculto tras `caoba.dev.recovery`; ese interruptor ya no existe. Solo queda, para probar, `caoba.dev.recoveryDiskImages` (ver arriba).
 - **Acceso total al disco: no hace falta.** Probado desde la app con destino en el Escritorio: `authopen` abre `/dev/rdisk7`, PhotoRec lo lee por `/dev/fd/0` en solo lectura (`(RO)`) y sin ser root («User is not root!»), recupera y todo queda a nombre del usuario.
+
+### Comprobar tarjeta: F3 empaquetado (`F3`, `CardCheckSession`, `F3Runner`)
+
+«Comprobar tarjeta» (Otras herramientas, debajo de «Recuperar fotos») dice si una tarjeta graba y lee bien antes de usarla: sin sectores defectuosos, sin capacidad falsa y con su velocidad real. Por debajo usa **F3 10.0** (Fight Flash Fraud, GPL v3) como programas aparte, igual que PhotoRec: CAOBA los lanza, no enlaza su código.
+
+**Cómo funciona F3 en macOS.** Solo valen `f3write` y `f3read` (`f3probe`, `f3fix` y `f3brew` son de Linux). Trabajan con la tarjeta **montada**, como ficheros, así que no hace falta contraseña: `f3write` llena el espacio libre con ficheros de 1 GB (`1.h2w`, `2.h2w`…) de datos que se pueden recalcular y `f3read` los relee y cuenta los sectores de 512 bytes bien, corruptos, ligeramente cambiados y sobrescritos. Por eso F3 solo comprueba el **espacio libre**: lo que ocupan las fotos no se toca ni se comprueba.
+
+**Los pasos** (`CardCheckSession.check`):
+
+1. Si la tarjeta tiene algo (`visibleItems`: lo que no está oculto ni es del sistema) y se eligió «Borrarla y comprobarla entera», tras confirmar: `diskutil eraseVolume` con el mismo sistema de archivos (FAT32 o exFAT; cualquier otro pasa a exFAT) y el mismo nombre (en FAT, en mayúsculas y hasta 11 letras; `eraseFormat`).
+2. Se borran ficheros de prueba que hubieran quedado de otra vez y se lanza `f3write --show-progress=1 [--end-at=4] <volumen>`. **Completa**: todo el espacio libre. **Rápida**: los 4 primeros ficheros (4 GB), para la velocidad y los fallos gordos.
+3. Si aún queda espacio libre (más de 64 MB y del 0,5 % de la capacidad), se vuelve a lanzar `f3write --start-at=<siguiente>` (hasta 12 pasadas; en la rápida, solo hasta su cuarto fichero): en macOS, FAT da «sin espacio» aunque lo haya y `f3write` para antes de llenarla; cada pasada de más llega a la mitad de lo que queda. Con imágenes FAT32: 2 GB llenos hasta dejar 60 MB en 5 pasadas y 7 s; la rápida en 6 GB, sus 4 GB.
+4. `diskutil unmount` y `diskutil mount`: así `f3read` lee de la tarjeta y no de la caché del Mac (si no, la lectura saldría bien aunque la tarjeta no guardara nada).
+5. `f3read`, y se leen los resúmenes (`F3.writeSummary`, `F3.readSummary`).
+6. Se borran los ficheros de prueba y se apunta en el historial. Al cancelar o si algo falla, también se borran (si la tarjeta se quedó desmontada, se monta antes).
+
+Mientras tanto, el Mac no se duerme (`ProcessInfo.beginActivity(.idleSystemSleepDisabled)`) y al salir de la app hay aviso, como con Recuperar fotos.
+
+**El avance**: con `--show-progress=1` F3 lo escribe aunque no tenga terminal, repintándolo con retrocesos: «41.03% -- 649.97 MB/s -- 2.26s». `F3.lastProgress` lee el último y `F3.parseDuration` entiende sus tiempos («728.3ms», «5'03"», «1:05:20», «2 days 3:00:00»). `F3Runner` solo pasa al avance los últimos 4 KB de lo que llega (en una hora F3 repinta miles de veces); todo junto llega al acabar y `F3.readableLog` lo deja como se vería en un terminal, para «Informe de F3».
+
+**El veredicto** (`CardCheckVerdict`):
+
+- **Correcta**: no se ha perdido nada.
+- **Capacidad falsa**: lo sobrescrito es casi todo lo perdido (al menos el 90 %) y no poca cosa (al menos el 1 % de lo comprobado). Es la marca de una tarjeta falsificada: al llenarla, lo nuevo pisa lo de antes.
+- **Con fallos**: el resto (sectores corruptos o cambiados, o pocos sobrescritos).
+
+**Qué tarjetas salen** (`checkableDisks`): las del mismo `ExternalDiskMonitor` de Recuperar fotos, pero solo **montadas y extraíbles** (`DAMediaRemovable`: el lector SD del Mac y los lectores USB). Nunca un disco o SSD externo: aquí se escribe y se puede borrar. Las imágenes de disco, solo con el ajuste de desarrollo `caoba.dev.recoveryDiskImages` y en FAT o exFAT.
+
+**Historial** (`CardCheckHistory`): `~/Library/Application Support/com.marcosesperon.caoba/card-checks.json` (con el identificador de la app: la carpeta `CAOBA` es de la versión antigua de Electron). Cada comprobación terminada guarda nombre, identificador del volumen, capacidad, lector, tipo, alcance (toda la tarjeta o solo el espacio libre), veredicto, sectores y velocidades. La tarjeta se reconoce por el identificador del volumen (se apunta el de después de borrarla) y, sin él, por nombre y capacidad. No se usa número de serie: con un lector USB, macOS da el del lector, que valdría para todas las tarjetas. Clic derecho en el historial para quitar una.
+
+**Compilarlo** (`Tools/build-f3.sh`): descarga F3 10.0 y argp-standalone 1.5.0 de GitHub con la suma SHA-256 fijada, compila argp (la librería de opciones de glibc que F3 necesita en macOS; GNU Library GPL v2 o posterior) como librería estática con un `config.h` hecho a mano, y compila `f3write` y `f3read` universales (arm64 + x86_64), sin librerías de fuera del sistema. Deja `CaobaApp/Vendor/f3/` (`f3write`, `f3read`, `VERSION`, `COPYING`, `LICENSE-argp`), que `project.yml` copia como carpeta opcional a `Resources/f3`, y `CaobaApp/Vendor/f3-source/` (los dos tar.gz y el script). F3 va sin cambios.
+
+**Release**: `make-release.sh` para si falta F3 o su código fuente, firma `f3write` y `f3read` aparte y antes que la app, y con `--publish` adjunta a la release el contenido de `f3-source` (GPL). Los créditos de «Acerca de CAOBA» incluyen F3 y argp.
+
+**Ganchos para capturas**: `--module cardCheck --state cardcheck.card=<nombre del volumen>` elige la tarjeta; `cardcheck.mode=quick`, la rápida; `cardcheck.keep=1`, «solo espacio libre»; `cardcheck.start=1` empieza sin pedir confirmación, y `cardcheck.cancelAfter=N` cancela a los N segundos. Para probar sin tarjeta: `defaults write com.marcosesperon.caoba caoba.dev.recoveryDiskImages -bool YES` y una imagen, por ejemplo `hdiutil create -size 1500m -fs MS-DOS -volname PRUEBAF3 -layout MBRSPUD a.dmg`.
 
 ### Descargar tarjeta (`CardScanner`, `CardImportPlan`, `VerifiedCopier`, `CardImporter`)
 

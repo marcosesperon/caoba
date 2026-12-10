@@ -25,6 +25,13 @@ struct ExternalDisk: Identifiable, Equatable, Sendable {
     /// Dónde están montados sus volúmenes (para no dejar que el destino caiga dentro).
     let mountPoints: [URL]
     let isDiskImage: Bool
+    /// Nombre BSD del volumen principal (`disk4s1`): para desmontarlo, montarlo o borrarlo.
+    var volumeBSDName: String? = nil
+    /// Identificador del volumen principal (cambia al formatear). Para el historial de «Comprobar tarjeta».
+    var volumeUUID: String? = nil
+    /// Soporte extraíble (tarjeta en un lector): lo que «Comprobar tarjeta» deja escribir y borrar.
+    /// Un disco o SSD externo no lo es.
+    var isRemovable = false
 
     var id: String { bsdName }
     /// Lo que se enseña como título: el nombre del volumen o, si no tiene, un texto genérico.
@@ -161,9 +168,11 @@ final class ExternalDiskMonitor {
             // y, si está en APFS, los volúmenes de sus contenedores, que macOS pone en otro disco virtual.
             let containers = Set(descriptions.filter { ($0.value[Self.apfsStoreKey] as? String) == bsd }.keys)
             let owners = containers.union([bsd])
-            let volumes = descriptions.filter { owners.contains($0.key) || Self.wholeDiskName(of: $0.key).map(owners.contains) == true }
-                .sorted { $0.key < $1.key }.map(\.value)
-            let main = volumes.first { $0["DAVolumeKind"] != nil }
+            let volumeEntries = descriptions.filter { owners.contains($0.key) || Self.wholeDiskName(of: $0.key).map(owners.contains) == true }
+                .sorted { $0.key < $1.key }
+            let volumes = volumeEntries.map(\.value)
+            let mainEntry = volumeEntries.first { $0.value["DAVolumeKind"] != nil }
+            let main = mainEntry?.value
             let volumeName = (main?["DAVolumeName"] as? String)?.trimmingCharacters(in: .whitespaces)
             let mountPoints = volumes.compactMap { $0["DAVolumePath"] as? URL }
             let space = mountPoints.first.flatMap(Self.space(of:))
@@ -175,7 +184,10 @@ final class ExternalDiskMonitor {
                                 volumeKind: main?["DAVolumeKind"] as? String,
                                 volumeType: (main?["DAVolumeKind"] as? String).map(Self.fileSystemName(of:)),
                                 mountPoints: mountPoints,
-                                isDiskImage: (whole["DADeviceModel"] as? String) == "Disk Image")
+                                isDiskImage: (whole["DADeviceModel"] as? String) == "Disk Image",
+                                volumeBSDName: mainEntry?.key,
+                                volumeUUID: (main?["DAVolumeUUID"]).flatMap(Self.uuidString),
+                                isRemovable: (whole["DAMediaRemovable"] as? Bool) == true)
         }
         // Con el ajuste de desarrollo salen las imágenes de disco, pero no las de los simuladores
         // de iOS de Xcode: nunca son una tarjeta y llenan la lista.
@@ -247,6 +259,13 @@ final class ExternalDiskMonitor {
         guard let values = try? mount.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]),
               let total = values.volumeTotalCapacity, let available = values.volumeAvailableCapacity else { return nil }
         return (Int64(total - available), Int64(total))
+    }
+
+    /// El `DAVolumeUUID` de DiskArbitration (un `CFUUID`) como texto.
+    private static func uuidString(_ value: Any) -> String? {
+        guard CFGetTypeID(value as CFTypeRef) == CFUUIDGetTypeID() else { return nil }
+        // swiftlint:disable:next force_cast
+        return CFUUIDCreateString(nil, (value as! CFUUID)) as String?
     }
 
     /// `disk4s1` → `disk4`; `nil` si ya es un disco entero.

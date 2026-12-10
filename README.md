@@ -1,6 +1,6 @@
 # CAOBA
 
-**CAOBA** es una aplicación nativa para macOS con utilidades rápidas para fotógrafos, organizadas por **sesiones**: descarga de tarjetas, slideshows en vídeo, collages, hojas de contacto, procesado por lotes, marca de agua, metadatos, renombrado, códigos QR, lectura del contador de disparos y recuperación de fotos borradas de tarjetas. Pensada para trabajar por sesiones (o por carpetas sueltas) y por lotes, sin complicaciones. Disponible en **español** e **inglés**.
+**CAOBA** es una aplicación nativa para macOS con utilidades rápidas para fotógrafos, organizadas por **sesiones**: descarga de tarjetas, slideshows en vídeo, collages, hojas de contacto, procesado por lotes, marca de agua, metadatos, renombrado, códigos QR, lectura del contador de disparos, recuperación de fotos borradas de tarjetas y comprobación de tarjetas. Pensada para trabajar por sesiones (o por carpetas sueltas) y por lotes, sin complicaciones. Disponible en **español** e **inglés**.
 
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/marcosesperon)
 [![Descargar](https://img.shields.io/badge/Descargar-macOS%2014%2B-D71921?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/marcosesperon/caoba/releases/latest)
@@ -17,11 +17,11 @@ CAOBA es un proyecto del estudio de fotografía **[CAOBA](https://caobafoto.com/
 
 ## ✨ Funcionalidades
 
-La aplicación se organiza en **12 módulos** agrupados en tres secciones, como en su barra lateral. Casi todos trabajan sobre la **sesión activa** (o una carpeta de fotos cualquiera): la eliges una vez, marcas qué fotos entran y cambias de módulo sin volver a empezar.
+La aplicación se organiza en **13 módulos** agrupados en tres secciones, como en su barra lateral. Casi todos trabajan sobre la **sesión activa** (o una carpeta de fotos cualquiera): la eliges una vez, marcas qué fotos entran y cambias de módulo sin volver a empezar.
 
 ### Creadores
 
-1. **Slideshow** — Vídeos MP4 a partir de fotos o collages, con música, fundidos y efectos Ken Burns
+1. **Slideshow** — Vídeos MP4 a partir de fotos o collages, con nombre y su propia lista, con música, fundidos y efectos Ken Burns
 2. **Collage** — Collages y carruseles de Instagram con nombre, montados como el álbum, con 1049 plantillas
 3. **Álbum** — Maqueta de álbumes de fotos por pliegos, con reparto automático y exportación para el laboratorio
 4. **Contact Sheet** — Hojas de contacto con las miniaturas de tus fotos
@@ -39,6 +39,7 @@ La aplicación se organiza en **12 módulos** agrupados en tres secciones, como 
 10. **Código QR** — QR a partir de texto, URL, WiFi, contacto, email, teléfono, SMS, ubicación o evento
 11. **Shutter Count** — Disparos del obturador y vida útil estimada de la cámara
 12. **Recuperar fotos** — Recupera fotos y vídeos borrados de tarjetas de memoria
+13. **Comprobar tarjeta** — Comprueba que una tarjeta graba y lee bien: sectores defectuosos, capacidad falsa y velocidad real
 
 ---
 
@@ -50,7 +51,7 @@ Todo gira alrededor de la **sesión** con la que trabajas, que se elige en el si
 - Al elegirla, cada módulo sabe de dónde salen las fotos (su `JPG`) y dónde deja lo que hace: las descargas en su `RAW`, y el vídeo, los collages, la hoja de contacto o las copias dentro de la misma sesión, con su nombre. Los diálogos de abrir y guardar empiezan en ella.
 - **Ajustes › Sesiones**: carpeta raíz, una carpeta por año, 16 formatos de fecha delante o detrás del nombre, subcarpetas (`RAW`, `JPG`, `Lightroom`… las que quieras), dónde van las descargas y las fotos finales, y el nombre de la salida de cada módulo con `{sesion}` y `{fecha_sesion}`.
 - Por defecto para cada sesión: una **plantilla del Slideshow** (se aplica sola si aún no hay montaje), un **preset del Contact Sheet** y uno del **Renombrador** (si no, `{fecha_sesion} {sesion} {n}`).
-- Las herramientas que no van con una sesión (Código QR, Shutter Count, Recuperar fotos) no la tocan: allí el título dice solo «CAOBA».
+- Las herramientas que no van con una sesión (Código QR, Shutter Count, Recuperar fotos, Comprobar tarjeta) no la tocan: allí el título dice solo «CAOBA».
 - **Varias ventanas, cada una con su sesión**: con ⌘N (Archivo › Nueva ventana) o «Abrir en ventana nueva» en la lista abres otra ventana y cada una va a lo suyo, por ejemplo generando el vídeo de una boda mientras haces los collages de otra. Una sesión (o una carpeta suelta) no se abre en dos ventanas: en la lista sale en gris. Al volver a abrir CAOBA vuelven todas, cada una con su sesión y su módulo.
 - **Trabajos en paralelo**: los vídeos se generan de uno en uno (el siguiente espera «En cola» y empieza solo); al terminar un trabajo que no estás viendo (CAOBA detrás u otra ventana delante) sale una **notificación** que, al pulsarla, trae su ventana. Cerrar una ventana o salir de CAOBA con trabajos en marcha pide confirmación, con la lista de lo que se cancelaría.
 
@@ -58,17 +59,20 @@ Todo gira alrededor de la **sesión** con la que trabajas, que se elige en el si
 
 ### 🎬 Slideshow
 
-Convierte una colección de fotos en un vídeo con música, montado en un **timeline** como el de un editor de vídeo:
+Convierte una colección de fotos en un vídeo con música: la lista de fotos a la izquierda, cada frame en grande y un **timeline** debajo, como en un editor de vídeo:
 
+- **Varios por sesión, con nombre** (`Slideshows/<nombre>/`), cada uno con su lista de fotos (los JPG de la sesión, una carpeta o una etiqueta de Finder) y su vídeo en su carpeta. Al crearlo se eligen el tipo (Fotos o Collages), la plantilla y el formato.
 - **Seis formatos**: 16:9 (TV, YouTube), 9:16 (Historias, Reels, TikTok), 4:5 (feed de Instagram), 5:4, 2:3 y 3:2.
-- **Timeline a toda la anchura**: cada foto es una tarjeta con la anchura de su duración. Se reordena arrastrando, se estira para darle más tiempo y se excluye con una casilla.
+- **Timeline**: cada foto es una tarjeta con la anchura de su duración. Se reordena arrastrando (una barra marca el hueco), se estira para darle más tiempo y la × la saca del vídeo (en la lista queda en rojo para volver a meterla). Las fotos de la lista se sueltan en el timeline o sobre el frame.
+- **Frame**: el elegido en grande a la izquierda y sus ajustes a la derecha (efecto, duración, transición y pie), con ‹ N de M › para ir de uno a otro.
+- **Recomponer**: ordena por fecha sin dejar seguidas dos fotos casi iguales y alternando horizontales y verticales. **⌘Z** deshace cualquier cambio.
 - **Efectos Ken Burns**: zoom y barridos en diez direcciones, con velocidad, curva y porcentaje de duración. Un editor de encuadre con puntos de inicio y fin, zoom hasta 2x, retardo, modo entera o rellenar y previsualización animada. Asignación automática por saliencia o por **detección de caras** (Vision de Apple, sin descargar modelos).
 - **Portada y créditos** con duración propia.
 - **Marca de agua** PNG con posición, tamaño y opacidad.
 - **Música**: varias pistas con crossfade de 3 s, arrastrables sobre el timeline y con recorte Desde/Hasta estirando los bordes; repetición de la lista si el vídeo es más largo; fundido de salida; **normalización EBU R128** a -16 LUFS.
-- **Modo Collages**: cada collage aparece foto a foto, con tiempos de aparición y mantenimiento, y las 84 plantillas superpuestas (marco y sombra) además de las normales.
-- **Vista previa** en una ventana de la app con las primeras fotos a media resolución.
-- Codificación H.264 por **hardware** (VideoToolbox), sin fotogramas temporales en disco. La configuración se guarda en la carpeta (`.caoba`) y se restaura al volver.
+- **Slideshow de collages**: cada collage se edita con el editor del Collage (encuadre en su sitio, otras composiciones, plantillas del formato del vídeo, modo libre) y aparece foto a foto, con tiempos de aparición y mantenimiento.
+- **Vista previa** del vídeo entero, en pequeño, en una ventana de la app.
+- Codificación H.264 por **hardware** (VideoToolbox), sin fotogramas temporales en disco. Cada slideshow se guarda en su fichero (`Slideshows/<nombre>/<nombre>.caobaslideshow`); el de antes, guardado en la carpeta (`.caoba`), se pasa solo a uno llamado «Slideshow».
 - **Plantillas**: guardan todo menos las fotos (formato, transiciones, música, portada, créditos y los textos del principio y del final) para usarlo en otra sesión. Los textos con `{sesion}` y `{fecha_sesion}` se rellenan solos al aplicarla.
 
 ### 🧩 Collage
@@ -165,6 +169,15 @@ Convierte una colección de fotos en un vídeo con música, montado en un **time
 - Pide la contraseña de administrador al empezar: leer la tarjeta en bruto lo exige. Solo se usa para abrirla; la búsqueda corre con tu usuario.
 - Usa **[PhotoRec](https://www.cgsecurity.org/wiki/PhotoRec)** de TestDisk (GPL), empaquetado dentro de la app.
 
+### ✅ Comprobar tarjeta
+
+- Comprueba que una tarjeta **graba y lee bien** antes de confiarle una sesión: sectores defectuosos, **capacidad falsa** (tarjetas falsificadas que dicen tener más de lo que tienen) y velocidad real de escritura y lectura.
+- **Completa** (llena todo el espacio libre de ficheros de prueba y los relee) o **rápida** (los primeros 4 GB, en un par de minutos).
+- Si la tarjeta tiene fotos, ofrece **borrarla** antes (con confirmación) o comprobar solo el espacio libre sin tocarlas. Los ficheros de prueba se borran siempre al acabar o al cancelar.
+- Resultado con el veredicto (correcta, con fallos o capacidad falsa), el detalle de sectores, las velocidades y el informe de F3, e **historial** de cada tarjeta.
+- Solo ofrece tarjetas en un lector (nunca discos o SSD externos) y el Mac no se duerme mientras comprueba.
+- Usa **[F3](https://github.com/AltraMayor/f3)** (Fight Flash Fraud, GPL v3), empaquetado dentro de la app.
+
 ---
 
 ## 🎨 Interfaz
@@ -222,5 +235,6 @@ Requiere Xcode 16 o superior. En `docs/` están la bitácora de decisiones y la 
 ## 📄 Licencias de terceros
 
 - **PhotoRec** (TestDisk), © Christophe Grenier, con licencia [GNU GPL v2 o posterior](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html). Va dentro de la app como programa aparte (`CAOBA.app/Contents/Resources/photorec`, con su licencia y versión). El código fuente exacto que se usó, con el script de compilación, está adjunto a cada [release](https://github.com/marcosesperon/caoba/releases).
+- **F3** (Fight Flash Fraud), © 2010 Digirati Internet LTDA, con licencia [GNU GPL v3](https://www.gnu.org/licenses/gpl-3.0.html), y **argp-standalone** (de la GNU C Library), con licencia [GNU Library GPL v2 o posterior](https://www.gnu.org/licenses/old-licenses/lgpl-2.0.html), enlazada dentro. `f3write` y `f3read` van dentro de la app como programas aparte (`CAOBA.app/Contents/Resources/f3`, con sus licencias y versión). El código fuente exacto, con el script de compilación, está adjunto a cada [release](https://github.com/marcosesperon/caoba/releases).
 - **libjpeg** del Independent JPEG Group, enlazada dentro de PhotoRec: «This software is based in part on the work of the Independent JPEG Group».
 - **ExifTool**, © Phil Harvey, con la licencia de Perl.

@@ -4,7 +4,7 @@ import SwiftUI
 /// muestran un aviso de "próximamente".
 enum Module: String, CaseIterable, Identifiable {
     case slideshow, collage, album, contactSheet
-    case processor, watermark, metadata, renamer, qr, shutterCount, cardImport, recovery
+    case processor, watermark, metadata, renamer, qr, shutterCount, cardImport, recovery, cardCheck
 
     var id: String { rawValue }
 
@@ -12,7 +12,7 @@ enum Module: String, CaseIterable, Identifiable {
     /// Lo que se hace con las fotos de una sesión, en el orden de trabajo: primero descargar la tarjeta.
     static let utilities: [Module] = [.cardImport, .processor, .watermark, .metadata, .renamer]
     /// Lo que no va con una sesión concreta.
-    static let otherTools: [Module] = [.qr, .shutterCount, .recovery]
+    static let otherTools: [Module] = [.qr, .shutterCount, .recovery, .cardCheck]
 
     /// Trabaja con la sesión activa. Las de «Otras herramientas» no: en ellas el título dice solo «CAOBA».
     var usesSession: Bool { !Module.otherTools.contains(self) }
@@ -33,6 +33,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .shutterCount: return L("Shutter Count")
         case .cardImport: return L("Descargar tarjeta")
         case .recovery: return L("Recuperar fotos")
+        case .cardCheck: return L("Comprobar tarjeta")
         }
     }
 
@@ -53,6 +54,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .shutterCount: return "camera.aperture"
         case .cardImport: return "square.and.arrow.down"
         case .recovery: return "sdcard"
+        case .cardCheck: return "checkmark.shield"
         }
     }
 
@@ -64,14 +66,14 @@ enum Module: String, CaseIterable, Identifiable {
         case .collage: return .outputFolder
         case .processor, .watermark, .renamer: return .folder
         case .metadata, .qr, .shutterCount: return .none
-        case .cardImport, .recovery, .album: return .none // tienen su propia barra de acción
+        case .cardImport, .recovery, .cardCheck, .album: return .none // tienen su propia barra de acción
         }
     }
 
     /// Si el módulo necesita la carpeta de origen y la lista de ficheros.
     var usesSourceFolder: Bool {
         switch self {
-        case .qr, .shutterCount, .cardImport, .recovery: return false
+        case .qr, .shutterCount, .cardImport, .recovery, .cardCheck: return false
         default: return true
         }
     }
