@@ -47,6 +47,10 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     /// Máximo de fotos en un pliego (cada página, la mitad). `nil` = 12, lo de siempre. Con número
     /// fijo de pliegos, las fotos que no caben se quedan fuera del álbum.
     public var maxPhotosPerSpread: Int?
+    /// Grueso de cada hoja y de cada tapa (mm), para dibujar el álbum con su grosor en el
+    /// hojeador. `nil` = lo típico de un layflat (`defaultLeafThicknessMM`, `defaultCoverThicknessMM`).
+    public var leafThicknessMM: Double?
+    public var coverThicknessMM: Double?
     /// Partes del pliego que van «estiradas» (con «Mantener las proporciones», llenan su zona
     /// aunque la foto que se adapta se aleje mucho de su proporción). Lo pone `forSpread` desde el
     /// pliego (`AlbumSpread.stretch`); no se guarda con las medidas.
@@ -60,6 +64,7 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     enum CodingKeys: String, CodingKey {
         case pageWidthMM, pageHeightMM, bleedMM, safetyMM, spineMM, spreads, singleFirstLast, singlePageExport, cover, ppi
         case spineWidthMM, fullBleed, gapMM, keepPrintRatios, alignMM, maxPhotosPerSpread
+        case leafThicknessMM, coverThicknessMM
     }
 
     /// Separación entre casillas por defecto (la de los álbumes de antes).
@@ -70,6 +75,14 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
     /// Máximo de fotos por pliego: por defecto y lo que se puede elegir.
     public static let defaultPhotosPerSpread = 12
     public static let photosPerSpreadRange = 2...24
+    /// Gruesos por defecto (layflat) y lo que se puede elegir (mm).
+    public static let defaultLeafThicknessMM = 1.5
+    public static let defaultCoverThicknessMM = 3.0
+    public static let thicknessRange = 0.1...10.0
+
+    /// Grueso de una hoja y de una tapa, con los valores por defecto si no se han puesto.
+    public var leafThickness: Double { min(max(leafThicknessMM ?? Self.defaultLeafThicknessMM, Self.thicknessRange.lowerBound), Self.thicknessRange.upperBound) }
+    public var coverThickness: Double { min(max(coverThicknessMM ?? Self.defaultCoverThicknessMM, Self.thicknessRange.lowerBound), Self.thicknessRange.upperBound) }
 
     /// Máximo de fotos en un pliego (de hoja entera o repartidas en sus dos páginas).
     public var photosPerSpread: Int {
@@ -118,6 +131,8 @@ public struct AlbumSpec: Codable, Sendable, Equatable, Hashable {
         keepPrintRatios = try c.decodeIfPresent(Bool.self, forKey: .keepPrintRatios) ?? false
         alignMM = try c.decodeIfPresent(Double.self, forKey: .alignMM)
         maxPhotosPerSpread = try c.decodeIfPresent(Int.self, forKey: .maxPhotosPerSpread)
+        leafThicknessMM = try c.decodeIfPresent(Double.self, forKey: .leafThicknessMM)
+        coverThicknessMM = try c.decodeIfPresent(Double.self, forKey: .coverThicknessMM)
     }
 
     /// Las medidas con las que se maqueta este pliego: las del álbum, con su «a sangre» o no, su

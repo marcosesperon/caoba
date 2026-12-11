@@ -137,6 +137,17 @@ struct AlbumSpecForm: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            LabeledRow("Grosor") {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 14) {
+                        thickness("Cada hoja", value: $spec.leafThicknessMM, fallback: AlbumSpec.defaultLeafThicknessMM)
+                        thickness("Cada tapa", value: $spec.coverThicknessMM, fallback: AlbumSpec.defaultCoverThicknessMM)
+                    }
+                    Text("Solo para ver el álbum con su grosor al previsualizarlo (el canto de las páginas y de las tapas).")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             AlbumSpecPreview(spec: spec)
                 .frame(height: 120)
             if !spec.isValid {
@@ -185,6 +196,20 @@ struct AlbumSpecForm: View {
             Text(help).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// Un grueso en mm (de 0,1 a 10, de medio en medio); sin poner, el de por defecto.
+    private func thickness(_ title: LocalizedStringKey, value: Binding<Double?>, fallback: Double) -> some View {
+        let current = value.wrappedValue ?? fallback
+        return Stepper(value: Binding(get: { current },
+                                      set: { value.wrappedValue = min(max($0, AlbumSpec.thicknessRange.lowerBound), AlbumSpec.thicknessRange.upperBound) }),
+                       in: AlbumSpec.thicknessRange, step: 0.5) {
+            HStack(spacing: 4) {
+                Text(title).foregroundStyle(.secondary)
+                Text(verbatim: current.formatted(.number.precision(.fractionLength(0...1))) + " mm").monospacedDigit()
+            }
+        }
+        .fixedSize()
     }
 
     /// Campo en cm para un valor guardado en mm.

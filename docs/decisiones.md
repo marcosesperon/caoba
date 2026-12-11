@@ -9139,3 +9139,160 @@ Pendiente de comprobar a mano: soltar fotos y arrastrar entre casillas, encuadre
    - *Check solo con el ratón encima en Metadatos* o *quitarlo también allí*: el usuario prefirió dejar Metadatos como estaba, donde el círculo es lo que marca o desmarca.
 6. **Pendiente de comprobar**
    - Que sin check se distinga bien qué fotos están dentro solo por el fondo rojo de las de fuera.
+
+## 2026-12-11 — Opciones para previsualizar el álbum como saldrá impreso
+
+1. **La petición tal como se ha entendido** — confirmada («si»).
+   Una previsualización del álbum como saldrá impreso, para revisarlo tú y para enseñárselo al cliente:
+   - **Hojeador**: un botón «Previsualizar» en el Álbum abre el álbum en una ventana (que puede ir a pantalla completa). Empieza cerrado con la portada; las páginas pasan con un **giro de página** sobre el lomo, con flechas, teclado y clic. Las páginas salen **ya cortadas** (sin sangrado), sobre un **fondo liso** con sombra debajo y sombra suave en el lomo. Los pliegos de una sola página del principio y el final salen como en el álbum real, y al final, la contraportada.
+   - **Tamaño real**: un botón en el hojeador pone el pliego a su tamaño físico según el monitor; si no cabe, se mueve arrastrando.
+   - **Ver avisos**: un interruptor del hojeador, apagado por defecto, que enseña el sangrado que se corta, la zona segura y las marcas de los avisos de la revisión.
+   - **PDF de prueba**: los pliegos ya cortados, con la portada, una página del PDF por pliego, en el mismo fondo liso con sombra.
+   - **Vídeo de prueba**: el álbum pasando páginas con el mismo giro. Se ajustan los segundos por pliego, una canción opcional (como en el Slideshow), 1080p o 4K, y horizontal o cuadrado.
+   - El PDF y el vídeo se guardan en la carpeta del álbum (`Álbum/<nombre>/`) como «<nombre> - Prueba.pdf» y «<nombre> - Prueba.mp4»; si ya existían, el anterior va a la Papelera.
+   - Fuera de esta petición: la maqueta en 3D y la prueba de color con perfil ICC.
+2. **Preguntas y respuestas**
+   - Petición: «en la funcionalidad de álbum, ¿qué opciones tendríamos para generar una previsualización del resultado físico?».
+   - Opciones presentadas: (1) hojeador con páginas que pasan, ya cortadas y con la sombra del lomo; (2) vista a tamaño real en la pantalla; (3) maqueta en 3D del álbum (abierto o cerrado, con grosor y tapa); (4) prueba de color con el perfil ICC del laboratorio; (5) prueba para el cliente (PDF o vídeo del hojeado). Recomendación: empezar por (1) con (2) como opción, y después (5).
+   - *¿Para quién es la previsualización, para ti o para enseñársela al cliente?* → **Para las dos cosas**: revisarla antes de mandarla al laboratorio y enseñarla al cliente.
+   - *¿Cómo le llega al cliente?* → **Hojeador + PDF + vídeo**: se la enseñas en el Mac con el hojeador y además puedes exportar un PDF con los pliegos cortados y un vídeo del álbum pasando páginas.
+   - *¿Cómo pasan las páginas?* → **Giro de página**: la hoja gira sobre el lomo, como en un álbum de verdad (en el hojeador y en el vídeo).
+   - *¿Qué se ve alrededor del álbum?* → **Fondo liso con sombra**: fondo neutro, sombra debajo del álbum y sombra suave en el lomo.
+   - *¿Vista a tamaño real?* → **Sí, como botón** en el hojeador; si el pliego no cabe, se mueve arrastrando.
+   - *¿Qué se ajusta del vídeo?* → **Tiempo, música y formato**: segundos por pliego, canción opcional (como en el Slideshow), 1080p o 4K, horizontal o cuadrado.
+   - *¿Dónde se guardan el PDF y el vídeo?* → **En la carpeta del álbum** (`Álbum/<nombre>/`), como «<nombre> - Prueba.pdf» y «<nombre> - Prueba.mp4»; el anterior va a la Papelera.
+   - *¿El hojeador enseña también el corte y los avisos?* → **Sí, con un interruptor**: limpio por defecto (para el cliente); con «Ver avisos», el sangrado que se corta, la zona segura y las marcas de los avisos de la revisión.
+3. **Fuentes analizadas** — `docs/documentacion.md` (sección Álbum), `AlbumSpec.swift` (medidas, sangrado, lomo, portada, ppp), `AlbumReview.swift` (revisión antes de exportar), `AlbumExport.swift`.
+4. **Decisiones**
+   - Plan aprobado («dale») en tres fases, parando al final de cada una: (1) motor en `CaobaCore`; (2) hojeador en la app con tamaño real y «Ver avisos»; (3) exportar el PDF y el vídeo desde el hojeador.
+   - El álbum se modela como **hojas con dos caras** que giran sobre el lomo, y no como una lista de pliegos: el giro de página necesita saber qué hay detrás de cada página (la izquierda del pliego siguiente).
+   - Sin portada, **tapa lisa** (gris pardo, que se distingue del fondo oscuro y del claro), 5 mm mayor que las páginas. Al confirmar la petición se dijo que sin portada la tapa saldría lisa; el color se eligió tras ver la primera prueba (el gris oscuro se confundía con el fondo).
+   - Las caras se sacan de `AlbumExport.render` y se cortan: lo que se ve es exactamente lo que va al laboratorio, sin sangrado.
+   - El giro se dibuja con una transformación de perspectiva (la hoja se estrecha y su borde de fuera crece) más oscurecido y sombra; no se curva la hoja.
+   - El PDF guarda cada página como JPEG (unos 7,5 MB con los 11 pliegos de Sam); el vídeo usa el mismo codificador y bitrate que el Slideshow y `AudioMuxer` para la canción.
+   - Fase 1 comprobada con el álbum de Sam (sin portada, 11 hojas): fotogramas quietos y a medio giro, PDF de 12 páginas y vídeo de 31,2 s.
+   - Fase 2 («sigue»): el hojeador va en una **ventana propia** (no en una hoja), para poder ponerlo a pantalla completa delante del cliente. En pantalla, el giro se hace con `rotation3DEffect` animado (fluido), con la misma geometría que el motor; el PDF y el vídeo usan el dibujo del motor.
+   - Las caras se preparan a 160 ppp y solo las de alrededor: a pantalla completa y a tamaño real se ve nítido sin llenar la memoria.
+   - En «Ver avisos» el sangrado solo se enseña por fuera (arriba, abajo y el borde exterior): en un pliego abierto, junto al lomo no hay corte. Se vio en la primera captura, donde el sangrado de una página pisaba la otra.
+   - La perspectiva del giro en pantalla se suavizó (de 0,35 a 0,12) tras la primera captura: el borde de fuera crecía demasiado.
+   - Fase 2 comprobada con capturas del álbum de Sam (pliego 3 abierto, con avisos, a medio giro en los dos sentidos y a tamaño real); `.caoba`, álbum y su carpeta sin cambios, preferencias restauradas.
+   - Fase 3 («sigue»): «Exportar prueba» es un menú del hojeador (PDF directo; Vídeo… con su hoja de ajustes). El avance va **en la barra del hojeador** y no en la hoja de progreso de siempre (`JobRunner`), porque esa sale en la ventana principal, que queda detrás del hojeador.
+   - Los ajustes del vídeo se recuerdan entre exportaciones (y la canción, si sigue existiendo).
+   - Comprobada con un enganche que manda la prueba a una carpeta temporal (`album.preview.exportTo`), para no escribir en la carpeta del álbum de Sam: PDF de 8 MB y vídeo 1080p de 25,2 s (12 posiciones de 1 s y 11 giros de 1,2 s), con el aviso de guardado en la barra. `.caoba`, álbum y su carpeta sin cambios, preferencias restauradas.
+5. **Alternativas descartadas**
+   - *Hoja curvada (como iBooks)*: mucho más trabajo (malla deformada) para un álbum de hojas rígidas (layflat), que gira casi plano.
+   - *Usar el vídeo del Slideshow (VideoWriter) con los pliegos como fotos*: sus transiciones no saben girar una hoja sobre el lomo; se reutiliza solo el codificador y el audio.
+   - *PDF con las imágenes sin comprimir*: ocuparía cientos de MB.
+   - *Maqueta en 3D y prueba de color ICC*: fuera de esta petición.
+   - *Avance de la exportación en la hoja de progreso común (`JobRunner`)*: sale en la ventana principal, tapada por el hojeador.
+6. **Pendiente de comprobar**
+   - A mano: el vídeo con canción, en 4K y cuadrado; cancelar a medias; que el anterior vaya a la Papelera al volver a exportar.
+   - A mano: la animación del giro, el teclado, pulsar en cada mitad, pantalla completa, arrastrar en «Tamaño real» y que el tamaño real coincida con una regla.
+
+## 2026-12-11 — Previsualización del álbum con el ángulo más bajo
+
+1. **La petición tal como se ha entendido** — confirmada («si»).
+   - El álbum del hojeador deja de ser una lámina plana vista desde arriba: tiene **grosor** y se puede mirar **con el ángulo más bajo**.
+   - **Ángulo**: un deslizador en la barra del hojeador, de cenital (como ahora) a bastante inclinado. Se recuerda para la próxima vez.
+   - **Grosor**: el canto del bloque de páginas (blanco; más hojas a un lado o al otro según dónde esté abierto), el canto de las tapas y, en el lomo, la curva de la tapa al doblarse. Sale de dos medidas nuevas del tipo de álbum (Ajustes › Álbumes y ajustes de cada álbum): grueso de cada hoja (1,5 mm por defecto) y de cada tapa (3 mm), y del número de pliegos.
+   - **Cerrado** (portada y contraportada) el álbum gira unos grados hacia un lado para que se vea el lomo; al abrirse vuelve de frente, poco a poco.
+   - El giro de página, «Tamaño real» y «Ver avisos» siguen funcionando con el ángulo que haya.
+   - El **PDF y el vídeo** de prueba salen con el mismo ángulo y el mismo grosor que el hojeador.
+2. **Preguntas y respuestas**
+   - Petición: «¿y si quisiéramos que la previsualización no se viera tan cenital? Que se pudiera bajar un poco el ángulo para ver el borde del lomo del álbum».
+   - Se explicó que, además de inclinar, hace falta darle grosor (canto del bloque de páginas, canto de las tapas y la curva del lomo); si no, solo se vería una lámina en perspectiva.
+   - *¿Cómo se elige el ángulo?* → **Deslizador** «Ángulo» en la barra del hojeador, de cenital (como ahora) a bastante inclinado; se recuerda.
+   - *¿También en el PDF y el vídeo?* → **Sí, el mismo**: salen con el ángulo del hojeador (cenital si se deja arriba).
+   - *¿De dónde sale el grosor?* → **Del tipo de álbum**: dos medidas nuevas en Ajustes › Álbumes, grueso de cada hoja (1,5 mm por defecto, layflat) y de cada tapa (3 mm); el grosor total sale del número de pliegos.
+   - *Cerrado, el lomo queda a un lado: ¿cómo se ve?* → **Girarlo un poco**: cerrado (portada y contraportada) gira unos grados hacia un lado para que se vea el lomo; al abrirse vuelve de frente.
+3. **Fuentes analizadas** — `AlbumBookViewer.swift` (hojeador, `AlbumBookStage`), `AlbumBookRenderer.swift` (dibujo del PDF y el vídeo, `AlbumBookGeometry`), `AlbumBook.swift` (hojas y tapas).
+4. **Decisiones**
+   - Plan aprobado («dale»), incluido lo de «Tamaño real».
+   - El álbum pasa a dibujarse en **3D con SceneKit** (`AlbumBookScene`), y el hojeador, el PDF y el vídeo salen de la misma escena. Se retira el dibujo 2D de la fase 1 (`AlbumBookRenderer`, `AlbumBookGeometry` y el escenario 2D del hojeador) para no tener dos motores; cenital se ve casi igual que antes (cámara con ángulo de visión estrecho).
+   - Cada hoja es una placa con su grueso; la pose de cada hoja (ángulo y altura) es una función pura de `AlbumBook` (`poses`), probada aparte.
+   - **«Tamaño real» se mira cenital** (el deslizador se desactiva): con perspectiva no hay un tamaño que se pueda medir con una regla. Se avisó en el plan y se aprobó.
+   - Cerrado, el giro hacia un lado depende de la inclinación (cenital, ninguno), para que la vista desde encima siga como antes.
+   - En el dorso de la tapa (mayor que la página), la página va pegada al lomo: centrada, asomaba una franja de foto por el borde de fuera (se vio en la primera prueba).
+   - El lomo abierto es un medio cilindro aplanado bajo el pliegue: sin aplanar parecía un bulto.
+   - «Ver avisos» sigue: el sangrado como planos con la imagen encima de cada página y el corte, la zona segura y las marcas llevados a la página inclinada (`canvasPoint`).
+   - Los gruesos son opcionales en `AlbumSpec` (los álbumes guardados se leen con 1,5 y 3 mm) y se ajustan en la ficha del tipo («Grosor»).
+   - Comprobado con el álbum de Sam: escena a 0°, 35° y 55°, cerrado, a medio giro y con avisos (fotogramas del motor y capturas del hojeador). `.caoba`, álbum y su carpeta sin cambios, preferencias restauradas (se borró la clave nueva `album.preview.angle` que dejaron las capturas).
+5. **Alternativas descartadas**
+   - *Inclinar con trucos 2D* (perspectiva sobre el dibujo plano y cantos pintados): frágil con la hoja girando y el grosor cambiando entre las dos pilas.
+   - *RealityKit*: dibujar fuera de pantalla para el PDF y el vídeo es más complicado que con `SCNRenderer`.
+   - *Arrastrar para girar la cámara*: se eligió el deslizador (y choca con arrastrar en «Tamaño real»).
+   - *Tamaño real con perspectiva*: no se puede medir; se mira cenital.
+   - *Mantener el dibujo 2D para cenital y 3D para inclinado*: dos motores que mantener y que no se verían igual.
+6. **Pendiente de comprobar**
+   - A mano: mover el deslizador y pasar páginas inclinado (que la animación vaya fluida), el giro al abrir y cerrar, el lomo con una portada de verdad (la franja del lomo), los gruesos desde Ajustes y el PDF y el vídeo inclinados.
+
+## 2026-12-11 — Las dos páginas del pliego a la misma altura
+
+*Arreglo claro, hecho directamente.*
+
+1. **La petición tal como se ha entendido** — Con el hojeador inclinado se ve un escalón en el lomo: la pila de la derecha (más hojas) queda más alta que la de la izquierda. Aunque se aplique un ángulo, las dos páginas del pliego tienen que quedar a la misma altura para que no se vea ese corte.
+2. **Preguntas y respuestas** — Ninguna: venía con una captura que marcaba el escalón.
+3. **Fuentes analizadas** — `AlbumBook.swift` (`poses`), `AlbumBookScene.swift` (`update`, `canvasPoint`, `showBleed`).
+4. **Decisiones**
+   - La pila más baja se estira hasta la altura de la alta: sus hojas se ven algo más gruesas, que se nota mucho menos que el escalón. `Pose` lleva un `scale` que se aplica al grueso (eje z de la hoja).
+   - Mientras gira una hoja, la altura común pasa suave de la de una posición a la de la siguiente, para que no salte al terminar el giro.
+   - Las marcas de «Ver avisos» y el sangrado usan la altura nueva (`faceHeight`).
+   - Comprobado con un test (las dos caras a la misma altura en cada pliego y sin saltos al acabar el giro) y con una captura del pliego 2 de Sam a 55°. `.caoba` y álbum con el mismo contenido; preferencias restauradas.
+5. **Alternativas descartadas**
+   - *Subir la pila baja entera*: la tapa de ese lado quedaría flotando sobre la mesa.
+   - *Separar las hojas de la pila baja*: se verían huecos entre ellas en el canto.
+   - *Altura fija (la mitad del grosor) en todas las posiciones*: al principio y al final la tapa sola tendría que estirarse muchísimo.
+6. **Pendiente de comprobar** — Que el estirado no se note raro al pasar hojas inclinado, sobre todo en los primeros y últimos pliegos (donde un lado tiene muy pocas hojas).
+
+## 2026-12-11 — Ocultar portada y contraportada en la previsualización
+
+1. **La petición tal como se ha entendido** — confirmada («dale»).
+   - En la barra del hojeador, en el hueco a la izquierda de «Ver avisos», una casilla «Portada y contraportada», activada por defecto.
+   - Desactivada, desaparecen las vistas con el álbum cerrado (portada y contraportada): se empieza en el pliego 1 abierto y se acaba en el último, y las flechas, el teclado y el título («Pliego 1 de N») solo recorren el interior.
+   - Las tapas siguen debajo de las páginas, como un álbum abierto de verdad.
+   - Al cambiarla se queda en el pliego que se estaba viendo; si se estaba en la portada o la contraportada, pasa al primer o al último pliego.
+   - El PDF y el vídeo de prueba lo tienen en cuenta: sin las páginas de portada y contraportada, y el vídeo empieza abierto en el pliego 1 y acaba en el último.
+   - Se recuerda para todos los álbumes, como el ángulo.
+2. **Preguntas y respuestas**
+   - Petición: «una check para activar/desactivar portada y contraportada; de modo que pueda tener solo la vista del interior de los pliegos (se tiene en cuenta al exportar)». La captura marca el hueco libre de la barra del hojeador, a la izquierda de «Ver avisos».
+   - *Desactivada, ¿qué pasa con las tapas físicas?* (empieza en el pliego 1 y acaba en el último, sin las vistas del álbum cerrado) → **Siguen debajo**: las páginas siguen apoyadas sobre las tapas, como un álbum abierto; solo desaparecen las vistas con el álbum cerrado.
+   - *¿Recuerda cómo la dejaste?* → **Sí, para todos los álbumes**, como el ángulo.
+3. **Fuentes analizadas** — `AlbumBook.swift` (posiciones del hojeado), `AlbumBookExport.swift` (PDF, vídeo y su línea de tiempo), `AlbumBookViewer.swift` (modelo y barra del hojeador).
+4. **Decisiones**
+   - Plan aprobado («dale»).
+   - Las posiciones que se recorren salen de un solo sitio, `AlbumBook.positions(covers:)`, que usan el hojeador, el PDF y el vídeo: así los tres no pueden ir cada uno por su lado.
+   - La casilla va donde marcaba la captura, a la izquierda de «Ver avisos» (si hay una exportación en marcha, su estado va delante). Casilla y no botón, porque se pidió «una check».
+   - Al cambiarla se mueve sin animación al pliego más cercano del recorrido; si se cambia mientras gira una hoja, al acabar el giro se coloca en el recorrido.
+   - Las tapas siguen dibujadas debajo de las páginas: solo cambia qué posiciones se recorren.
+   - Comprobado con Sam sin tapas: el pliego 1 con la flecha de volver desactivada, el pliego 10 con la de avanzar desactivada, un PDF de 10 páginas y un vídeo de 20,8 s (10 pliegos de 1 s y 9 giros de 1,2 s; con tapas eran 25,2 s). Exportados a la carpeta temporal.
+5. **Alternativas descartadas**
+   - *Quitar también las tapas físicas*: se prefirió que siguieran debajo, como un álbum abierto de verdad.
+   - *Guardarlo por álbum* o *no recordarlo*: se eligió recordarlo para todos, como el ángulo.
+   - *Un ajuste aparte en el diálogo del vídeo*: la casilla del hojeador vale para todo, y así lo que se ve es lo que se exporta.
+6. **Pendiente de comprobar**
+   - A mano: activar y desactivar la casilla en la portada, la contraportada y a mitad de giro; las teclas y los clics en los extremos del recorrido.
+
+## 2026-12-11 — Fundido de la música en el vídeo de prueba del álbum
+
+1. **La petición tal como se ha entendido** — confirmada («si»).
+   - En el vídeo de prueba del álbum («Exportar prueba › Vídeo…» del hojeador), cuando lleva música, esta entra siempre con un fundido de 2 s y sale con uno de 3 s, sin tener que tocar nada.
+   - La salida va donde acabe lo que suena: al final del vídeo si la canción dura más, o al final de la canción si dura menos (el resto del vídeo, en silencio).
+   - En vídeos o canciones muy cortos cada fundido se acorta para no pasar de una cuarta parte de lo que suena.
+   - Sin música, nada cambia. Solo afecta al vídeo de prueba del álbum (el Slideshow tiene sus propios ajustes de música).
+2. **Preguntas y respuestas**
+   - Petición: «cuando se añade música al álbum, que automáticamente haga fade in y fade out al inicio y al final, para que no queden cortes muy bruscos al empezar y finalizar el vídeo».
+   - Situación actual (mirado en `AlbumBookExport.writeVideo`): la canción entra de golpe; solo se baja al final (hasta 3 s) si dura más que el vídeo. Si dura menos, se corta donde acabe.
+   - *¿Cuánto duran los fundidos?* → **Fijos: 2 s de entrada y 3 s de salida**; en vídeos muy cortos se acortan para no pasar de una cuarta parte cada uno.
+   - *Si la canción dura menos que el vídeo* (ahora se corta de golpe) → **Fundido al acabar**: baja en sus últimos 3 s y el resto del vídeo queda en silencio.
+3. **Fuentes analizadas** — `AlbumBookExport.writeVideo` (cómo se montaba la canción), `AudioMuxer` (ya sabía hacer fundidos de entrada y salida con `AudioSegment`).
+4. **Decisiones**
+   - Plan aprobado («dale»).
+   - El cálculo va en una función aparte y probada, `AlbumBookExport.musicSegment(song:songLength:videoLength:)`; los fundidos los hace el `AudioMuxer` de siempre.
+   - Fundidos fijos (2 s y 3 s), sin ajustes nuevos en el diálogo del vídeo.
+   - Gancho de prueba nuevo `album.preview.music=<fichero>` para exportar el vídeo con canción sin abrir el diálogo.
+   - Comprobado con Sam y «the-loft» (vídeo de 25,2 s): comparando el volumen con la canción original en los mismos instantes, sube en línea recta en los 2 primeros segundos (3 % al empezar, 27 % a 0,5 s, 52 % a 1 s, 77 % a 1,5 s, entero a 2 s) y baja en los 3 últimos (98 % a 22,2 s, 65 % a 23,2 s, 31 % a 24,2 s, 2 % a 25,1 s). Exportado a la carpeta temporal; `.caoba` y álbum sin cambios en su contenido; preferencias restauradas.
+5. **Alternativas descartadas**
+   - *Duración ajustable en el diálogo*: se prefirió fija, sin más opciones.
+   - *Repetir la canción si es más corta*: se prefirió que baje al acabar y el resto quede en silencio.
+6. **Pendiente de comprobar**
+   - Escucharlo: que 2 s y 3 s suenen bien con otras canciones (sobre todo las que empiezan fuerte).

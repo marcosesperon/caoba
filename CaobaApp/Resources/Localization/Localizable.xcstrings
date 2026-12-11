@@ -1,6 +1,296 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Portada y contraportada" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Front and back cover"
+          }
+        }
+      }
+    },
+    "Desactivada, solo se ven los pliegos por dentro (también en el PDF y el vídeo)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When off, only the inside spreads are shown (also in the PDF and the video)"
+          }
+        }
+      }
+    },
+    "Cada hoja" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each leaf"
+          }
+        }
+      }
+    },
+    "Solo para ver el álbum con su grosor al previsualizarlo (el canto de las páginas y de las tapas)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only used to show the album with its thickness in the preview (the edge of the pages and covers)."
+          }
+        }
+      }
+    },
+    "Ángulo: desde encima (a la izquierda) o más bajo, para ver el grosor y el lomo del álbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angle: from above (to the left) or lower, to see the thickness and spine of the album"
+          }
+        }
+      }
+    },
+    "Exportar prueba" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export proof"
+          }
+        }
+      }
+    },
+    "PDF" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF"
+          }
+        }
+      }
+    },
+    "Vídeo…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video…"
+          }
+        }
+      }
+    },
+    "Guarda en la carpeta del álbum un PDF o un vídeo del álbum pasando páginas, para mandárselo al cliente" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves to the album folder a PDF or a video of the album turning its pages, to send to the client"
+          }
+        }
+      }
+    },
+    "Exportando el vídeo…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporting the video…"
+          }
+        }
+      }
+    },
+    "Exportando el PDF…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporting the PDF…"
+          }
+        }
+      }
+    },
+    "Vídeo de prueba" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proof video"
+          }
+        }
+      }
+    },
+    "El álbum pasando páginas, para mandárselo al cliente. Se guarda en la carpeta del álbum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The album turning its pages, to send to the client. It is saved in the album folder."
+          }
+        }
+      }
+    },
+    "Cada pliego" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each spread"
+          }
+        }
+      }
+    },
+    "Sin música" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No music"
+          }
+        }
+      }
+    },
+    "Cuadrado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Square"
+          }
+        }
+      }
+    },
+    "Exportar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export"
+          }
+        }
+      }
+    },
+    "Previsualizar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview"
+          }
+        }
+      }
+    },
+    "Contraportada" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back cover"
+          }
+        }
+      }
+    },
+    "Ver avisos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show warnings"
+          }
+        }
+      }
+    },
+    "Tamaño real" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actual size"
+          }
+        }
+      }
+    },
+    "Página anterior (←)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous page (←)"
+          }
+        }
+      }
+    },
+    "Página siguiente (→)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next page (→)"
+          }
+        }
+      }
+    },
+    "Sin avisos en este pliego" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No warnings on this spread"
+          }
+        }
+      }
+    },
+    "1 aviso en este pliego" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 warning on this spread"
+          }
+        }
+      }
+    },
+    "%lld avisos en este pliego" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld warnings on this spread"
+          }
+        }
+      }
+    },
+    "Ver el álbum como saldrá impreso, pasando las páginas (para revisarlo o enseñárselo al cliente)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See the album as it will be printed, turning the pages (to check it or show it to the client)"
+          }
+        }
+      }
+    },
+    "Enseña el sangrado que se corta, la zona segura y los avisos de la revisión" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the bleed that gets trimmed, the safe area and the review warnings"
+          }
+        }
+      }
+    },
+    "El álbum a su tamaño de verdad en esta pantalla; arrastra para moverlo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The album at its real size on this screen; drag to move it"
+          }
+        }
+      }
+    },
     "Arrastra para cambiar el ancho de la lista; doble clic para dejarlo como al principio" : {
       "localizations" : {
         "en" : {

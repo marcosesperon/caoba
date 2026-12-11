@@ -1420,6 +1420,11 @@ private struct AlbumExportBar: View {
                 .font(.caption).foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer()
+            Button { AlbumBookWindow.show(for: appState) } label: {
+                Label("Previsualizar", systemImage: "book.pages")
+            }
+            .disabled(document.spreads.isEmpty)
+            .help("Ver el álbum como saldrá impreso, pasando las páginas (para revisarlo o enseñárselo al cliente)")
             Button { pending = PendingExport(only: nil, items: album.review(), exporting: false) } label: {
                 Label("Revisar", systemImage: "checklist")
             }
@@ -1432,6 +1437,13 @@ private struct AlbumExportBar: View {
                 .disabled(!canExport)
         }
         .caobaPanel(padding: 8)
+        // Para capturas: `--state album.preview=1` abre el hojeador cuando el álbum ya está repartido.
+        .task {
+            guard appState.launchState["album.preview"] != nil else { return }
+            try? await Task.sleep(for: .seconds(5))
+            for _ in 0..<60 where appState.album.isRelayouting || appState.album.pendingAnalysis > 0 { try? await Task.sleep(for: .milliseconds(250)) }
+            AlbumBookWindow.show(for: appState)
+        }
         // Para capturas: `--state album.review=1` abre la revisión cuando el álbum ya está repartido.
         .task {
             guard appState.launchState["album.review"] != nil else { return }
@@ -1614,8 +1626,13 @@ private struct AlbumReviewSheet: View {
         }
     }
 
-    private func what(_ kind: AlbumReview.Kind) -> Text {
-        switch kind {
+    private func what(_ kind: AlbumReview.Kind) -> Text { kind.label }
+}
+
+extension AlbumReview.Kind {
+    /// Qué pasa, en pocas palabras (la revisión y las marcas del hojeador).
+    var label: Text {
+        switch self {
         case .missing: return Text("No se encuentra")
         case .resolution(let ppi, _): return Text("\(Int(ppi.rounded())) ppp")
         case .face(let risk): return risk == .cut ? Text("Cara en el corte") : Text("Cara en el lomo")
