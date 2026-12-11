@@ -24,6 +24,18 @@ public enum AlbumTemplates {
 
     public static let all: [Entry] = CollageTemplates.all.compactMap(convert)
 
+    /// Una plantilla (de collage convertida o rejilla) por su id.
+    public static func entry(id: String) -> Entry? {
+        byID[id]
+    }
+
+    private static let byID: [String: Entry] = {
+        var result: [String: Entry] = [:]
+        for entry in all { result[entry.id] = result[entry.id] ?? entry }
+        for photos in 1...12 { for grid in grids(photos: photos) { result[grid.id] = grid } }
+        return result
+    }()
+
     /// Todas las plantillas de ese número de fotos en una sola lista: primero las rejillas sencillas
     /// (`grids`) y luego las de collage que no tienen ya la misma forma que una rejilla.
     public static func all(photos: Int) -> [Entry] {

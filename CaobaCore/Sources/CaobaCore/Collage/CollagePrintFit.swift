@@ -180,10 +180,17 @@ public enum CollagePrintFit {
     /// La plantilla como árbol de columnas y filas (el del álbum), con el número de cada casilla en
     /// `photo`. `nil` si no es una rejilla de cortes rectos.
     static func tree(of template: CollageTemplate) -> AlbumNode? {
+        tree(of: template, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    }
+
+    /// Lo mismo, pero con las casillas llenando `area` (no todo el lienzo): las guías del collage
+    /// lo usan con la zona que ocupan las fotos, que con «Mantener las proporciones» puede quedar
+    /// centrada con borde.
+    static func tree(of template: CollageTemplate, in area: CGRect) -> AlbumNode? {
         guard !template.overlap, !template.cells.isEmpty,
               template.cells.allSatisfy({ !$0.isCircle && $0.angle == 0 && $0.polygon == nil && $0.framed != true }) else { return nil }
         let boxes = template.cells.enumerated().map { (index: $0.offset, rect: CGRect(x: $0.element.x, y: $0.element.y, width: $0.element.w, height: $0.element.h)) }
-        return split(boxes, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return split(boxes, in: area)
     }
 
     /// Parte un grupo de casillas por los cortes que lo cruzan de lado a lado (primero en columnas;

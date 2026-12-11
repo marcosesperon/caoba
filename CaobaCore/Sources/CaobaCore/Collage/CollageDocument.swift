@@ -21,6 +21,10 @@ public struct CollageItem: Codable, Sendable, Equatable, Identifiable {
     /// orden es también el de apilado: el último, encima). `nil` = va con su plantilla. Ver
     /// `CollageFree.swift`.
     public var free: [CollageFreeFrame]?
+    /// Las casillas tal como quedaron al mover las guías a mano (en el orden de la plantilla).
+    /// `nil` = las de la plantilla. Con ellas, «Mantener las proporciones» ya no recoloca este
+    /// collage: se queda como se dejó hasta cambiar de plantilla o volver a ella.
+    public var adjustedCells: [CollageCell]?
 
     public init(id: UUID = UUID(), templateID: String, photos: [String?], focus: [CGPoint?]? = nil,
                 locked: Bool = false, stretch: Bool = false) {
@@ -47,6 +51,7 @@ public struct CollageItem: Codable, Sendable, Equatable, Identifiable {
         stretch = try c.decodeIfPresent(Bool.self, forKey: .stretch) ?? false
         respectCuts = try c.decodeIfPresent(Bool.self, forKey: .respectCuts)
         free = try c.decodeIfPresent([CollageFreeFrame].self, forKey: .free)
+        adjustedCells = try c.decodeIfPresent([CollageCell].self, forKey: .adjustedCells)
         // Un fichero tocado a mano no puede dejar las listas descuadradas.
         let count = free?.count ?? photos.count
         if photos.count != count { photos = Array((photos + Array(repeating: nil, count: count)).prefix(count)) }
@@ -54,7 +59,15 @@ public struct CollageItem: Codable, Sendable, Equatable, Identifiable {
         if zoom.count != count { zoom = Array((zoom + Array(repeating: 1, count: count)).prefix(count)) }
     }
 
-    public var template: CollageTemplate? { CollageTemplates.template(id: templateID) }
+    /// La plantilla, con las casillas movidas a mano si las hay.
+    public var template: CollageTemplate? {
+        guard var template = CollageTemplates.template(id: templateID) else { return nil }
+        if let adjustedCells, adjustedCells.count == template.cells.count { template.cells = adjustedCells }
+        return template
+    }
+
+    /// Si se han movido sus guías a mano.
+    public var isAdjusted: Bool { adjustedCells != nil }
 
     /// Fotos que tiene (sin las casillas vacías).
     public var placedPhotos: [String] { photos.compactMap { $0 } }
@@ -304,6 +317,58 @@ public struct CollageDocument: Codable, Sendable, Equatable {
         collages[index] = item
     }
 
+    // MARK: - Dividir un tramo
+
+    /// Las formas de partir un tramo de `slides` diapositivas en dos o más tramos, en orden:
+    /// para 3, `[1, 2]`, `[2, 1]` y `[1, 1, 1]`.
+    public static func splitOptions(slides: Int) -> [[Int]] {
+        AlbumTemplates.compositions(of: slides, maxPart: slides, maxParts: slides).filter { $0.count >= 2 }
+    }
+
+    /// Parte el tramo `index` de un carrusel en tramos de `parts` diapositivas (que suman las
+    /// suyas). Cada foto va al tramo donde cae el centro de su casilla, con su encuadre y su zoom,
+    /// y cada tramo nuevo toma la plantilla (del carrusel o del álbum) que mejor encaja con sus
+    /// fotos; uno sin fotos queda con una casilla vacía. Heredan el candado y lo demás del tramo.
+    /// `aspect` da la proporción de cada foto. Devuelve si se ha podido.
+    @discardableResult
+    public mutating func split(at index: Int, into parts: [Int], aspect: (String) -> Double?) -> Bool {
+        guard let format = carouselFormat, collages.indices.contains(index),
+              let base = collages[index].template, let slides = base.slides,
+              parts.count >= 2, parts.allSatisfy({ $0 >= 1 }), parts.reduce(0, +) == slides else { return false }
+        let old = collages[index]
+        let drawn = old.freeTemplate(base: base) ?? base
+        // Dónde empieza y acaba cada trozo (en partes del tramo, de 0 a 1).
+        var bounds: [ClosedRange<Double>] = []
+        var start = 0
+        for part in parts {
+            bounds.append(Double(start) / Double(slides)...Double(start + part) / Double(slides))
+            start += part
+        }
+        // Las casillas con foto de cada trozo, en su orden.
+        var groups = Array(repeating: [Int](), count: parts.count)
+        for (cell, photo) in old.photos.enumerated() where photo != nil && drawn.cells.indices.contains(cell) {
+            let c = drawn.cells[cell]
+            let center = min(max(c.x + c.w / 2, 0), 0.9999)
+            let part = bounds.firstIndex { center >= $0.lowerBound && center < $0.upperBound } ?? parts.count - 1
+            groups[part].append(cell)
+        }
+        var items: [CollageItem] = []
+        for (part, cells) in groups.enumerated() {
+            let photos = cells.compactMap { old.photos[$0] }
+            let candidates = CarouselTemplates.choices(for: format, photos: max(1, photos.count), slides: parts[part])
+            guard let template = CarouselTemplates.sortedByFit(candidates, aspects: photos.map(aspect)).first else { return false }
+            var item = CollageItem(templateID: template.id, photos: photos, locked: old.locked, stretch: old.stretch)
+            item.respectCuts = old.respectCuts
+            for (i, cell) in cells.enumerated() where i < item.photos.count {
+                item.focus[i] = old.focus[cell]
+                item.zoom[i] = old.zoom[cell]
+            }
+            items.append(item)
+        }
+        collages.replaceSubrange(index...index, with: items)
+        return true
+    }
+
     /// Un collage nuevo (vacío) con esta plantilla en la posición `index` (al final si se pasa).
     public mutating func insertCollage(_ template: CollageTemplate, at index: Int) {
         let item = CollageItem(templateID: template.id, photos: [])
@@ -363,7 +428,8 @@ public struct CollageDocument: Codable, Sendable, Equatable {
             guard let base = item.template else { return nil }
             // Un libre va con sus marcos, tal cual (sin ajustar proporciones).
             let template = item.freeTemplate(base: base) ?? base
-            let fitGap = item.isFree ? nil : fitGap(for: template)
+            // Con las guías movidas a mano, tampoco: se queda como se dejó.
+            let fitGap = item.isFree || item.isAdjusted ? nil : fitGap(for: template)
             let placeholder = URL(fileURLWithPath: "/dev/null")
             var row = CollageRow(id: item.id, template: template,
                                  files: item.photos.map { $0.map(url) ?? placeholder },

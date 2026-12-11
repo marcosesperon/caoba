@@ -572,22 +572,21 @@ final class CollageWorkspace {
         removePhotos([photo], action: L("Quitar foto"))
     }
 
-    /// Mueve el encuadre de una casilla (al arrastrar la foto dentro). Los pasos seguidos de lo
-    /// mismo se juntan en uno para deshacer.
-    func setFocus(_ point: CGPoint, at ref: CollageCellRef) {
-        guard var doc = document, doc.collages.indices.contains(ref.item), doc.collages[ref.item].focus.indices.contains(ref.cell) else { return }
+    /// Lo que deja el encuadre (doble clic o «Encuadrar»): el centro y la ampliación a la vez, en
+    /// un solo paso de deshacer.
+    func setFraming(focus: CGPoint, zoom: Double, at ref: CollageCellRef) {
+        guard var doc = document, doc.collages.indices.contains(ref.item), doc.collages[ref.item].focus.indices.contains(ref.cell),
+              doc.collages[ref.item].zoom.indices.contains(ref.cell) else { return }
+        let z = min(Self.maxZoom, max(1, zoom))
+        guard doc.collages[ref.item].focus[ref.cell] != focus || doc.collages[ref.item].zoom[ref.cell] != z else { return }
         record(L("Encuadrar"))
-        doc.collages[ref.item].focus[ref.cell] = point
+        doc.collages[ref.item].focus[ref.cell] = focus
+        doc.collages[ref.item].zoom[ref.cell] = z
         commit(doc, analyze: false)
     }
 
-    /// Amplía o reduce la foto de una casilla (1 = la llena justo).
-    func setZoom(_ zoom: Double, at ref: CollageCellRef) {
-        guard var doc = document, doc.collages.indices.contains(ref.item), doc.collages[ref.item].zoom.indices.contains(ref.cell) else { return }
-        record(L("Encuadrar"))
-        doc.collages[ref.item].zoom[ref.cell] = min(4, max(1, zoom))
-        commit(doc, analyze: false)
-    }
+    /// Lo más que se amplía una foto en su casilla.
+    static let maxZoom = 4.0
 
     /// Vuelve el encuadre de una casilla al automático y sin zoom.
     func resetFraming(at ref: CollageCellRef) {
@@ -629,6 +628,20 @@ final class CollageWorkspace {
         selectedItem = at
         selectedCell = nil
     }
+
+    /// Divide un tramo de varias diapositivas en tramos de `parts` diapositivas (ver
+    /// `CollageDocument.split`). Se puede deshacer.
+    func splitCollage(at index: Int, into parts: [Int]) {
+        guard var doc = document else { return }
+        guard doc.split(at: index, into: parts, aspect: photoAspect) else { return }
+        record(L("Dividir tramo"))
+        commit(doc)
+        selectedItem = index
+        selectedCell = nil
+    }
+
+    /// Cómo se llama una forma de dividir: «1 + 2».
+    static func splitLabel(_ parts: [Int]) -> String { parts.map(String.init).joined(separator: " + ") }
 
     func removeCollage(at index: Int) {
         guard var doc = document, doc.collages.indices.contains(index) else { return }
@@ -686,6 +699,24 @@ final class CollageWorkspace {
         guard var doc = document, doc.collages.indices.contains(index), doc.collages[index].stretch != stretch else { return }
         record(L("Estirar"))
         doc.collages[index].stretch = stretch
+        commit(doc, analyze: false)
+    }
+
+    // MARK: - Guías
+
+    /// Deja las casillas de un collage como quedaron al soltar una guía (se puede deshacer).
+    func setAdjustedCells(_ cells: [CollageCell], item index: Int) {
+        guard var doc = document, doc.collages.indices.contains(index), doc.collages[index].adjustedCells != cells else { return }
+        record(L("Mover una guía"))
+        doc.collages[index].adjustedCells = cells
+        commit(doc, analyze: false)
+    }
+
+    /// Quita lo movido a mano: vuelve a las casillas de la plantilla (y a ajustarse solas).
+    func resetAdjustedCells(item index: Int) {
+        guard var doc = document, doc.collages.indices.contains(index), doc.collages[index].isAdjusted else { return }
+        record(L("Volver a la plantilla"))
+        doc.collages[index].adjustedCells = nil
         commit(doc, analyze: false)
     }
 

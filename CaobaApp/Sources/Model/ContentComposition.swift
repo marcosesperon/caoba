@@ -12,6 +12,8 @@ struct TemplateFilterState: Equatable {
     var photos: Int?
     var aspect: String?
     var type: CollageTemplates.TemplateType?
+    /// Solo en un carrusel: cuántas diapositivas ocupa el tramo (`nil` = todas).
+    var slides: Int?
 }
 
 /// Estado de la hoja «Componer secuencia»: reparto, reordenar y filtros. Las

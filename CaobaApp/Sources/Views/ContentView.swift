@@ -130,13 +130,37 @@ struct ContentView: View {
         }
     }
 
+    /// Junto a la versión: la rueda mientras busca y, después, unos segundos, cómo ha ido.
+    @ViewBuilder
+    private var updateCheckStatus: some View {
+        switch app.updateCheck {
+        case .idle:
+            EmptyView()
+        case .checking:
+            ProgressView().controlSize(.mini)
+        case .upToDate:
+            Text("Estás al día").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        case .failed:
+            Text("No se pudo comprobar").font(.caption).foregroundStyle(.orange).lineLimit(1)
+        }
+    }
+
     private var sidebarFooter: some View {
         VStack(alignment: .leading, spacing: 6) {
             Divider()
             HStack {
                 Text("CAOBA").font(.caobaTitle(14))
                 Spacer()
-                Text("v\(CaobaCoreInfo.version)").font(.caption).foregroundStyle(.secondary)
+                updateCheckStatus
+                // Pulsar la versión busca actualizaciones, como al arrancar.
+                Button {
+                    Task { await app.checkForUpdatesNow() }
+                } label: {
+                    Text("v\(CaobaCoreInfo.version)").font(.caption).foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .disabled(app.updateCheck == .checking)
+                .help("Buscar actualizaciones")
             }
             // Web a la izquierda y donativo a la derecha, los dos en el rojo de la app.
             HStack {

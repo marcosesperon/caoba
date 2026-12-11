@@ -2,6 +2,20 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.52.0 — 2026-12-11
+
+- **Previsualizar el álbum** (botón «Previsualizar» junto a «Revisar»): el álbum en 3D, con su grosor, en una ventana propia. Pasa las hojas con las flechas, el teclado o un clic.
+- **Ángulo ajustable** para verlo desde encima o más bajo, con el canto de las páginas y el lomo; cerrado, gira un poco para enseñar el lomo. Las dos páginas del pliego quedan siempre a la misma altura.
+- **«Ver avisos»** (sangrado, corte, zona segura y avisos de la revisión) y **«Tamaño real»** sobre la pantalla.
+- **«Portada y contraportada»**: desactívala para ver solo los pliegos por dentro.
+- **Exportar prueba** en PDF o en vídeo (segundos por pliego, música, 1080p o 4K, horizontal o cuadrado) a la carpeta del álbum. La música entra y sale con un fundido suave.
+- **Grosor de hoja y de tapa** en el tipo de álbum.
+- **Carrusel con muchas más plantillas**: además de las suyas, las del álbum, en tramos de 1 a 5 diapositivas. «Cambiar el tramo» filtra por fotos y diapositivas (de entrada, las del tramo) y ordena por lo bien que encajan.
+- **Dividir un tramo** de varias diapositivas en tramos más cortos («1 + 2», «2 + 1»…): cada foto va al que cae y cada uno toma la plantilla que mejor le encaja.
+- **Guías en el collage, el carrusel y el Slideshow**: arrastra la línea entre fotos para cambiar el tamaño de las casillas, como en el álbum. «Volver a la plantilla» lo deshace.
+- **Encuadrar como en el álbum**: doble clic (o «Encuadrar») y la rueda para ampliar; Intro guarda y Esc cancela.
+- **Buscar actualizaciones** pulsando la versión de la barra lateral.
+
 ## 3.51.0 — 2026-12-11
 
 - **Etiquetas de Finder en las listas de fotos**: cada miniatura muestra sus etiquetas de color abajo a la izquierda, como puntos solapados igual que en Finder; con el ratón encima se ven sus nombres. Si cambias una etiqueta en Finder, se actualiza al volver a CAOBA.

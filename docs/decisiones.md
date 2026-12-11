@@ -9296,3 +9296,108 @@ Pendiente de comprobar a mano: soltar fotos y arrastrar entre casillas, encuadre
    - *Repetir la canción si es más corta*: se prefirió que baje al acabar y el resto quede en silencio.
 6. **Pendiente de comprobar**
    - Escucharlo: que 2 s y 3 s suenen bien con otras canciones (sobre todo las que empiezan fuerte).
+
+## 2026-12-11 — Buscar actualizaciones al pulsar la versión
+
+1. **La petición tal como se ha entendido** — confirmada («si»).
+   - La versión del pie de la barra lateral («v3.51.0») se puede pulsar; al pasar el ratón lo indica con su ayuda («Buscar actualizaciones»).
+   - Al pulsarla busca en GitHub igual que al arrancar. Si hay una versión más nueva, sale la banda de «Actualizar ahora» (aunque se hubiera cerrado con la ×).
+   - Mientras busca, una rueda pequeña junto a la versión, y no se puede volver a pulsar hasta que acabe.
+   - Si no hay nada nuevo, junto a la versión sale unos segundos «Estás al día»; si falla la red, «No se pudo comprobar».
+2. **Preguntas y respuestas**
+   - Petición: «al pulsar la versión de la barra lateral, volver a buscar si hay actualizaciones como cuando se entra a la app». La captura marca el «v3.51.0» del pie de la barra lateral.
+   - Situación actual (mirado en `AppModel.checkForUpdates` y `WindowRoot`): al arrancar se pregunta a GitHub por la última release y, si es más nueva, sale la banda de «Actualizar ahora». Si no hay nada nuevo o falla la red, no se dice nada.
+   - *¿Y si al pulsarla no hay versión nueva?* → **Aviso en la versión**: mientras busca, una rueda junto a la versión; después, unos segundos, «Estás al día» o «No se pudo comprobar».
+3. **Fuentes analizadas** — `AppModel.checkForUpdates` (la búsqueda al arrancar), `VersionCheck` (en `AppState.swift`: pregunta a la API de GitHub), `ContentView.sidebarFooter` (el pie con la versión).
+4. **Decisiones**
+   - Plan aprobado («dale»).
+   - Se reutiliza `VersionCheck.fetchLatest()`: si no devuelve nada es que no se pudo preguntar («No se pudo comprobar»); si devuelve una versión que no es más nueva, «Estás al día». Así se distinguen los dos casos sin tocar la búsqueda del arranque.
+   - La versión sigue pareciendo un texto (botón sin borde) y la ayuda dice «Buscar actualizaciones».
+   - El aviso se va solo a los 4 s; si se vuelve a pulsar antes, empieza de nuevo.
+   - Gancho `update.check=1` para las capturas.
+   - Comprobado con capturas: nada más pulsar, la rueda junto a la versión; a los 3 s, «Estás al día» (la 3.51.0 es la última). El caso sin red no se ha podido provocar. Datos de Sam sin cambios y preferencias restauradas.
+5. **Alternativas descartadas**
+   - *Una alerta*: interrumpe para decir que no hay nada; se prefirió el aviso junto a la versión.
+   - *No decir nada si no hay novedad*: al pulsar no se sabría si ha hecho algo.
+6. **Pendiente de comprobar**
+   - Sin conexión: que salga «No se pudo comprobar».
+   - Que el aviso quepa en la barra lateral si se estrecha o en inglés («Couldn't check»).
+
+## 2026-12-11 — Dudas del carrusel: guías, plantillas por número de fotos, más plantillas y dividir un tramo
+
+1. **La petición tal como se ha entendido** — confirmada («sí»).
+   - **Más plantillas en el carrusel**: además de sus 30 propias, las del álbum (las plantillas de collage que se parten con cortes rectos, más las rejillas sencillas), estiradas al tamaño del tramo (sus diapositivas juntas). Primero salen las 30 del carrusel y luego las del álbum, ordenadas por lo bien que encajan las fotos del tramo.
+   - **Filtros en «Cambiar el tramo»**: dos menús, fotos y diapositivas; por defecto los del tramo que se está cambiando, con la opción «Todas». Solo salen las que caben en las diapositivas libres del carrusel.
+   - **Guías arrastrables** en el collage, el carrusel y el collage del Slideshow, como en el álbum: en cualquier composición hecha con cortes rectos se pulsa la línea entre fotos y se arrastra; las casillas de los dos lados crecen o encogen sin bajar de un mínimo. Lo movido se guarda con el collage o el tramo. Las plantillas que no se pueden partir con cortes rectos (con formas, giros, fotos que se pisan o algunas del carrusel) siguen fijas.
+   - **Dividir un tramo** de varias diapositivas, desde su menú: se elige dónde cortar entre los cortes posibles («1 + 2», «2 + 1», «1 + 1 + 1»…). Cada foto va al tramo nuevo donde cae su centro, y cada tramo nuevo toma la plantilla que mejor encaja con sus fotos. El número total de diapositivas no cambia.
+2. **Preguntas y respuestas**
+   - Petición (con capturas del carrusel 3:4, tramo 3 de 5): «en las guías, ¿no se podría pulsar y reajustar como en el álbum?»; «si estoy en un tramo que tiene 3 fotos, ¿tiene sentido que me salgan plantillas con menos o más fotos?»; «¿no debería tener disponibles muchas más plantillas?»; «si un tramo incluye varias diapositivas, ¿no debería poder dividirlo?».
+   - Situación actual (mirado en el código):
+     - *Guías*: en el álbum la composición es un árbol de cortes (`AlbumGuide`, `AlbumEditing.swift`) y cada corte se arrastra. En el collage y el carrusel la plantilla es una lista de rectángulos sin cortes: no hay guías que mover; lo único a mano es «Tramo libre» (cada foto en un marco suelto).
+     - *Plantillas por fotos*: «Cambiar el tramo» enseña todas las plantillas del formato que caben en las diapositivas libres, tengan las fotos que tengan (`templateChoices`); el collage normal sí tiene filtros (fotos, proporción, tipo).
+     - *Cuántas*: el carrusel tiene 30 plantillas (`carousel_templates.json`), entre 1 y 5 diapositivas y 1 a 11 fotos (para 3 fotos hay 7); el collage normal tiene 1049.
+     - *Dividir*: no existe; un tramo de varias diapositivas solo se puede cambiar de plantilla o quitar.
+   - *¿Cuáles se hacen?* → **Las cuatro**: filtrar por fotos, más plantillas, dividir un tramo y guías arrastrables. Con una pregunta añadida: «¿se pueden usar las plantillas que tenemos actualmente para el slideshow/álbum?».
+     - Respuesta (mirado en `AlbumTemplates.swift`): sí. El álbum ya pasa 666 de las 1049 plantillas de collage (las rectangulares que se parten con cortes rectos) a **árbol de cortes**, más rejillas sencillas generadas, y las estira a la página o al pliego. Si el carrusel usara esas mismas plantillas convertidas, tendría muchas más (para 3 fotos, decenas en lugar de 7) y, al ser árboles de cortes, las guías se podrían arrastrar como en el álbum con la misma lógica. Las del Slideshow son las mismas plantillas de collage (comparte el módulo).
+   - *¿Y las 30 plantillas propias del carrusel?* → **Juntas**: primero las 30 del carrusel y después las del álbum, filtradas por fotos. Las guías se arrastran en las del álbum; las del carrusel que no se puedan partir en cortes rectos se quedan fijas.
+   - *¿Guías también en el collage normal y el del Slideshow?* → **En todos**: collage, carrusel y collage del Slideshow, en cualquier plantilla que se pueda partir con cortes rectos.
+   - *¿Cómo se divide un tramo?* → **Eligiendo dónde**: «Dividir» ofrece los cortes posibles entre diapositivas (en uno de 3: «1 + 2», «2 + 1», «1 + 1 + 1»). Cada foto va al tramo donde cae su centro, y cada tramo nuevo toma la plantilla que mejor encaja con sus fotos.
+   - *¿Qué filtros lleva «Cambiar el tramo»?* → **Fotos y diapositivas**: dos menús como en el collage; por defecto las fotos y las diapositivas del tramo, o «Todas».
+3. **Fuentes analizadas** — `CarouselTemplates` y `carousel_templates.json` (30 tramos), `AlbumTemplates` (plantillas de collage pasadas a árbol de cortes y rejillas), `CollagePrintFit` (árbol de una plantilla), `CollageDocument` y `CollageItem`, `CollageEditorPanel` (lienzo, «Cambiar el tramo», opciones), `CollageStrip` (menú del tramo), `SpreadEditorCanvas.guideHandle` del álbum (cómo se arrastran allí las guías).
+4. **Decisiones**
+   - Plan aprobado («dale»), en tres fases: plantillas y filtros, dividir y guías.
+   - Las plantillas del álbum en el carrusel no se guardan en un catálogo: se fabrican al pedirlas y su id dice de cuál salen y cuántas diapositivas ocupan, así no hay miles de entradas fijas y los carruseles guardados las vuelven a encontrar.
+   - En «Cambiar el tramo» primero van las 30 propias del carrusel (están pensadas para cruzar diapositivas) y luego las del álbum ordenadas por encaje.
+   - Al probarlo salió que la lista de «Cambiar el tramo» no se rehacía al tocar los filtros dentro del popover; se pasó a su propia vista (`CollageTemplatePanel`) que recibe los filtros.
+   - «Dividir» reparte por el centro de cada casilla (una foto de fondo que ocupa todo el tramo cae en el trozo donde está su centro) y elige la plantilla de cada trozo con el mismo criterio de encaje.
+   - Guías: se reutiliza el árbol de `CollagePrintFit`; lo movido se guarda como casillas (`adjustedCells`) y no como árbol, para que el dibujo, la fila y el carrusel no cambien. Al mover una guía el collage queda «ajustado a mano»: «Mantener las proporciones» ya no lo recoloca (decisión aprobada en el plan); «Volver a la plantilla» lo deshace.
+   - Comprobado con capturas sobre una **copia** de la sesión de Sam (los collages reales estaban en uso): «Cambiar el tramo» con 5 fotos y 2 diapositivas solo enseña esas; «Dividir 1 + 1» del tramo 3 deja dos tramos de una diapositiva y el total sigue en 9; las tres guías del tramo 4 y la primera movida un 15 %. Datos reales sin cambios y preferencias restauradas. Tests nuevos de plantillas, filtros, encaje, dividir y guías; pasan todos.
+5. **Alternativas descartadas**
+   - *Solo las plantillas del álbum*: se pierden los tramos que cruzan diapositivas a propósito.
+   - *Guardar el árbol de cortes en el collage*: habría que cambiar el dibujo y el carrusel; guardar las casillas no cambia nada fuera.
+   - *Seguir ajustando solo después de mover una guía*: desharía lo movido en cada dibujo.
+   - *Dividir siempre en diapositivas sueltas*: se prefirió elegir dónde.
+6. **Pendiente de comprobar**
+   - A mano: arrastrar guías en el collage normal y en el del Slideshow, deshacer, «Volver a la plantilla», y cómo se ven los filtros y «Dividir» en los menús.
+   - Si «Componer», «Aleatorio» y «Añadir tramo» deberían ofrecer también las plantillas del álbum (ahora no).
+
+## 2026-12-11 — Encuadrar en el collage como en el álbum (doble clic y rueda)
+
+1. **La petición tal como se ha entendido** — confirmada («si»).
+   - En el collage, el carrusel y el collage del Slideshow se encuadra como en el álbum: **doble clic** en una casilla con foto (o «Encuadrar» en su pastilla) abre el encuadre, con la foto entera en tenue alrededor y la parte que entra nítida. Arrastrar mueve la foto, la **rueda** o el pellizco la amplían, **Intro** o clic fuera guardan y **Esc** sale sin guardar. Un solo paso para deshacer.
+   - Fuera del encuadre, arrastrar una casilla (elegida o no) la lleva a otra, como en el álbum; ya no mueve el encuadre.
+   - La pastilla de la casilla elegida lleva «Encuadrar», centrar y quitar; desaparecen − 100 % +. En el libre sigue con marco y sombra y delante/detrás, y su «Encuadrar» pasa a ser el mismo encuadre.
+   - En las casillas redondas, giradas o en polígono se encuadra sobre su caja recta (que es sobre lo que se recorta al dibujarlas).
+2. **Preguntas y respuestas**
+   - Petición: «lo del zoom así [botones − 100 % + en la pastilla] en lugar de doble clic como en el álbum para usar el scroll, ¿es por algún motivo especial?». Respuesta: no; es herencia del antiguo editor de foco del Collage (casilla elegida = arrastrar la foto para encuadrar, zoom con botones o pellizcando). Al igualar el aspecto con el álbum se copió la pastilla pero no el modo de encuadre del álbum (doble clic, rueda, Intro guarda, Esc sale; `SpreadEditorCanvas`). El collage libre ya entra a encuadrar con doble clic. El usuario pidió unificarlo («ok»).
+   - Situación actual (mirado en `CollageEditorCanvas`): sin elegir, arrastrar una casilla la lleva a otra (intercambio); elegida, arrastrar mueve el encuadre y pellizcar amplía.
+   - *¿Qué lleva la pastilla de la casilla elegida?* → **Como el álbum**: «Encuadrar» (lo mismo que el doble clic), centrar y quitar; sin los botones − 100 % +.
+3. **Fuentes analizadas** — `AlbumCropOverlay` y `SpreadEditorCanvas` (encuadre del álbum), `CollageEditorCanvas`, `CollageCellToolbar` y `CollageFreeCanvas` (encuadre del collage), `CollageWorkspace.setFocus/setZoom`, `AlbumAutoLayout.visibleRegion` y `CropGeometry.rect(in:ratio:focus:zoom:)` (para ver que el encuadre significa lo mismo en los dos).
+4. **Decisiones**
+   - Plan aprobado («dale»).
+   - Una sola vista de encuadre para los dos módulos (`CellFramingOverlay`), sacada de la del álbum sin cambiar lo que hace; recibe la foto, el encuadre de partida y el zoom máximo.
+   - Se guarda al acabar y de una vez (`setFraming`), como en el álbum; `setFocus` y `setZoom` del collage se quitan porque ya nada los usa.
+   - El encuadre se cierra solo al cambiar de collage o de casilla.
+   - Ganchos `collage.frame` y `album.crop` para capturas.
+   - Comprobado con capturas sobre la copia de la sesión de Sam: el encuadre en un tramo del carrusel (foto entera en tenue y la ayuda abajo) y el del álbum, igual que antes. Datos reales sin cambios y preferencias restauradas.
+5. **Alternativas descartadas**
+   - *Mantener los botones − 100 % + en la pastilla*: el usuario prefirió la pastilla como la del álbum.
+   - *Dos vistas de encuadre (una por módulo)*: se separarían con el tiempo, que es justo lo que había pasado.
+6. **Pendiente de comprobar**
+   - A mano: doble clic, rueda, Intro, Esc y ⌘Z en el collage, el carrusel, el libre y el collage del Slideshow; que arrastrar la casilla elegida la lleve a otra.
+   - El editor de collages antiguo de la tira del Slideshow (`CollageSequenceEditor`, si se sigue usando) conserva su encuadre de antes.
+
+## 2026-12-11 — Guías en un tramo centrado con borde
+
+*Arreglo claro, hecho directamente.*
+
+1. **La petición tal como se ha entendido** — En un tramo de 3 fotos (plantilla del álbum en 2 diapositivas) no se podían mover las guías: «¿en este tramo no funciona ajustar las guías por algo?».
+2. **Preguntas y respuestas** — Ninguna: el motivo se vio en el código.
+3. **Fuentes analizadas** — `CollageGuides`, `CollagePrintFit.tree(of:)`.
+4. **Decisiones**
+   - Causa: con «Mantener las proporciones», ese tramo queda centrado con blanco a los lados, y las guías solo se sacaban si las casillas llenaban todo el lienzo.
+   - Ahora el árbol de cortes se hace sobre la zona que ocupan las fotos (`CollageGuides.photoArea`, `CollagePrintFit.tree(of:in:)`); al mover una guía el borde se queda como estaba.
+   - Comprobado con un test (rejilla centrada con borde) y con una captura de ese mismo tramo (copia de la sesión de Sam): salen sus dos guías. Datos reales sin cambios y preferencias restauradas.
+5. **Alternativas descartadas**
+   - *Sacar las guías de la plantilla sin ajustar*: no coincidirían con lo que se ve.
+6. **Pendiente de comprobar** — Al mover una guía en un tramo así, el borde blanco se mantiene (ya no se recoloca solo); si se quiere que vuelva a llenar, «Volver a la plantilla».

@@ -56,7 +56,7 @@ public enum CarouselTemplates {
     }
 
     public static func template(id: String) -> CollageTemplate? {
-        all.first { $0.id == id }
+        all.first { $0.id == id } ?? albumTemplate(id: id)
     }
 
     /// Identificador de un tramo en un formato: «carousel_4x5_bg_span_2_card».
@@ -72,12 +72,118 @@ public enum CarouselTemplates {
         CarouselFormat.allCases.first { template.id.hasPrefix(prefix($0)) }
     }
 
-    private static func prefix(_ format: CarouselFormat) -> String { "carousel_\(format.rawValue)_" }
+    static func prefix(_ format: CarouselFormat) -> String { "carousel_\(format.rawValue)_" }
 
     private static func make(_ d: CarouselSegmentDefinition, format: CarouselFormat) -> CollageTemplate {
         let a = format.aspect
         return CollageTemplate(id: id(base: d.id, format: format), name: d.name, photos: d.cells.count,
                                aspect: [a.width * d.slides, a.height], overlap: false, cells: d.cells, slides: d.slides)
+    }
+}
+
+// MARK: - Plantillas del álbum como tramos
+
+/// Las plantillas del álbum (las de collage que se parten con cortes rectos y las rejillas
+/// sencillas) puestas como tramos de carrusel: cada una, estirada a 1, 2… 5 diapositivas. No se
+/// guardan en ningún sitio: se fabrican al pedirlas y su id dice de cuál salen
+/// («carousel_3x4_album2_grid-columns-1 + 2» = la rejilla «1 + 2» en un tramo de 2 diapositivas).
+extension CarouselTemplates {
+    /// Fotos y diapositivas que se ofrecen con las plantillas del álbum.
+    public static let albumPhotoRange = 1...12
+    public static let albumSlideRange = 1...5
+
+    /// Los tramos sacados del álbum con esas fotos y diapositivas en un formato.
+    public static func albumTemplates(for format: CarouselFormat, photos: Int, slides: Int) -> [CollageTemplate] {
+        guard albumPhotoRange.contains(photos), albumSlideRange.contains(slides) else { return [] }
+        return AlbumTemplates.all(photos: photos).map { make($0, format: format, slides: slides) }
+    }
+
+    /// Todos los tramos que se ofrecen en un formato: los propios del carrusel y los del álbum,
+    /// con `photos` y `slides` como filtro (`nil` = todos).
+    public static func choices(for format: CarouselFormat, photos: Int?, slides: Int?) -> [CollageTemplate] {
+        let own = templates(for: format).filter { t in
+            (photos == nil || t.photos == photos) && (slides == nil || (t.slides ?? 1) == slides)
+        }
+        let photoList = photos.map { [$0] } ?? Array(albumPhotoRange)
+        let slideList = slides.map { [$0] } ?? Array(albumSlideRange)
+        let fromAlbum = photoList.flatMap { p in slideList.flatMap { albumTemplates(for: format, photos: p, slides: $0) } }
+        return own + fromAlbum
+    }
+
+    /// Ordena tramos por lo bien que encajan unas fotos (`aspects`, ancho / alto, en el orden de
+    /// las casillas; `nil` = casilla vacía), como el álbum: primero los que dejan cada foto en una
+    /// casilla de su misma orientación y, a igualdad, los de proporciones más parecidas. Los demás
+    /// se quedan en su orden.
+    public static func sortedByFit(_ templates: [CollageTemplate], aspects: [Double?]) -> [CollageTemplate] {
+        guard aspects.contains(where: { $0 != nil }) else { return templates }
+        let scored = templates.enumerated().map { index, template -> (template: CollageTemplate, mismatches: Int, distance: Double, index: Int) in
+            var mismatches = 0
+            var distance = 0.0
+            for (i, cell) in template.cells.enumerated() where i < aspects.count {
+                guard let photo = aspects[i], cell.w > 0, cell.h > 0 else { continue }
+                let aspect = cell.w * template.aspectRatio / cell.h
+                if AlbumAutoLayout.isVertical(photo) && AlbumAutoLayout.isHorizontal(aspect)
+                    || AlbumAutoLayout.isHorizontal(photo) && AlbumAutoLayout.isVertical(aspect) { mismatches += 1 }
+                distance += abs(log(aspect / max(photo, 0.01)))
+            }
+            return (template, mismatches, distance, index)
+        }
+        return scored.sorted {
+            if $0.mismatches != $1.mismatches { return $0.mismatches < $1.mismatches }
+            if abs($0.distance - $1.distance) > 0.0001 { return $0.distance < $1.distance }
+            return $0.index < $1.index
+        }.map(\.template)
+    }
+
+    /// Si un tramo es de los sacados del álbum.
+    public static func isFromAlbum(_ template: CollageTemplate) -> Bool {
+        CarouselFormat.allCases.contains { template.id.hasPrefix(prefix($0) + "album") }
+    }
+
+    /// Un tramo del álbum por su id, o `nil` si el id no es de esos.
+    static func albumTemplate(id: String) -> CollageTemplate? {
+        if let cached = albumCache.get(id) { return cached }
+        guard let format = CarouselFormat.allCases.first(where: { id.hasPrefix(prefix($0) + "album") }) else { return nil }
+        let rest = id.dropFirst((prefix(format) + "album").count)
+        guard let underscore = rest.firstIndex(of: "_"), let slides = Int(rest[..<underscore]),
+              albumSlideRange.contains(slides) else { return nil }
+        let entryID = String(rest[rest.index(after: underscore)...])
+        guard let entry = AlbumTemplates.entry(id: entryID) else { return nil }
+        return make(entry, format: format, slides: slides)
+    }
+
+    private static func make(_ entry: AlbumTemplates.Entry, format: CarouselFormat, slides: Int) -> CollageTemplate {
+        let id = prefix(format) + "album\(slides)_" + entry.id
+        if let cached = albumCache.get(id) { return cached }
+        let a = format.aspect
+        // Las casillas, pegadas unas a otras en 0-1 (la separación la pone el dibujo, como en las
+        // demás plantillas). Al estirarse al tramo cambian de forma, igual que en el pliego.
+        let cells = entry.node.cellRects(in: CGRect(x: 0, y: 0, width: 1, height: 1), gap: 0).map {
+            CollageCell(x: $0.rect.minX, y: $0.rect.minY, w: $0.rect.width, h: $0.rect.height)
+        }
+        let template = CollageTemplate(id: id, name: entry.name, photos: cells.count,
+                                       aspect: [a.width * slides, a.height], overlap: false, cells: cells, slides: slides)
+        albumCache.set(id, template)
+        return template
+    }
+
+    /// Los ya fabricados (los lienzos piden la plantilla de cada tramo muchas veces).
+    private static let albumCache = TemplateCache()
+}
+
+/// Caché sencilla con cerrojo, para poder usarla desde cualquier hilo.
+final class TemplateCache: @unchecked Sendable {
+    private var storage: [String: CollageTemplate] = [:]
+    private let lock = NSLock()
+
+    func get(_ id: String) -> CollageTemplate? {
+        lock.lock(); defer { lock.unlock() }
+        return storage[id]
+    }
+
+    func set(_ id: String, _ template: CollageTemplate) {
+        lock.lock(); defer { lock.unlock() }
+        storage[id] = template
     }
 }
 

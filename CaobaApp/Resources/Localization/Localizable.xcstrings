@@ -1,6 +1,96 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Diapositivas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slides"
+          }
+        }
+      }
+    },
+    "Dividir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split"
+          }
+        }
+      }
+    },
+    "Dividir tramo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split segment"
+          }
+        }
+      }
+    },
+    "Volver a la plantilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to the template"
+          }
+        }
+      }
+    },
+    "Parte el tramo en tramos más cortos: cada foto va al que cae y cada uno toma la plantilla que mejor le encaja" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Splits the segment into shorter ones: each photo goes to the one it falls in, and each takes the template that fits it best"
+          }
+        }
+      }
+    },
+    "Deshace lo movido con las guías: las casillas vuelven a las de la plantilla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undoes what was moved with the guides: the cells go back to the template's"
+          }
+        }
+      }
+    },
+    "Estás al día" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're up to date"
+          }
+        }
+      }
+    },
+    "No se pudo comprobar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't check"
+          }
+        }
+      }
+    },
+    "Buscar actualizaciones" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check for updates"
+          }
+        }
+      }
+    },
     "Portada y contraportada" : {
       "localizations" : {
         "en" : {

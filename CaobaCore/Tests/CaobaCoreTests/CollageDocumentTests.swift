@@ -344,5 +344,50 @@ final class CollageDocumentTests: XCTestCase {
         // Ya en la proporción: no cambia nada.
         XCTAssertEqual(doc.changeAspect(to: "9:16"), 0)
     }
-}
 
+    // MARK: - Dividir un tramo
+
+    func testSplitOptions() {
+        XCTAssertEqual(CollageDocument.splitOptions(slides: 2), [[1, 1]])
+        XCTAssertEqual(CollageDocument.splitOptions(slides: 3), [[1, 1, 1], [1, 2], [2, 1]].sorted { $0.lexicographicallyPrecedes($1) })
+        XCTAssertEqual(CollageDocument.splitOptions(slides: 1), [])
+    }
+
+    func testSplitSendsEachPhotoWhereItsCenterIs() throws {
+        // Un tramo de 3 diapositivas con 3 columnas iguales (una por diapositiva).
+        let template = try XCTUnwrap(CarouselTemplates.albumTemplates(for: .square, photos: 3, slides: 3)
+            .first { t in t.cells.allSatisfy { abs($0.w - 1.0 / 3) < 0.001 && $0.h > 0.99 } })
+        var doc = CollageDocument(carouselFormat: .square)
+        doc.insertCollage(template, at: 0)
+        doc.collages[0].photos = ["a", "b", "c"]
+        doc.collages[0].zoom = [1, 2, 1]
+        doc.collages[0].locked = true
+        let order = template.cells.enumerated().sorted { $0.element.x < $1.element.x }.map { doc.collages[0].photos[$0.offset]! }
+        XCTAssertTrue(doc.split(at: 0, into: [1, 2]) { _ in 1 })
+        XCTAssertEqual(doc.collages.count, 2)
+        XCTAssertEqual(doc.slideCount, 3)
+        XCTAssertEqual(doc.collages.map { $0.template?.slides }, [1, 2])
+        XCTAssertEqual(doc.collages[0].placedPhotos, [order[0]])
+        XCTAssertEqual(Set(doc.collages[1].placedPhotos), Set(order[1...]))
+        XCTAssertTrue(doc.collages.allSatisfy(\.locked))
+        // El zoom sigue a su foto.
+        let withZoom = doc.collages.flatMap { item in zip(item.photos, item.zoom).filter { $0.0 == "b" }.map(\.1) }
+        XCTAssertEqual(withZoom, [2])
+    }
+
+    func testSplitLeavesAnEmptyCellWhereThereAreNoPhotos() throws {
+        // Una sola foto en la primera diapositiva de un tramo de 2.
+        let template = try XCTUnwrap(CarouselTemplates.albumTemplates(for: .square, photos: 2, slides: 2)
+            .first { t in t.cells.allSatisfy { abs($0.w - 0.5) < 0.001 } })
+        var doc = CollageDocument(carouselFormat: .square)
+        doc.insertCollage(template, at: 0)
+        let left = template.cells.firstIndex { $0.x < 0.25 }!
+        doc.collages[0].photos[left] = "a"
+        XCTAssertTrue(doc.split(at: 0, into: [1, 1]) { _ in nil })
+        XCTAssertEqual(doc.collages.map(\.placedPhotos), [["a"], []])
+        XCTAssertEqual(doc.collages[1].photos, [nil])
+        // Un tramo de 1 diapositiva o unas partes que no suman no se dividen.
+        XCTAssertFalse(doc.split(at: 0, into: [1]) { _ in nil })
+        XCTAssertFalse(doc.split(at: 0, into: [1, 1]) { _ in nil })
+    }
+}

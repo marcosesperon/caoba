@@ -57,6 +57,24 @@ struct CollageEditorPanel: View {
                 }
             }
         }
+        .task {
+            // Para capturas: `--state collage.item=N` elige el collage (o tramo) N y
+            // `collage.templates=1` abre «Cambiar la plantilla / el tramo».
+            if let n = appState.launchState["collage.item"].flatMap(Int.init), document.collages.indices.contains(n - 1) {
+                collage.selectedItem = n - 1
+            }
+            // `collage.split=1+2` divide el tramo elegido así.
+            if let split = appState.launchState["collage.split"] {
+                let parts = split.split(separator: "+").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+                collage.splitCollage(at: collage.selectedItem, into: parts)
+            }
+            if appState.launchState["collage.templates"] != nil, document.collages.indices.contains(collage.selectedItem) {
+                try? await Task.sleep(for: .milliseconds(500))
+                let item = document.collages[collage.selectedItem]
+                templateFilters = TemplateFilterState(photos: item.photos.count, slides: document.isCarousel ? item.template?.slides ?? 1 : nil)
+                showTemplates = true
+            }
+        }
         // ← → cambian de collage.
         .background {
             Button("") { move(-1) }.keyboardShortcut(.leftArrow, modifiers: []).hidden()
@@ -69,17 +87,6 @@ struct CollageEditorPanel: View {
     static func options(for row: CollageRow, in document: CollageDocument) -> CollageOptions {
         guard let format = document.carouselFormat else { return document.settings.options }
         return CarouselPreviewOptions.make(document.settings.options, format: format, slides: row.template.slides ?? 1)
-    }
-
-    /// Las plantillas que se pueden poner en lugar de la del collage: en un carrusel, los tramos de
-    /// su formato que caben en lo que queda hasta 10 diapositivas.
-    private func templateChoices(for item: CollageItem) -> [CollageTemplate] {
-        guard let format = document.carouselFormat else {
-            return CollageTemplates.filter(photos: templateFilters.photos, aspectLabel: collage.fixedAspectLabel ?? templateFilters.aspect,
-                                           includeOverlap: collage.includesOverlap, type: templateFilters.type)
-        }
-        let free = Carousel.maxSlides - document.slideCount + (item.template?.slides ?? 1)
-        return CarouselTemplates.templates(for: format).filter { ($0.slides ?? 1) <= free }
     }
 
     private func move(_ step: Int) {
@@ -137,7 +144,12 @@ struct CollageEditorPanel: View {
                     Image(systemName: "rectangle.on.rectangle.angled").foregroundStyle(.secondary)
                         .caobaTip("Libre: «Componer» y «Aleatorio» no lo tocan; para volver, elige una plantilla")
                 }
-                Button { templateFilters = TemplateFilterState(photos: item.isFree ? nil : item.photos.count); showTemplates = true } label: {
+                Button {
+                    // De entrada, las de sus fotos (y, en un carrusel, sus diapositivas).
+                    templateFilters = TemplateFilterState(photos: item.isFree ? nil : item.photos.count,
+                                                          slides: document.isCarousel ? item.template?.slides ?? 1 : nil)
+                    showTemplates = true
+                } label: {
                     Label(document.isCarousel ? "Tramo…" : "Plantilla…", systemImage: "rectangle.3.group").labelStyle(.titleAndIcon)
                 }
                 .caobaTip(tip(document.isCarousel ? "Tramo…" : "Plantilla…", "Cambiarla: las fotos se quedan en orden; si la nueva tiene menos casillas, las últimas salen"))
@@ -223,6 +235,13 @@ struct CollageEditorPanel: View {
                 }
                 .help("Cada foto en un marco suelto que mueves y estiras a mano. «Componer» y «Aleatorio» ya no lo tocan; para volver, elige una plantilla.")
             }
+            if item.isAdjusted {
+                Button { collage.resetAdjustedCells(item: index) } label: { Label("Volver a la plantilla", systemImage: "arrow.uturn.backward") }
+                    .help("Deshace lo movido con las guías: las casillas vuelven a las de la plantilla")
+            }
+            CollageSplitMenu(document: document, item: item, index: index)
+                .menuStyle(.borderlessButton)
+                .fixedSize()
             Button { collage.resetFraming(item: index) } label: { Label("Centrar encuadres", systemImage: "viewfinder") }
                 .disabled(item.focus.allSatisfy { $0 == nil } && item.zoom.allSatisfy { $0 == 1 })
                 .help("Vuelve todas las fotos al encuadre automático y sin zoom")
@@ -238,12 +257,32 @@ struct CollageEditorPanel: View {
 
     /// Cambiar la plantilla (o el tramo); en un libre, volver a una.
     private func templatePanel(item: CollageItem, index: Int) -> some View {
+        CollageTemplatePanel(document: document, item: item, index: index, filters: $templateFilters)
+    }
+}
+
+/// «Cambiar la plantilla» (o «Cambiar el tramo»): los filtros y las plantillas que se pueden poner.
+/// Va en su propia vista para que la lista se rehaga al tocar los filtros dentro del popover.
+struct CollageTemplatePanel: View {
+    @Environment(AppState.self) private var appState
+    let document: CollageDocument
+    let item: CollageItem
+    let index: Int
+    @Binding var filters: TemplateFilterState
+
+    @Environment(\.collageWorkspace) private var embeddedCollage
+    private var collage: CollageWorkspace { embeddedCollage ?? appState.collage }
+    private var templateFilters: TemplateFilterState { filters }
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(document.isCarousel ? "Cambiar el tramo" : "Cambiar la plantilla").font(.headline)
             Text("Las fotos se quedan en orden; si la nueva tiene menos casillas, las últimas salen.")
                 .font(.caption).foregroundStyle(.secondary)
-            if !document.isCarousel {
-                TemplateFilters(filters: $templateFilters, showType: collage.includesOverlap, fixedAspect: collage.fixedAspectLabel)
+            if document.isCarousel {
+                CarouselTemplateFilters(filters: $filters, maxSlides: min(CarouselTemplates.albumSlideRange.upperBound, carouselFreeSlides(for: item)))
+            } else {
+                TemplateFilters(filters: $filters, showType: collage.includesOverlap, fixedAspect: collage.fixedAspectLabel)
             }
             TemplatePicker(templates: templateChoices(for: item),
                            selected: item.isFree ? [] : [item.templateID], markUnfittable: document.fitGap != nil) { template in
@@ -253,6 +292,29 @@ struct CollageEditorPanel: View {
         }
         .padding(14)
         .frame(width: 520)
+    }
+
+    /// Las plantillas que se pueden poner en lugar de la del collage: en un carrusel, los tramos de
+    /// su formato que caben en lo que queda hasta 10 diapositivas.
+    private func templateChoices(for item: CollageItem) -> [CollageTemplate] {
+        guard let format = document.carouselFormat else {
+            return CollageTemplates.filter(photos: templateFilters.photos, aspectLabel: collage.fixedAspectLabel ?? templateFilters.aspect,
+                                           includeOverlap: collage.includesOverlap, type: templateFilters.type)
+        }
+        // Las propias del carrusel y las del álbum, con los filtros y que quepan en lo que queda
+        // hasta 10 diapositivas; ordenadas por lo bien que encajan sus fotos.
+        let free = carouselFreeSlides(for: item)
+        let choices = CarouselTemplates.choices(for: format, photos: templateFilters.photos, slides: templateFilters.slides)
+            .filter { ($0.slides ?? 1) <= free }
+        let aspects = item.photos.map { $0.flatMap(collage.photoAspect) }
+        let own = choices.filter { !CarouselTemplates.isFromAlbum($0) }
+        let fromAlbum = choices.filter(CarouselTemplates.isFromAlbum)
+        return own + CarouselTemplates.sortedByFit(fromAlbum, aspects: aspects)
+    }
+
+    /// Diapositivas que puede ocupar el tramo: las suyas y las que quedan libres hasta 10.
+    private func carouselFreeSlides(for item: CollageItem) -> Int {
+        Carousel.maxSlides - document.slideCount + (item.template?.slides ?? 1)
     }
 }
 
@@ -265,9 +327,10 @@ struct CollageCellToolbar: View {
     let rect: CGRect
     /// Alto del lienzo, para no ponerla fuera.
     let canvasHeight: CGFloat
-    /// En un libre: el marco y qué hacer al pulsar «Encuadrar».
+    /// Qué hacer al pulsar «Encuadrar» (abrir el encuadre, como el doble clic).
+    let onFrame: () -> Void
+    /// En un libre: su marco (para marco y sombra, delante y detrás).
     var frame: CollageFreeFrame? = nil
-    var onFrame: (() -> Void)? = nil
 
     /// El del entorno si va dentro de un slideshow; si no, el del módulo Collage de la ventana.
     @Environment(\.collageWorkspace) private var embeddedCollage
@@ -276,23 +339,10 @@ struct CollageCellToolbar: View {
     var body: some View {
         // Encima de la casilla; si no cabe, debajo; y si tampoco, dentro de ella, arriba.
         let y = rect.minY > 34 ? rect.minY - 18 : (rect.maxY + 34 < canvasHeight ? rect.maxY + 18 : rect.minY + 22)
-        let zoom = collage.document.flatMap { doc in
-            doc.collages.indices.contains(ref.item) && doc.collages[ref.item].zoom.indices.contains(ref.cell) ? doc.collages[ref.item].zoom[ref.cell] : nil
-        } ?? 1
+        // Como en el álbum: «Encuadrar» abre el encuadre (rueda para ampliar); ya no hay − % +.
         HStack(spacing: 8) {
-            if let onFrame {
-                Button(action: onFrame) { Image(systemName: "crop") }
-                    .caobaTip(pillTip("Encuadrar", "Mueve y amplía la foto dentro de su marco (también con doble clic)"))
-            }
-            Button { collage.setZoom(zoom - 0.25, at: ref) } label: { Image(systemName: "minus.magnifyingglass") }
-                .disabled(zoom <= 1)
-                .caobaTip(pillTip("Alejar", "Menos zoom en la foto de la casilla"))
-            Text(verbatim: "\(Int((zoom * 100).rounded())) %")
-                .font(.system(size: 11, weight: .medium)).monospacedDigit()
-                .frame(minWidth: 34)
-            Button { collage.setZoom(zoom + 0.25, at: ref) } label: { Image(systemName: "plus.magnifyingglass") }
-                .disabled(zoom >= 4)
-                .caobaTip(pillTip("Acercar", "Más zoom en la foto de la casilla (también pellizcando)"))
+            Button(action: onFrame) { Image(systemName: "crop") }
+                .caobaTip(pillTip("Encuadrar", "Mueve y amplía la foto dentro de su casilla (también con doble clic)"))
             Button { collage.resetFraming(at: ref) } label: { Image(systemName: "viewfinder") }
                 .caobaTip(pillTip("Centrar", "Vuelve la foto al encuadre automático y sin zoom"))
             if let frame {
@@ -315,8 +365,8 @@ struct CollageCellToolbar: View {
 }
 
 /// El lienzo del collage en grande: cada casilla con su foto encuadrada, donde se sueltan fotos
-/// de la lista (`list:<foto>`) o de otra casilla (`cell:<collage>:<casilla>`). La casilla elegida
-/// se encuadra arrastrando la foto y se amplía pellizcando.
+/// de la lista (`list:<foto>`) o de otra casilla (`cell:<collage>:<casilla>`). Como en el álbum,
+/// doble clic (o «Encuadrar») abre el encuadre de la casilla; arrastrar una casilla la lleva a otra.
 struct CollageEditorCanvas: View {
     @Environment(AppState.self) private var appState
     let row: CollageRow
@@ -326,8 +376,15 @@ struct CollageEditorCanvas: View {
 
     @State private var hovered: Int?
     @State private var dropTarget: Int?
-    @State private var zoomStart: Double?
     @FocusState private var focused: Bool
+    /// Mientras se arrastra una guía: la plantilla como va quedando y la guía que se mueve.
+    @State private var draft: CollageTemplate?
+    @State private var activeGuide: CollageGuide?
+    @State private var hoveredGuide: String?
+    @State private var dragBase: CollageTemplate?
+    /// La casilla que se está encuadrando y cómo va quedando (se guarda al acabar).
+    @State private var framingCell: Int?
+    @State private var framingDraft: (focus: CGPoint, zoom: Double)?
 
     /// El del entorno si va dentro de un slideshow; si no, el del módulo Collage de la ventana.
     @Environment(\.collageWorkspace) private var embeddedCollage
@@ -338,7 +395,9 @@ struct CollageEditorCanvas: View {
     var body: some View {
         // El lienzo como lo dibuja el motor (con el título encima), a escala de la vista.
         let opts = options.scaled(toLongestSide: Self.side)
-        let base = row.template.canvasSize(longestSide: opts.longestSide)
+        // Mientras se arrastra una guía, las casillas como van quedando.
+        let template = draft ?? row.template
+        let base = template.canvasSize(longestSide: opts.longestSide)
         let titleH = CollageRenderer.titleHeight(for: base, title: opts.title)
         let canvas = PixelSize(width: base.width, height: base.height + Int(titleH))
         GeometryReader { geo in
@@ -346,8 +405,14 @@ struct CollageEditorCanvas: View {
             let size = CGSize(width: CGFloat(canvas.width) * scale, height: CGFloat(canvas.height) * scale)
             ZStack(alignment: .topLeading) {
                 Rectangle().fill(Color(cgColor: opts.background.fill))
-                ForEach(Array(row.template.cells.enumerated()), id: \.offset) { cell, shape in
+                ForEach(Array(template.cells.enumerated()), id: \.offset) { cell, shape in
                     cellView(cell, shape: shape, canvas: canvas, titleH: titleH, opts: opts, scale: scale)
+                }
+                // Las guías entre fotos, para arrastrarlas (como en el álbum). Se sacan de la
+                // plantilla de antes de empezar a arrastrar, para que no cambien bajo el ratón.
+                ForEach(framingCell == nil ? CollageGuides.guides(of: dragBase ?? row.template) : []) { guide in
+                    guideHandle(guide, base: dragBase ?? row.template, area: CGRect(x: 0, y: titleH * scale, width: size.width,
+                                                                                   height: size.height - titleH * scale))
                 }
                 // Un tramo de carrusel: dónde se corta cada diapositiva y su número en el carrusel.
                 if let slides = row.template.slides {
@@ -367,13 +432,59 @@ struct CollageEditorCanvas: View {
                     let polygon = shape.polygon.map { CollageRenderer.polygonInPixels($0, canvas: canvas, imageAreaTop: titleH, gap: opts.gap) }
                     let r = Self.pixelRect(shape, polygon: polygon, canvas: canvas, titleH: titleH, gap: opts.gap,
                                            edge: row.template.overlap ? opts.gap * 2 : nil)
-                    CollageCellToolbar(ref: CollageCellRef(item: index, cell: cell),
+                    if framingCell == nil {
+                        CollageCellToolbar(ref: CollageCellRef(item: index, cell: cell),
+                                           rect: CGRect(x: r.minX * scale, y: r.minY * scale, width: r.width * scale, height: r.height * scale),
+                                           canvasHeight: size.height, onFrame: { framingCell = cell })
+                            .frame(width: size.width, height: size.height, alignment: .topLeading)
+                    }
+                }
+            }
+            // El encuadre de la casilla, como en el álbum.
+            .overlay(alignment: .topLeading) {
+                if let cell = framingCell, row.template.cells.indices.contains(cell),
+                   item.photos.indices.contains(cell), let photo = item.photos[cell] {
+                    let shape = row.template.cells[cell]
+                    let polygon = shape.polygon.map { CollageRenderer.polygonInPixels($0, canvas: canvas, imageAreaTop: titleH, gap: opts.gap) }
+                    let r = Self.pixelRect(shape, polygon: polygon, canvas: canvas, titleH: titleH, gap: opts.gap,
+                                           edge: row.template.overlap ? opts.gap * 2 : nil)
+                    let ref = CollageCellRef(item: index, cell: cell)
+                    CellFramingOverlay(photo: collage.url(of: photo),
                                        rect: CGRect(x: r.minX * scale, y: r.minY * scale, width: r.width * scale, height: r.height * scale),
-                                       canvasHeight: size.height)
+                                       canvas: size, photoAspect: collage.photoAspect(photo) ?? 1.5,
+                                       focus: row.focusPoints.indices.contains(cell) ? (row.focusPoints[cell] ?? CGPoint(x: 0.5, y: 0.5)) : CGPoint(x: 0.5, y: 0.5),
+                                       zoom: item.zoom.indices.contains(cell) ? item.zoom[cell] : 1, maxZoom: CollageWorkspace.maxZoom,
+                                       onChange: { framingDraft = ($0, $1) },
+                                       onFinish: {
+                                           if let draft = framingDraft { collage.setFraming(focus: draft.focus, zoom: draft.zoom, at: ref) }
+                                           framingDraft = nil
+                                           framingCell = nil
+                                       },
+                                       onCancel: { framingDraft = nil; framingCell = nil })
                         .frame(width: size.width, height: size.height, alignment: .topLeading)
                 }
             }
             .position(x: geo.size.width / 2, y: geo.size.height / 2)
+        }
+        // El encuadre se cierra al cambiar de collage o de casilla.
+        .onChange(of: index) { framingCell = nil; framingDraft = nil }
+        .onChange(of: collage.selectedCell) { if collage.selectedCell != framingCell { framingCell = nil; framingDraft = nil } }
+        .task(id: index) {
+            // Para capturas: `--state collage.frame=N` abre el encuadre de la casilla N.
+            if let n = appState.launchState["collage.frame"].flatMap(Int.init), item.photos.indices.contains(n - 1), item.photos[n - 1] != nil {
+                try? await Task.sleep(for: .milliseconds(400))
+                collage.selectedCell = n - 1
+                framingCell = n - 1
+            }
+        }
+        .task(id: index) {
+            // Para capturas: `--state collage.guides=0.15` mueve la primera guía ese tanto (en
+            // partes del lienzo), como si se arrastrara.
+            guard let delta = appState.launchState["collage.guides"].flatMap(Double.init), delta != 0,
+                  let guide = CollageGuides.guides(of: row.template).first,
+                  let moved = CollageGuides.moving(guide, to: guide.position + delta, in: row.template) else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            collage.setAdjustedCells(moved.cells, item: index)
         }
         .focusable()
         .focused($focused)
@@ -383,6 +494,47 @@ struct CollageEditorCanvas: View {
             guard !collage.listFocused else { return }
             collage.removeSelectedPhoto()
         }
+    }
+
+    /// Una guía: invisible hasta pasar el ratón (o arrastrarla); se arrastra para cambiar el
+    /// tamaño de las casillas de los dos lados. `area` es la zona de las fotos en la vista.
+    private func guideHandle(_ guide: CollageGuide, base: CollageTemplate, area: CGRect) -> some View {
+        let vertical = guide.axis == .columns
+        let isActive = activeGuide?.id == guide.id
+        // La que se arrastra va donde está el ratón (la plantilla en curso ya la tiene ahí).
+        let position = isActive ? (draft.flatMap { CollageGuides.guides(of: $0).first { $0.id == guide.id }?.position } ?? guide.position) : guide.position
+        let length = (guide.span.upperBound - guide.span.lowerBound) * (vertical ? area.height : area.width)
+        // Para capturas, `--state collage.guides=…` las enseña todas.
+        let highlighted = isActive || hoveredGuide == guide.id || appState.launchState["collage.guides"] != nil
+        return Rectangle()
+            .fill(highlighted ? Color.accentColor : .clear)
+            .frame(width: vertical ? 2 : length, height: vertical ? length : 2)
+            .frame(width: vertical ? 10 : length, height: vertical ? length : 10)
+            .contentShape(Rectangle())
+            .onHover { inside in
+                hoveredGuide = inside ? guide.id : (hoveredGuide == guide.id ? nil : hoveredGuide)
+                if inside { (vertical ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push() } else { NSCursor.pop() }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { value in
+                        if activeGuide == nil {
+                            activeGuide = guide
+                            dragBase = base
+                        }
+                        let delta = vertical ? value.translation.width / max(area.width, 1) : value.translation.height / max(area.height, 1)
+                        draft = CollageGuides.moving(guide, to: guide.position + delta, in: dragBase ?? base)
+                    }
+                    .onEnded { _ in
+                        if let draft { collage.setAdjustedCells(draft.cells, item: index) }
+                        activeGuide = nil
+                        dragBase = nil
+                        draft = nil
+                    }
+            )
+            .position(x: vertical ? area.minX + position * area.width : area.minX + (guide.span.lowerBound + guide.span.upperBound) / 2 * area.width,
+                      y: vertical ? area.minY + (guide.span.lowerBound + guide.span.upperBound) / 2 * area.height : area.minY + position * area.height)
+            .help("Arrastra para cambiar el tamaño de las casillas")
     }
 
     /// Una casilla en su sitio, con su forma (rectángulo, círculo, polígono o girada).
@@ -415,13 +567,19 @@ struct CollageEditorCanvas: View {
             }
             .contentShape(clip)
             .onHover { inside in hovered = inside ? cell : (hovered == cell ? nil : hovered) }
+            .onTapGesture(count: 2) {
+                // Doble clic: encuadrar (como en el álbum).
+                guard photo != nil else { return }
+                collage.selectedCell = cell
+                framingCell = cell
+            }
             .onTapGesture {
                 collage.selectedCell = cell
                 collage.cellTapCount += 1
                 collage.listFocused = false
                 focused = true
             }
-            .modifier(CellDragModifier(enabled: photo != nil && !selected, payload: "cell:\(item.id.uuidString):\(cell)", url: photo.flatMap(collage.url(of:))))
+            .modifier(CellDragModifier(enabled: photo != nil && framingCell == nil, payload: "cell:\(item.id.uuidString):\(cell)", url: photo.flatMap(collage.url(of:))))
             .dropDestination(for: String.self) { items, _ in
                 guard let payload = items.first else { return false }
                 return handleDrop(payload, on: ref)
@@ -438,21 +596,14 @@ struct CollageEditorCanvas: View {
         return shape.isCircle ? CollageRenderer.squareInside(rect) : rect
     }
 
-    /// Lo de dentro de la casilla: la foto encuadrada (que se mueve si está elegida) o el hueco.
+    /// Lo de dentro de la casilla: la foto encuadrada o el hueco.
     @ViewBuilder
     private func content(cell: Int, photo: String?, size: CGSize, rotation: Double, selected: Bool) -> some View {
         if let photo, let url = collage.url(of: photo) {
-            let ref = CollageCellRef(item: index, cell: cell)
             let focus = row.focusPoints.indices.contains(cell) ? (row.focusPoints[cell] ?? CGPoint(x: 0.5, y: 0.5)) : CGPoint(x: 0.5, y: 0.5)
+            // Se encuadra en `CellFramingOverlay` (doble clic o «Encuadrar»), no aquí.
             CellPhotoView(url: url, focus: focus, size: size, zoom: item.zoom.indices.contains(cell) ? item.zoom[cell] : 1,
-                          onFocusChange: selected ? { collage.setFocus($0, at: ref) } : nil, rotation: rotation)
-                .simultaneousGesture(selected ? MagnifyGesture()
-                    .onChanged { value in
-                        let start = zoomStart ?? item.zoom[cell]
-                        zoomStart = start
-                        collage.setZoom(start * value.magnification, at: ref)
-                    }
-                    .onEnded { _ in zoomStart = nil } : nil)
+                          onFocusChange: nil, rotation: rotation)
         } else {
             ZStack {
                 Rectangle().fill(Color.secondary.opacity(0.22))

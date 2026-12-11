@@ -272,3 +272,31 @@ struct TemplateFilters: View {
         }
     }
 }
+
+/// Filtros de «Cambiar el tramo» en un carrusel: fotos y diapositivas («Todas» o un número).
+struct CarouselTemplateFilters: View {
+    @Binding var filters: TemplateFilterState
+    /// Hasta cuántas diapositivas se ofrecen (las que caben en el carrusel).
+    let maxSlides: Int
+
+    var body: some View {
+        HStack(spacing: 16) {
+            LabeledRow("Fotos") {
+                Picker("", selection: $filters.photos) {
+                    Text("Todas").tag(Int?.none)
+                    ForEach(Array(CarouselTemplates.albumPhotoRange), id: \.self) { Text("\($0)").tag(Int?.some($0)) }
+                }
+                .fixedSize()
+                .labelsHidden()
+            }
+            LabeledRow("Diapositivas") {
+                Picker("", selection: $filters.slides) {
+                    Text("Todas").tag(Int?.none)
+                    ForEach(1...max(1, maxSlides), id: \.self) { Text("\($0)").tag(Int?.some($0)) }
+                }
+                .fixedSize()
+                .labelsHidden()
+            }
+        }
+    }
+}

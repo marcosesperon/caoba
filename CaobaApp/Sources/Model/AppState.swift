@@ -626,6 +626,8 @@ final class AppState {
             app.showUpdateBanner = true
             if launchState["update.auto"] != nil { Updater.shared.update(to: latest) }
         }
+        // `--state update.check=1` hace lo mismo que pulsar la versión de la barra lateral.
+        if launchState["update.check"] != nil { Task { await app.checkForUpdatesNow() } }
         // Para capturar la banda y la hoja sin esperar a que exista una versión nueva ni a los 7 días.
         if let version = launchState["demo.update"] {
             app.availableUpdate = VersionCheck.Release(version: version, url: URL(string: "https://github.com/marcosesperon/caoba/releases/latest")!)

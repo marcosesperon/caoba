@@ -4,7 +4,7 @@ import CaobaCore
 /// El lienzo de un collage (o tramo) libre, como el pliego libre del álbum: cada foto en un marco
 /// suelto. Arrastrar un marco lo mueve y sus tiradores lo estiran, con imán a los bordes, al
 /// centro, a los otros marcos y a los cortes de las diapositivas (⌘ para no imantar). Doble clic
-/// encuadra la foto del marco (arrastrándola y pellizcando). Soltar una foto de la lista en un
+/// (o «Encuadrar») abre el encuadre de la foto del marco, como en el álbum (`CellFramingOverlay`). Soltar una foto de la lista en un
 /// hueco crea un marco; sobre un marco, cambia su foto. Borrar quita el marco elegido.
 struct CollageFreeCanvas: View {
     @Environment(AppState.self) private var appState
@@ -15,11 +15,12 @@ struct CollageFreeCanvas: View {
 
     /// Marco cuya foto se está encuadrando (doble clic); mientras, el marco no se mueve.
     @State private var framing: Int?
+    /// Cómo va quedando el encuadre (se guarda al acabar).
+    @State private var framingDraft: (focus: CGPoint, zoom: Double)?
     /// Al empezar a mover o estirar: qué marco y dónde estaba.
     @State private var dragStart: (frame: Int, rect: CGRect)?
     @State private var snapLines = CollageFreeSnap.Lines()
     @State private var dropTarget: Int?
-    @State private var zoomStart: Double?
     @FocusState private var focused: Bool
 
     /// El del entorno si va dentro de un slideshow; si no, el del módulo Collage de la ventana.
@@ -86,10 +87,27 @@ struct CollageFreeCanvas: View {
             .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
             // La pastilla del marco elegido (mientras no se mueve ni se estira).
             .overlay(alignment: .topLeading) {
-                if let cell = collage.selectedCell, frames.indices.contains(cell), dragStart == nil {
+                if let cell = collage.selectedCell, frames.indices.contains(cell), dragStart == nil, framing == nil {
                     CollageCellToolbar(ref: CollageCellRef(item: index, cell: cell), rect: g.rect(frames[cell].rect),
-                                       canvasHeight: size.height, frame: frames[cell],
-                                       onFrame: { framing = framing == cell ? nil : cell })
+                                       canvasHeight: size.height, onFrame: { framing = cell }, frame: frames[cell])
+                        .frame(width: size.width, height: size.height, alignment: .topLeading)
+                }
+            }
+            // El encuadre de la foto del marco, como en el álbum.
+            .overlay(alignment: .topLeading) {
+                if let cell = framing, frames.indices.contains(cell), item.photos.indices.contains(cell), let photo = item.photos[cell] {
+                    let ref = CollageCellRef(item: index, cell: cell)
+                    CellFramingOverlay(photo: collage.url(of: photo), rect: g.rect(frames[cell].rect), canvas: size,
+                                       photoAspect: collage.photoAspect(photo) ?? 1.5,
+                                       focus: row.focusPoints.indices.contains(cell) ? (row.focusPoints[cell] ?? CGPoint(x: 0.5, y: 0.5)) : CGPoint(x: 0.5, y: 0.5),
+                                       zoom: item.zoom.indices.contains(cell) ? item.zoom[cell] : 1, maxZoom: CollageWorkspace.maxZoom,
+                                       onChange: { framingDraft = ($0, $1) },
+                                       onFinish: {
+                                           if let draft = framingDraft { collage.setFraming(focus: draft.focus, zoom: draft.zoom, at: ref) }
+                                           framingDraft = nil
+                                           framing = nil
+                                       },
+                                       onCancel: { framingDraft = nil; framing = nil })
                         .frame(width: size.width, height: size.height, alignment: .topLeading)
                 }
             }
@@ -103,7 +121,7 @@ struct CollageFreeCanvas: View {
             guard !collage.listFocused else { return }
             collage.removeSelectedFrame()
         }
-        .onChange(of: collage.selectedCell) { if collage.selectedCell != framing { framing = nil } }
+        .onChange(of: collage.selectedCell) { if collage.selectedCell != framing { framing = nil; framingDraft = nil } }
     }
 
     // MARK: - Marcos
@@ -113,7 +131,7 @@ struct CollageFreeCanvas: View {
         let photo = item.photos.indices.contains(cell) ? item.photos[cell] : nil
         let ref = CollageCellRef(item: index, cell: cell)
         let isFraming = framing == cell
-        return content(cell: cell, photo: photo, size: rect.size, framing: isFraming, ref: ref)
+        return content(cell: cell, photo: photo, size: rect.size)
             .frame(width: max(1, rect.width), height: max(1, rect.height))
             .clipped()
             // Marco blanco (si lo lleva) y, con «Sombra en las fotos», sombra (como lo dibuja el motor).
@@ -125,8 +143,9 @@ struct CollageFreeCanvas: View {
             }
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {
+                guard photo != nil else { return }
                 collage.selectedCell = cell
-                framing = isFraming ? nil : cell
+                framing = cell
             }
             .onTapGesture {
                 select(cell)
@@ -142,20 +161,13 @@ struct CollageFreeCanvas: View {
                     y: rect.minY - (frame.framed ? max(2, min(rect.width, rect.height) * 0.02) : 0))
     }
 
-    /// La foto del marco: se encuadra (arrastrar y pellizcar) solo con doble clic.
+    /// La foto del marco (se encuadra en `CellFramingOverlay`, con doble clic o «Encuadrar»).
     @ViewBuilder
-    private func content(cell: Int, photo: String?, size: CGSize, framing: Bool, ref: CollageCellRef) -> some View {
+    private func content(cell: Int, photo: String?, size: CGSize) -> some View {
         if let photo, let url = collage.url(of: photo) {
             let focus = row.focusPoints.indices.contains(cell) ? (row.focusPoints[cell] ?? CGPoint(x: 0.5, y: 0.5)) : CGPoint(x: 0.5, y: 0.5)
             CellPhotoView(url: url, focus: focus, size: size, zoom: item.zoom.indices.contains(cell) ? item.zoom[cell] : 1,
-                          onFocusChange: framing ? { collage.setFocus($0, at: ref) } : nil)
-                .simultaneousGesture(framing ? MagnifyGesture()
-                    .onChanged { value in
-                        let start = zoomStart ?? item.zoom[cell]
-                        zoomStart = start
-                        collage.setZoom(start * value.magnification, at: ref)
-                    }
-                    .onEnded { _ in zoomStart = nil } : nil)
+                          onFocusChange: nil)
         } else {
             ZStack {
                 Rectangle().fill(Color.secondary.opacity(0.22))

@@ -229,6 +229,43 @@ final class AppModel {
         showUpdateBanner = true
     }
 
+    /// Cómo va la búsqueda que se lanza al pulsar la versión de la barra lateral.
+    enum UpdateCheckStatus: Equatable {
+        case idle, checking, upToDate, failed
+    }
+    var updateCheck: UpdateCheckStatus = .idle
+    private var updateCheckReset: Task<Void, Never>?
+
+    /// Buscar a mano (al pulsar la versión): como al arrancar, pero diciendo algo también si no
+    /// hay nada nuevo o no se pudo preguntar. Con versión nueva vuelve a salir la banda aunque se
+    /// hubiera cerrado con la ×.
+    func checkForUpdatesNow() async {
+        guard updateCheck != .checking else { return }
+        updateCheckReset?.cancel()
+        updateCheck = .checking
+        guard let latest = await VersionCheck.fetchLatest() else {
+            showUpdateCheckResult(.failed)
+            return
+        }
+        if VersionCheck.isNewer(latest.version, than: CaobaCoreInfo.version) {
+            availableUpdate = latest
+            showUpdateBanner = true
+            updateCheck = .idle
+        } else {
+            showUpdateCheckResult(.upToDate)
+        }
+    }
+
+    /// El aviso junto a la versión, que se va solo a los pocos segundos.
+    private func showUpdateCheckResult(_ status: UpdateCheckStatus) {
+        updateCheck = status
+        updateCheckReset = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self?.updateCheck = .idle
+        }
+    }
+
     /// La × solo oculta la banda hasta cerrar la app: en el siguiente arranque
     /// vuelve a salir mientras siga habiendo una versión más nueva.
     func dismissUpdateBanner() {

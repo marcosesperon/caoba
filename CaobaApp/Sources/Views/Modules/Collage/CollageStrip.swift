@@ -147,6 +147,7 @@ struct CollageStrip: View {
             }
             .contextMenu {
                 Button(item.locked ? "Quitar candado" : "Poner candado") { collage.setLocked(!item.locked, item: index) }
+                CollageSplitMenu(document: document, item: item, index: index)
                 if !document.isCarousel {
                     Button("Generar solo este") { collage.generate(only: index) }
                         .disabled(item.placedPhotos.isEmpty || appState.jobRunner.isBusy)
@@ -224,5 +225,30 @@ struct CollageStrip: View {
         }
         .padding(14)
         .frame(width: 520)
+    }
+}
+
+/// «Dividir» un tramo de varias diapositivas: un submenú con las formas de partirlo («1 + 2»…).
+/// No sale en un collage ni en un tramo de una diapositiva.
+struct CollageSplitMenu: View {
+    @Environment(AppState.self) private var appState
+    let document: CollageDocument
+    let item: CollageItem
+    let index: Int
+
+    @Environment(\.collageWorkspace) private var embeddedCollage
+    private var collage: CollageWorkspace { embeddedCollage ?? appState.collage }
+
+    var body: some View {
+        if document.isCarousel, let slides = item.template?.slides, slides > 1 {
+            Menu {
+                ForEach(CollageDocument.splitOptions(slides: slides), id: \.self) { parts in
+                    Button(CollageWorkspace.splitLabel(parts)) { collage.splitCollage(at: index, into: parts) }
+                }
+            } label: {
+                Label("Dividir", systemImage: "rectangle.split.3x1")
+            }
+            .help("Parte el tramo en tramos más cortos: cada foto va al que cae y cada uno toma la plantilla que mejor le encaja")
+        }
     }
 }
