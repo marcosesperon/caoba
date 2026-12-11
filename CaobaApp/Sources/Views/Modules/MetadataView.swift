@@ -52,17 +52,15 @@ struct MetadataView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            HSplitView {
-                VStack(alignment: .leading, spacing: 8) {
-                    ModuleTitle(title: "Metadatos")
-                    // Lista compartida: las casillas definen "todas las marcadas"; el clic elige la ficha.
-                    FileListView(selection: $selected, markedNames: Set(edits.keys.map(\.lastPathComponent)))
-                }
-                // Lista de 380 (su cabecera con «Orden» y «Orientación», con los bordes del bloque, mide
-                // unos 376) y ficha de 340 como mínimo: con la ventana al mínimo hay unos 726 y, si no
-                // caben, todo se desborda y se corta por los dos lados.
-                .frame(minWidth: 380, idealWidth: 380)
-
+            HStack {
+                ModuleTitle(title: "Metadatos")
+                Spacer()
+            }
+            // La lista a la izquierda (ancho de partida común, `PhotoListSplit`) y la ficha a la derecha.
+            PhotoListSplit {
+                // Lista compartida: el check dice qué fotos están marcadas; pulsar elige la ficha.
+                FileListView(selection: $selected, markedNames: Set(edits.keys.map(\.lastPathComponent)))
+            } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         if let selected, let current {
@@ -134,9 +132,7 @@ struct MetadataView: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    .padding(.leading, 8)
                 }
-                .frame(minWidth: 340)
             }
             // Los metadatos se escriben en su sitio: la barra lleva solo las acciones.
             DestinationBar(kind: .none) {

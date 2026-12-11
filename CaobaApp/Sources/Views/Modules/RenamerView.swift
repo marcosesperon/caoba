@@ -33,16 +33,20 @@ struct RenamerView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            HSplitView {
+            HStack {
+                ModuleTitle(title: "Renombrador")
+                Spacer()
+                PresetBar(module: .renamer, current: settings, defaults: RenamerSettings()) { preset in
+                    settings = preset
+                    mode = .pattern
+                }
+            }
+            // Dos columnas: la lista de fotos a la izquierda (como en todos los módulos) y, a la
+            // derecha, los ajustes arriba y la vista previa de los nombres debajo.
+            PhotoListSplit {
+                FileListView()
+            } content: {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        ModuleTitle(title: "Renombrador")
-                        Spacer()
-                        PresetBar(module: .renamer, current: settings, defaults: RenamerSettings()) { preset in
-                            settings = preset
-                            mode = .pattern
-                        }
-                    }
                     LabeledRow("Modo") {
                         Picker("", selection: $mode) {
                             ForEach(Mode.allCases) { Text($0.title).tag($0) }
@@ -50,60 +54,9 @@ struct RenamerView: View {
                         .labelsHidden()
                         .frame(maxWidth: 260, alignment: .leading)
                     }
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
-                            switch mode {
-                            case .pattern:
-                                OptionGroup(title: "Patrón") {
-                                    TextField("Patrón", text: $settings.pattern)
-                                    Text("Variables: {nombre} {n} {camara} {objetivo} {ancho} {alto} {orientacion}, fecha {YYYY} {MM} {DD} {hh} {mm} {ss} y de la sesión {sesion} {fecha_sesion}")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                    if needsMissingSession {
-                                        Label("Estas fotos no son de una sesión: {sesion} y {fecha_sesion} no tienen valor. Quítalas del patrón o elige una carpeta de una sesión.", systemImage: "exclamationmark.triangle")
-                                            .font(.callout).foregroundStyle(.orange)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                    }
-                                    LabeledRow("Ordenar por") {
-                                        Picker("", selection: $settings.sortBy) {
-                                            Text("Nombre").tag(SortMode.name)
-                                            Text("Fecha de captura").tag(SortMode.date)
-                                        }
-                                        .labelsHidden()
-                                    }
-                                    LabeledRow("Dígitos") { Stepper("\(settings.digits == 0 ? String(localized: "auto") : String(settings.digits))", value: $settings.digits, in: 0...8).fixedSize() }
-                                    LabeledRow("Empezar en") { Stepper("\(settings.start)", value: $settings.start, in: 0...100_000).fixedSize() }
-                                    LabeledRow("Mayúsculas") {
-                                        Picker("", selection: $settings.textCase) {
-                                            Text("Sin cambios").tag(TextCase.none)
-                                            Text("minúsculas").tag(TextCase.lowercase)
-                                            Text("MAYÚSCULAS").tag(TextCase.uppercase)
-                                            Text("Capitalizar").tag(TextCase.capitalize)
-                                        }
-                                        .labelsHidden()
-                                    }
-                                    Toggle("Quitar acentos", isOn: $settings.sanitize.removeAccents)
-                                    Toggle("Espacios → guion bajo", isOn: $settings.sanitize.removeSpaces)
-                                    Toggle("Quitar caracteres especiales", isOn: $settings.sanitize.removeSpecialCharacters)
-                                }
-                            case .autofix:
-                                OptionGroup(title: "Corregir numeración") {
-                                    Text("Detecta secuencias como Foto-1, Foto-2… Foto-100 y rellena con ceros: Foto-001, Foto-002…")
-                                        .font(.callout).foregroundStyle(.secondary)
-                                }
-                            case .searchReplace:
-                                OptionGroup(title: "Buscar y reemplazar") {
-                                    TextField("Buscar", text: $search)
-                                    TextField("Reemplazar por", text: $replace)
-                                }
-                            case .prefixSuffix:
-                                OptionGroup(title: "Prefijo y sufijo") {
-                                    TextField("Prefijo", text: $prefix)
-                                    TextField("Sufijo", text: $suffix)
-                                }
-                            }
-                        }
-                    }
-                    Spacer()
+                    // Los ajustes con su alto justo; la vista previa de abajo se queda el resto.
+                    modeSettings
+                        .fixedSize(horizontal: false, vertical: true)
                     if let lastOperation {
                         HStack {
                             Image(systemName: "arrow.uturn.backward.circle").foregroundStyle(.secondary)
@@ -114,26 +67,9 @@ struct RenamerView: View {
                         }
                         .caobaPanel(padding: 8)
                     }
+                    namesPreview
+                        .frame(minHeight: 160, maxHeight: .infinity)
                 }
-                .padding(.trailing, 8)
-                .frame(minWidth: 340, idealWidth: 400)
-
-                VStack(spacing: 8) {
-                    Table(plan) {
-                        TableColumn("Original") { Text($0.oldName) }
-                        TableColumn("Nuevo nombre") { Text($0.newName) }
-                    }
-                    // Sin el fondo propio de la tabla, para que se vea el del bloque.
-                    .scrollContentBackground(.hidden)
-                    .overlay {
-                        if plan.isEmpty {
-                            ContentUnavailableView("Sin cambios", systemImage: "pencil.slash", description: Text("Ajusta las opciones para ver la vista previa."))
-                        }
-                    }
-                    .caobaPanel(padding: 4)
-                    FileListView().frame(minHeight: 160)
-                }
-                .frame(minWidth: 360)
             }
             DestinationBar(kind: .folder) {
                 Text("\(plan.count) cambios").font(.callout).foregroundStyle(.secondary)
@@ -235,6 +171,77 @@ struct RenamerView: View {
     }
 
     /// Deshace la última operación en sitio registrada en la carpeta.
+    /// La vista previa: cada nombre de ahora con el nuevo.
+    private var namesPreview: some View {
+        Table(plan) {
+            TableColumn("Original") { Text($0.oldName) }
+            TableColumn("Nuevo nombre") { Text($0.newName) }
+        }
+        // Sin el fondo propio de la tabla, para que se vea el del bloque.
+        .scrollContentBackground(.hidden)
+        .overlay {
+            if plan.isEmpty {
+                ContentUnavailableView("Sin cambios", systemImage: "pencil.slash", description: Text("Ajusta las opciones para ver la vista previa."))
+            }
+        }
+        .caobaPanel(padding: 4)
+    }
+
+    /// Los ajustes del modo elegido (encima de la vista previa de nombres).
+    private var modeSettings: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            switch mode {
+            case .pattern:
+                OptionGroup(title: "Patrón") {
+                    TextField("Patrón", text: $settings.pattern)
+                    Text("Variables: {nombre} {n} {camara} {objetivo} {ancho} {alto} {orientacion}, fecha {YYYY} {MM} {DD} {hh} {mm} {ss} y de la sesión {sesion} {fecha_sesion}")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if needsMissingSession {
+                        Label("Estas fotos no son de una sesión: {sesion} y {fecha_sesion} no tienen valor. Quítalas del patrón o elige una carpeta de una sesión.", systemImage: "exclamationmark.triangle")
+                            .font(.callout).foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    LabeledRow("Ordenar por") {
+                        Picker("", selection: $settings.sortBy) {
+                            Text("Nombre").tag(SortMode.name)
+                            Text("Fecha de captura").tag(SortMode.date)
+                        }
+                        .labelsHidden()
+                    }
+                    LabeledRow("Dígitos") { Stepper("\(settings.digits == 0 ? String(localized: "auto") : String(settings.digits))", value: $settings.digits, in: 0...8).fixedSize() }
+                    LabeledRow("Empezar en") { Stepper("\(settings.start)", value: $settings.start, in: 0...100_000).fixedSize() }
+                    LabeledRow("Mayúsculas") {
+                        Picker("", selection: $settings.textCase) {
+                            Text("Sin cambios").tag(TextCase.none)
+                            Text("minúsculas").tag(TextCase.lowercase)
+                            Text("MAYÚSCULAS").tag(TextCase.uppercase)
+                            Text("Capitalizar").tag(TextCase.capitalize)
+                        }
+                        .labelsHidden()
+                    }
+                    Toggle("Quitar acentos", isOn: $settings.sanitize.removeAccents)
+                    Toggle("Espacios → guion bajo", isOn: $settings.sanitize.removeSpaces)
+                    Toggle("Quitar caracteres especiales", isOn: $settings.sanitize.removeSpecialCharacters)
+                }
+            case .autofix:
+                OptionGroup(title: "Corregir numeración") {
+                    Text("Detecta secuencias como Foto-1, Foto-2… Foto-100 y rellena con ceros: Foto-001, Foto-002…")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+            case .searchReplace:
+                OptionGroup(title: "Buscar y reemplazar") {
+                    TextField("Buscar", text: $search)
+                    TextField("Reemplazar por", text: $replace)
+                }
+            case .prefixSuffix:
+                OptionGroup(title: "Prefijo y sufijo") {
+                    TextField("Prefijo", text: $prefix)
+                    TextField("Sufijo", text: $suffix)
+                }
+            }
+        }
+    }
+
     private func undo() {
         guard let folder = appState.sourceFolder else { return }
         appState.jobRunner.run(openURL: folder) { progress in

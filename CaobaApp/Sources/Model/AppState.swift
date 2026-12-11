@@ -96,12 +96,15 @@ final class AppState {
     let collage = CollageWorkspace()
     /// Slideshows con nombre de la sesión y el que está abierto (como el álbum).
     let slideshow = SlideshowWorkspace()
+    /// La lista de fotos del Contact Sheet de la carpeta (guardada en su `.caoba`).
+    let contactSheet = ContactSheetWorkspace()
 
     init(app: AppModel) {
         self.app = app
         album.window = self
         collage.window = self
         slideshow.window = self
+        contactSheet.window = self
         jobRunner.onFinish = { [weak self] outcome, quiet in self?.jobFinished(outcome, quiet: quiet) }
     }
 
@@ -247,7 +250,7 @@ final class AppState {
     }
 
     func rescan() async {
-        guard let folder = sourceFolder else { files = []; album.folderChanged(); collage.folderChanged(); slideshow.folderChanged(); return }
+        guard let folder = sourceFolder else { files = []; album.folderChanged(); collage.folderChanged(); slideshow.folderChanged(); contactSheet.folderChanged(); return }
         isScanning = true
         defer {
             isScanning = false
@@ -255,6 +258,7 @@ final class AppState {
             album.folderChanged()
             collage.folderChanged()
             slideshow.folderChanged()
+            contactSheet.folderChanged()
         }
         let scanner = FolderScanner()
         knownNames = Set((try? scanner.listImageURLs(in: folder))?.map(\.lastPathComponent) ?? [])
@@ -370,6 +374,7 @@ final class AppState {
         CaobaConfig.resetSettings(in: folder)
         hasFolderConfig = false
         configResetToken += 1
+        contactSheet.configReset()
         // También el orden manual: las fotos vuelven a ir por nombre o fecha.
         if isManualOrder {
             isManualOrder = false

@@ -110,6 +110,15 @@ struct PhotoListTexts {
         copyHelp: "Se copian a la carpeta del slideshow: siguen ahí aunque desconectes el disco de origen.",
         launchPickKey: "slideshow.listpick")
 
+    @MainActor static let contactSheet = PhotoListTexts(
+        title: "Fotos de la hoja",
+        count: { L("\($0) de \($1) en la hoja · \($2)") },
+        hint: "Pulsa una foto para meterla en la hoja o marcarla en ella; arrástrala a la hoja para ponerla en un sitio concreto",
+        include: "Meter en la hoja", exclude: "Quitar de la hoja",
+        viewerToggle: "En la hoja", loadInclude: "Meterlas también en la hoja",
+        copyHelp: "Las fotos de fuera se enlazan: si desconectas el disco de origen, dejarán de verse.",
+        launchPickKey: "contactsheet.listpick")
+
     @MainActor static let carousel = PhotoListTexts(
         title: "Fotos del carrusel",
         count: { L("\($0) de \($1) en el carrusel · \($2)") },
@@ -130,8 +139,6 @@ struct PhotoListPanel<Model: PhotoListModel & Observable>: View {
     let texts: PhotoListTexts
     /// Foto abierta en grande (con la lupa de la esquina de la miniatura).
     @State private var viewerTarget: PhotoViewerTarget?
-    /// Miniatura con el ratón encima, para enseñar la lupa.
-    @State private var hovered: String?
     /// Tamaño de las miniaturas (pt), con el control de abajo. Se recuerda (el mismo en los dos módulos).
     @AppStorage("album.thumbSize") private var thumbSize = 70.0
     static var thumbSizes: ClosedRange<Double> { 50.0...300.0 }
@@ -322,53 +329,12 @@ struct PhotoListPanel<Model: PhotoListModel & Observable>: View {
         }
     }
 
-    /// Una miniatura con sus marcas: el check verde (arriba a la derecha) dice que está en uso y la
-    /// lupa (con el ratón encima) abre el visor. Detrás, fondo rojo si no está en uso; con un borde
-    /// del color de la app si es la de la casilla seleccionada.
+    /// Una miniatura con sus marcas (`PhotoTile`): check verde si está en uso, fondo rojo si no,
+    /// borde si es la de la casilla seleccionada y lupa para el visor.
     private func thumbnail(_ name: String, url: URL?, chosen: Bool, selected: Bool, viewerIndex: Int?) -> some View {
-        let missing = model.missingPhotos.contains(name)
-        return ThumbnailView(url: url ?? folderURL(name), maxPixelSize: thumbSize > 180 ? 640 : (thumbSize > 100 ? 400 : 200), displaySize: thumbSize)
-            .overlay {
-                // El fichero no está (disco desconectado, fichero movido…).
-                if missing {
-                    Image(systemName: "questionmark.folder.fill")
-                        .font(.system(size: 18))
-                        .foregroundStyle(.white, .red)
-                        .help(L("No se encuentra el fichero: \(name)"))
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                // Solo indica que está en uso (verde); las de fuera no llevan nada. No se pulsa.
-                if chosen {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.white, Color.green)
-                        .shadow(radius: 1)
-                        .padding(3)
-                        .allowsHitTesting(false)
-                }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if hovered == name, let viewerIndex {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(5)
-                        .background(.black.opacity(0.55), in: Circle())
-                        .contentShape(Circle())
-                        .onTapGesture { viewerTarget = PhotoViewerTarget(index: viewerIndex) }
-                        .help("Ver en grande")
-                        .padding(3)
-                }
-            }
-            .onHover { inside in hovered = inside ? name : (hovered == name ? nil : hovered) }
-            .padding(2)
-            .background(RoundedRectangle(cornerRadius: 5).fill(chosen ? Color.clear : Color.red.opacity(0.45)))
-            .overlay {
-                // La de la casilla seleccionada: borde del color de la app.
-                if selected {
-                    RoundedRectangle(cornerRadius: 5).strokeBorder(Color.accentColor, lineWidth: 3)
-                }
-            }
+        PhotoTile(url: url ?? folderURL(name), size: thumbSize, chosen: chosen, selected: selected,
+                  missing: model.missingPhotos.contains(name), missingHelp: L("No se encuentra el fichero: \(name)"),
+                  onViewer: viewerIndex.map { index in { viewerTarget = PhotoViewerTarget(index: index) } })
             .contentShape(Rectangle())
             .onTapGesture { pick(name) }
             .contextMenu {

@@ -1,6 +1,266 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    "Arrastra para cambiar el ancho de la lista; doble clic para dejarlo como al principio" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag to change the list width; double-click to reset it"
+          }
+        }
+      }
+    },
+    "%lld de %lld marcadas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld selected"
+          }
+        }
+      }
+    },
+    "Pulsa una foto para marcarla o desmarcarla; arrástrala sobre otra para cambiar el orden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click a photo to select or deselect it; drag it onto another to change the order"
+          }
+        }
+      }
+    },
+    "Pulsa una foto para ver su ficha; el círculo de arriba la marca o desmarca. Arrástrala sobre otra para cambiar el orden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click a photo to see its details; the circle at the top selects or deselects it. Drag it onto another to change the order"
+          }
+        }
+      }
+    },
+    "Orden manual (arrastrando)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manual order (dragging)"
+          }
+        }
+      }
+    },
+    "Cómo se ordena la lista: por nombre o por fecha de disparo; arrastrando, a mano" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How the list is sorted: by name or capture date; drag to sort by hand"
+          }
+        }
+      }
+    },
+    "Qué fotos se ven: todas, solo las horizontales o solo las verticales" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which photos are shown: all, only landscape or only portrait"
+          }
+        }
+      }
+    },
+    "Quitar de la selección" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from selection"
+          }
+        }
+      }
+    },
+    "Incluir en la selección" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to selection"
+          }
+        }
+      }
+    },
+    "Mover la foto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move photo"
+          }
+        }
+      }
+    },
+    "Cambiar de sitio" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swap places"
+          }
+        }
+      }
+    },
+    "Reemplazar la foto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace photo"
+          }
+        }
+      }
+    },
+    "Cargar fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load photos"
+          }
+        }
+      }
+    },
+    "Fotos de la hoja" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sheet photos"
+          }
+        }
+      }
+    },
+    "%lld de %lld en la hoja · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld in the sheet · %@"
+          }
+        }
+      }
+    },
+    "Pulsa una foto para meterla en la hoja o marcarla en ella; arrástrala a la hoja para ponerla en un sitio concreto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click a photo to add it to the sheet or mark it there; drag it onto the sheet to put it in a specific spot"
+          }
+        }
+      }
+    },
+    "Meter en la hoja" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to sheet"
+          }
+        }
+      }
+    },
+    "Quitar de la hoja" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from sheet"
+          }
+        }
+      }
+    },
+    "En la hoja" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the sheet"
+          }
+        }
+      }
+    },
+    "Meterlas también en la hoja" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also add them to the sheet"
+          }
+        }
+      }
+    },
+    "Las fotos de fuera se enlazan: si desconectas el disco de origen, dejarán de verse." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos from elsewhere are linked: if you disconnect the source disk, they will no longer show."
+          }
+        }
+      }
+    },
+    "Hoja vacía" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empty sheet"
+          }
+        }
+      }
+    },
+    "Pulsa fotos de la lista para meterlas en la hoja, o arrástralas aquí." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click photos in the list to add them to the sheet, or drag them here."
+          }
+        }
+      }
+    },
+    "La hoja es demasiado grande" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sheet is too large"
+          }
+        }
+      }
+    },
+    "Pasa de %lld px. Baja la miniatura, cambia las columnas o saca fotos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It exceeds %lld px. Lower the thumbnail size, change the columns or remove photos."
+          }
+        }
+      }
+    },
+    "No se puede guardar la lista del Contact Sheet: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Contact Sheet list can't be saved: %@"
+          }
+        }
+      }
+    },
     "Comprobar tarjeta" : {
       "localizations" : {
         "en" : {

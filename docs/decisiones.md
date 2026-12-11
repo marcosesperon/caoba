@@ -8987,3 +8987,106 @@ Pendiente de comprobar a mano: soltar fotos y arrastrar entre casillas, encuadre
    - Ver la web en el navegador (con el scroll y el escenario de la derecha): no se ha podido mirar aquí; el HTML está bien formado y todas las capturas existen.
    - En la captura de Comprobar tarjeta, como lector sale «r6.sparseimage» (es una imagen de disco).
    - Después se devolvieron las preferencias, `Slideshows`, `Collages`, `ALBUMES` y el historial de Comprobar tarjeta, y se borraron las imágenes de prueba.
+
+## 2026-12-10 — Contact Sheet con la lista de fotos de los demás módulos
+
+1. **La petición tal como se ha entendido** — confirmada por el usuario («si»).
+   Contact Sheet pasa a tener la misma lista de fotos que Álbum, Collage y Slideshow, y una previsualización de la hoja en la que se monta:
+   - **Tres columnas**: a la izquierda la lista de fotos (`PhotoListPanel`, con sus textos propios), en el centro la hoja y a la derecha los ajustes de ahora con scroll. Arriba, título del módulo y preset; abajo, destino y «Generar», como hasta ahora.
+   - **La lista** es la de los demás: miniaturas con check verde si entran en la hoja y fondo rojo si no, tamaño de miniatura abajo, lupa, «Todas / Ninguna», cargar una etiqueta de Finder o una carpeta, arrastrar fotos desde Finder (las de fuera de la carpeta se enlazan, sin preguntar si copiarlas), volver a las fotos de la carpeta y vaciar. Pulsar una foto fuera de la hoja la mete; pulsar una que ya está marca su posición en la hoja. Borrar o clic derecho la sacan.
+   - **La hoja** se dibuja como saldrá: las posiciones del motor (rejilla o masonry, recorte), título, nombres o numeración, fondo, borde y logo, a escala; cambia al momento al tocar un ajuste. En ella se arrastran fotos para cambiarlas de sitio; se suelta una foto de la lista entre dos para meterla ahí; pulsar una la marca y lleva la lista hasta ella; Borrar o clic derecho la quitan (sigue en la lista, en rojo); lupa para verla en grande.
+   - **Orden**, como en el Slideshow: la hoja sigue el de la lista (nombre o fecha de disparo); al mover fotos en la hoja pasa a «manual» y la lista lo sigue; elegir nombre o fecha vuelve a ese orden y pierde el manual.
+   - **Se guarda** en una sección `contactSheet` del `.caoba` de la carpeta de fotos (lista, cuáles entran, orden y procedencia), tanto con sesión como con una carpeta suelta. Sin nada guardado, empieza con todas las fotos de la carpeta dentro. «Reiniciar» la borra con lo demás.
+   - La selección de Contact Sheet deja de ser la de las casillas de la lista general (la de Procesar o Marca de agua), que no cambia.
+2. **Preguntas y respuestas**
+   - *¿Hasta dónde se iguala la selección de fotos con Álbum, Collage y Slideshow: solo el aspecto (rejilla con check verde / fondo rojo, tamaño y lupa, sobre las fotos de la carpeta de arriba) o la lista propia completa (cargar etiqueta o carpeta, arrastrar desde Finder, vaciar)?* → **Lista propia completa.**
+   - *¿Se guarda la lista (fotos cargadas y cuáles entran) para la próxima vez: una por sesión, no se guarda, o varias con nombre como Collage y Slideshow?* → **Una por sesión**: se guarda en la sesión; con una carpeta suelta, empieza con sus fotos cada vez.
+   - *¿En qué orden salen las fotos en la hoja: el de la lista (nombre o fecha de disparo) o también a mano, arrastrando miniaturas?* → **Nombre o fecha**, con el botón de ordenar de la lista; se pierde el orden a mano de ahora.
+   - *¿Dónde se guarda la lista?* → El usuario preguntó si no existía ya un fichero `.caoba`. Existe (uno por carpeta de fotos, con una sección por módulo). Repreguntado: *¿en una sección `contactSheet` del `.caoba`, que vale también para carpetas sueltas, enlazando siempre las fotos de fuera?* → **En el `.caoba`**, también con carpetas sueltas (cambia lo dicho en la segunda respuesta para carpetas sin sesión).
+   - *¿Disposición y qué hace pulsar una foto (aquí no hay casillas)?* → **Lista a la izquierda, y además una previsualización de la hoja**: arrastrando en ella se cambian fotos de sitio, y pulsar una foto en la lista marca su posición en la hoja.
+   - *¿Cómo conviven el orden de la lista (nombre o fecha) y el de arrastrar en la hoja?* → **Como el Slideshow**: la hoja sigue el orden de la lista; al arrastrar pasa a «manual» y la lista lo sigue; elegir nombre o fecha vuelve a ese orden y pierde el manual.
+   - *¿Dónde van los ajustes y el preset?* → **Columna a la derecha**: lista | hoja | ajustes; arriba título y preset, abajo destino y «Generar».
+   - *¿Qué más se hace en la hoja, además de arrastrar para mover?* → **Todo lo propuesto**: pulsar una foto la marca y lleva la lista hasta ella; Borrar o clic derecho la quitan de la hoja (queda en la lista en rojo); soltar una foto de la lista entre dos de la hoja la mete ahí; lupa para verla en grande.
+   - *¿Cómo de fiel es la previsualización?* → **Como saldrá**: posiciones del motor (rejilla o masonry, recorte), con título, nombres o numeración, fondo, borde y logo, a escala; se actualiza al tocar un ajuste.
+3. **Fuentes analizadas** — `ContactSheetView.swift` (usa `FileListView` con reordenar), `PhotoListPanel.swift` (`PhotoListModel`, `PhotoListTexts`), `PhotoListFiles.swift`, `CollageWorkspace.swift` y `SlideshowDocument+List.swift` (cómo cumplen `PhotoListModel`), `CaobaConfig.swift` y `FileOrderSettings.swift` (el `.caoba` de la carpeta y sus secciones).
+4. **Decisiones**
+   - Plan aprobado por el usuario («dale»).
+   - Lista con un modelo propio por ventana (`ContactSheetWorkspace`, en `AppState` como el álbum y el collage) que cumple `PhotoListModel`; así la lista es literalmente la misma vista (`PhotoListPanel`) que en los demás módulos, con textos propios (`PhotoListTexts.contactSheet`).
+   - Lo guardado reutiliza `SlideshowPhotoList` (fotos, orden, quitadas, procedencia, sigue a la carpeta) dentro de `ContactSheetList`, sección `contactSheet` del `.caoba`: es justo lo que hace falta y el Slideshow ya lo maneja igual.
+   - La previsualización pinta con SwiftUI sobre las posiciones del motor (`ContactSheetRenderer.layout`) en lugar de generar la imagen: cambia al momento con cada ajuste y cada foto es una vista que se puede pulsar y arrastrar. Para que el logo caiga donde en la hoja de verdad, se sacó `Drawing.logoRect` de `drawLogo`; `titleOffset`, `titleHeight` y `CanvasColor.border` pasan a públicos.
+   - Pulsar una foto de la lista fuera de la hoja la mete y la marca; ya dentro, la marca (aquí no hay casillas a las que ir).
+   - Arrastrar en la hoja: delante o detrás de la foto según el lado (con barra, como el timeline del Slideshow); en un hueco, al final.
+   - Las fotos de fuera de la carpeta se enlazan sin preguntar (`outsideSession` vacío): no hay carpeta propia donde copiarlas.
+5. **Alternativas descartadas**
+   - Solo el aspecto sobre las fotos de la carpeta de arriba: el usuario quiere la lista propia completa, como en los demás.
+   - Varias hojas con nombre por sesión (como Collage y Slideshow): el usuario prefirió una por carpeta.
+   - Guardar en un fichero oculto propio, en una carpeta «Contact Sheet» de la sesión o en los datos de la app: ya existe el `.caoba` de la carpeta, que vale también para carpetas sueltas.
+   - Ajustes debajo de la hoja (como el editor del Collage): elegida la columna a la derecha.
+   - Previsualizar generando la imagen de verdad (`render`) a tamaño reducido: más lento con cada ajuste y no deja pulsar ni arrastrar cada foto.
+   - Solo las fotos en la previsualización, sin título, etiquetas ni logo: el usuario la quiere como saldrá.
+6. **Pendiente de comprobar**
+   - Probado con la sesión de Sam (67 fotos) arrancando con ganchos: sacar fotos de la hoja, moverlas y marcarlas, y lo guardado en el `.caoba` (que después se devolvió como estaba). No se ha probado a mano arrastrar con el ratón, Borrar, la lupa, el diálogo de cargar ni «Generar» con el orden nuevo.
+   - Masonry, título, borde y logo en la previsualización no se han visto en captura (no hay gancho para cambiar ajustes al arrancar).
+   - Con hojas muy grandes (cientos de fotos) se pintan todas las miniaturas a la vez: ver si va fluido.
+   - Con una carpeta suelta, el menú de la lista sigue diciendo «Volver a los JPG de la sesión» y la procedencia «JPG de la sesión», como en los demás módulos.
+
+## 2026-12-10 — Contact Sheet: reemplazar al soltar sobre una foto, soltar entre dos y deshacer
+
+1. **La petición tal como se ha entendido** — confirmada («sí»), y el usuario añade: con la casilla «Borde» activada, poder elegir el **color del borde**.
+   - **Soltar encima de una foto de la hoja la reemplaza.** Si la foto viene de la lista, ocupa ese sitio y la que estaba sale de la hoja (queda en rojo en la lista). Si viene de la propia hoja, las dos se cambian de sitio. Mientras se arrastra, la foto de destino se resalta con un borde.
+   - **Soltar entre dos fotos la mete en ese orden**, sin sacar ninguna (si estaba fuera de la hoja, entra). «Entre dos» es el hueco entre fotos y una franja en el borde izquierdo y derecho de cada foto (en masonry las columnas van pegadas y no hay hueco); ahí sale la barra vertical de ahora. En un hueco vacío de la hoja, al final.
+   - **Deshacer y rehacer** de todo lo que cambia la lista y la hoja (meter, sacar, mover, reemplazar, cambiar de sitio, cargar, quitar de la lista, vaciar, «Todas / Ninguna», ordenar), con ⌘Z / ⇧⌘Z, el menú Edición y los botones de deshacer y rehacer junto al título, como en Álbum y Collage. Los ajustes de la derecha no entran. Lo deshecho también se guarda en el `.caoba`. Al cambiar de carpeta se vacía el historial.
+2. **Preguntas y respuestas**
+   - Petición: «arrastrar y soltar sobre una foto del sheet, la reemplaza; soltar entre dos, la mete en ese orden; añadir deshacer».
+   - *Al soltar sobre una foto de la hoja, ¿qué pasa con la que estaba?* → **Según de dónde venga**: desde la lista, la de antes sale de la hoja (en rojo en la lista); desde la propia hoja, se cambian de sitio.
+   - *¿Qué se puede deshacer?* → **Los cambios de fotos** (meter, sacar, mover, reemplazar, cargar, vaciar, ordenar), con ⌘Z y ⇧⌘Z como en el Collage; los ajustes de la derecha no.
+   - *(2026-12-11) ¿Cómo se elige el color del borde?* → **Automático o propio**: desplegable «Automático» (el de ahora, según el fondo) o «Personalizado» con el selector de color de macOS, como el fondo; los presets de antes salen igual.
+3. **Fuentes analizadas** — `ContactSheetPreview.swift` y `ContactSheetWorkspace.swift` (de la petición anterior); deshacer de `CollageWorkspace.swift`, `AlbumView.swift` y `CollageBoardView.swift`.
+4. **Decisiones**
+   - Plan aprobado («si»).
+   - Tres zonas al soltar sobre una foto: franjas de los bordes (20 % del ancho, como mucho 24 pt) para meter entre dos y el centro para reemplazar. Hace falta la franja porque en masonry las columnas van pegadas. Los huecos de la rejilla también meten entre dos (junto a la foto más cercana de esa fila).
+   - Reemplazar con una foto de la lista que ya estaba en la hoja es un cambio de sitio (no se saca ninguna): si no, se perdería una foto que el usuario no ha tocado.
+   - La de antes, al ser reemplazada desde la lista, pasa al sitio que tenía la nueva en la lista (cambian de sitio), así no se va al final.
+   - Deshacer apuntando la lista entera antes de cada cambio (es pequeña), con el `UndoManager` de la ventana como Álbum, Collage y Slideshow.
+   - Color del borde como `RGBColor?` (nil = automático): los presets de antes siguen saliendo igual.
+5. **Alternativas descartadas**
+   - Que la foto reemplazada salga siempre de la hoja, venga de donde venga: el usuario prefirió cambiar de sitio cuando se arrastra dentro de la hoja.
+   - Deshacer también los ajustes de la derecha: el usuario lo quiso solo para las fotos.
+   - Color del borde solo con el selector (sin «Automático»): al cambiar el fondo, el borde no se adaptaría.
+6. **Pendiente de comprobar**
+   - Probado con ganchos en la sesión de Sam: reemplazar con una foto de dentro (cambio de sitio) y de fuera (la de antes queda en rojo), y deshacer (vuelve al estado de antes y lo guarda). No probado a mano: arrastrar con el ratón y ver las zonas, ⌘Z desde el menú, el selector del color del borde.
+   - El `UndoManager` es el de la ventana y lo comparten Álbum, Collage, Slideshow y Contact Sheet: con ⌘Z en un módulo se podría deshacer un paso de otro si es el último de la pila. Ya pasaba entre los otros tres; no se ha tocado.
+   - Incidencia en la prueba: el `.caoba` de Sam había cambiado tras las pruebas a mano del usuario y se sobrescribió con la copia del día anterior sin hacer copia nueva antes. Lo que el usuario hubiera montado a mano en esa carpeta (lista del Contact Sheet u otros cambios) se perdió del fichero; la app de pruebas abierta lo conserva en memoria y lo vuelve a guardar al siguiente cambio en ella. A partir de ahora, copia nueva antes de cada prueba.
+
+## 2026-12-11 — La lista de fotos con la misma apariencia en las demás secciones
+
+1. **La petición tal como se ha entendido** — confirmada («si»). Al aprobar el plan, el usuario añade: **la lista de fotos, siempre a la izquierda** en los cuatro módulos.
+   En Procesador, Marca de agua, Metadatos y Renombrador, la lista de filas con casilla (`FileListView`) pasa a verse como la lista de Álbum, Collage, Slideshow y Contact Sheet, sin cambiar cómo funcionan:
+   - **Rejilla de miniaturas**: check verde en las marcadas, fondo rojo en las desmarcadas; tamaño de miniatura abajo (el mismo control y el mismo tamaño recordado que las otras listas); lupa con el ratón encima, que abre el visor de siempre.
+   - **Cabecera**: «N de M» marcadas, «Todas / Ninguna», el menú de ordenar (nombre, fecha; «Manual» cuando se ha arrastrado) y el filtro de orientación (Todas, Horizontales, Verticales).
+   - **Siguen siendo las fotos de la carpeta de arriba**, con la misma selección compartida por los cuatro módulos. Sin cargar etiquetas ni carpetas.
+   - **Pulsar una foto** la marca o desmarca (Procesador, Marca de agua, Renombrador). **En Metadatos** pulsar la abre en la ficha (borde del color de la app) y se marca o desmarca con el círculo del check, el clic derecho o el visor; el punto de «cambios pendientes» sigue saliendo en la miniatura.
+   - **Arrastrar miniaturas** las ordena a mano: la lista pasa a «Manual» y el orden se guarda en la carpeta (`fileOrder`), como hasta ahora. Volver a nombre o fecha pide confirmación, como ahora.
+   - Los avisos de lista vacía (sin carpeta, carpeta vacía, falta la carpeta de la sesión) siguen igual.
+2. **Preguntas y respuestas**
+   - Petición: «¿podemos dar la misma apariencia a la lista de fotos en las otras secciones de la app?».
+   - *¿Solo la apariencia o una lista propia por módulo?* → **Solo la apariencia**: rejilla con check verde / fondo rojo, tamaño, lupa y «Todas / Ninguna»; siguen con las fotos de la carpeta, su filtro y la misma selección para los cuatro.
+   - *En Metadatos, ¿el clic elige la ficha o marca la foto?* → **Clic elige la ficha** (borde del color de la app); marcar o desmarcar con el círculo del check, el clic derecho o el visor. El punto de cambios pendientes sigue en la miniatura.
+   - *¿Qué orden se deja en la rejilla?* → **Nombre, fecha y arrastrar**: el menú de ordenar de las otras listas y el filtro de orientación, y arrastrar miniaturas para ordenar a mano (pasa a «Manual» y se guarda en la carpeta, como hasta ahora; cuenta para {n} del Renombrador).
+3. **Fuentes analizadas** — `FileListView.swift` (la usan Procesador, Marca de agua, Metadatos y Renombrador), `PhotoListPanel.swift`.
+4. **Decisiones**
+   - Plan aprobado («sí»), con lo añadido de la lista siempre a la izquierda.
+   - Se sacó la miniatura de `PhotoListPanel` a una pieza común (`PhotoTile`) y `FileListView` la usa: las dos listas se ven igual por construcción y no hay dos dibujos que mantener.
+   - `FileListView` conserva su forma de usarse (`selection`, `markedNames`, `framed`); se quitó `allowsReorder`, que ya no usaba nadie: arrastrar para ordenar va siempre.
+   - Disposición: título y preset arriba a todo el ancho; debajo, lista | ajustes (Procesador), lista | vista previa encima de los ajustes (Marca de agua), lista | ajustes encima de los nombres nuevos (Renombrador). Metadatos ya la tenía a la izquierda.
+   - Las desmarcadas pasan de verse atenuadas a fondo rojo, como en las otras listas.
+   - *Arreglo claro, hecho directamente*: en Marca de agua, dos columnas en lugar de tres: la lista a la izquierda y, a la derecha, la vista previa arriba (lo más grande que quepa, con las flechas para pasar de foto debajo) y los ajustes debajo, con su alto justo. Un primer intento dejó las tres columnas con la imagen arriba y las flechas debajo; el usuario aclaró que quería una columna con dos filas.
+   - *Arreglo claro, hecho directamente*: lo mismo en el Renombrador, pero al revés (lo pidió el usuario): lista a la izquierda y, a la derecha, arriba el modo, sus ajustes y «Último renombrado», y debajo la tabla de nombres (original y nuevo), que se queda el alto que sobra.
+   - *Arreglo claro, hecho directamente*: la lista empieza con unos 300 puntos de ancho (el de la captura del usuario) en Contact Sheet, Procesador, Marca de agua, Metadatos y Renombrador. `HSplitView` no respeta el ancho de partida, así que se hizo `PhotoListSplit`: separador arrastrable, doble clic para volver a 300 y el ancho recordado (`photoList.width`, común a los cinco). En Metadatos el título pasa arriba, a todo el ancho, como en los demás. Álbum, Collage y Slideshow no se han tocado.
+5. **Alternativas descartadas**
+   - Lista propia por módulo (cargar etiquetas o carpetas): estos módulos trabajan sobre la carpeta; el usuario quiso solo la apariencia.
+   - En Metadatos, que pulsar marque y la ficha se abra con doble clic: el usuario prefirió que pulsar abra la ficha.
+   - Quitar el orden a mano: cuenta para {n} del Renombrador.
+6. **Pendiente de comprobar**
+   - Capturas de los cuatro módulos y del Contact Sheet con la sesión de Sam: bien. No probado a mano: arrastrar para ordenar, el círculo del check en Metadatos, el clic derecho y la confirmación al salir del orden manual.
+   - En el Procesador la lista se queda con casi todo el ancho y los ajustes estrechos a la derecha; se puede mover la división.

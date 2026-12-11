@@ -2,6 +2,16 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.50.0 — 2026-12-11
+
+- **Contact Sheet con su lista de fotos**: la misma lista que en el resto de creadores (carpeta, etiqueta o arrastradas, por nombre, fecha o a mano), guardada en la sesión. En el centro, la **hoja tal como saldrá** (título, nombres, borde y logo) y los ajustes a la derecha.
+- **Arrastrar y soltar en la hoja**: suelta una foto entre dos para meterla ahí, o sobre otra para reemplazarla (si viene de la hoja, se cambian de sitio). Pulsar una foto de la hoja la marca en la lista; la lupa la abre en grande y el clic derecho la quita.
+- **Deshacer con ⌘Z** los cambios de fotos de la hoja.
+- **Color del borde** en Contact Sheet: automático o el que elijas.
+- **La misma lista de fotos en Procesador, Marca de agua, Metadatos y Renombrador**: miniaturas con check verde, las de fuera en rojo, orden por nombre o fecha y arrastrar para ordenarlas a mano. En Metadatos, pulsar abre la ficha y el círculo la marca o desmarca.
+- **Lista siempre a la izquierda**, con 300 puntos de ancho al empezar; se puede ensanchar arrastrando el separador (doble clic para volver).
+- **Marca de agua**: vista previa arriba y ajustes debajo. **Renombrador**: ajustes arriba y el resultado debajo.
+
 ## 3.49.0 — 2026-12-10
 
 - **Comprobar tarjeta** (nuevo, en Otras herramientas): comprueba que una tarjeta graba y lee bien antes de confiarle una sesión. Descubre sectores defectuosos y tarjetas de **capacidad falsa**, y da su velocidad real de escritura y lectura.

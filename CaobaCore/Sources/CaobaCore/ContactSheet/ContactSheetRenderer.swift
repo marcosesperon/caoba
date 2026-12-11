@@ -17,17 +17,19 @@ public struct ContactSheetOptions: Sendable, Equatable {
     public var background: CanvasColor
     public var showBorder: Bool
     public var borderWidth: Double
+    /// Color del borde; `nil` es el automático, claro u oscuro según el fondo.
+    public var borderColor: RGBColor?
     public var logo: LogoOptions?
     public var quality: Int
 
     public static let maxDimension = 30_000
-    static let cellPadding = 10.0
+    public static let cellPadding = 10.0
     static let labelHeight = 20.0
-    static let titleHeight = 40.0
+    public static let titleHeight = 40.0
 
     public init(columns: Int = 5, thumbSize: Int = 200, layout: Layout = .grid, cropMode: CropMode = .contain,
                 showFilenames: Bool = true, showNumbering: Bool = false, title: String = "", background: CanvasColor = .white,
-                showBorder: Bool = false, borderWidth: Double = 1, logo: LogoOptions? = nil, quality: Int = 90) {
+                showBorder: Bool = false, borderWidth: Double = 1, borderColor: RGBColor? = nil, logo: LogoOptions? = nil, quality: Int = 90) {
         self.columns = max(1, columns)
         self.thumbSize = max(20, thumbSize)
         self.layout = layout
@@ -38,12 +40,18 @@ public struct ContactSheetOptions: Sendable, Equatable {
         self.background = background
         self.showBorder = showBorder
         self.borderWidth = max(1, borderWidth)
+        self.borderColor = borderColor
         self.logo = logo
         self.quality = quality
     }
 
     var showLabels: Bool { showFilenames || showNumbering }
-    var titleOffset: Double { title.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : Self.titleHeight }
+
+    /// El color con que se pinta el borde: el elegido o el automático del fondo.
+    public var resolvedBorderColor: CGColor {
+        borderColor.map { CGColor(srgbRed: $0.red, green: $0.green, blue: $0.blue, alpha: 1) } ?? background.border
+    }
+    public var titleOffset: Double { title.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : Self.titleHeight }
 }
 
 /// Hoja de contactos en rejilla o en masonry.
@@ -150,7 +158,7 @@ public enum ContactSheetRenderer {
             }
             Drawing.drawImage(photo, crop: crop, into: target, cornerRadius: 0, in: ctx, canvasHeight: layout.canvas.height)
             if options.showBorder {
-                Drawing.strokeRect(target, color: options.background.border, width: options.borderWidth, in: ctx, canvasHeight: layout.canvas.height)
+                Drawing.strokeRect(target, color: options.resolvedBorderColor, width: options.borderWidth, in: ctx, canvasHeight: layout.canvas.height)
             }
             if let text = label(for: url, index: i, options: options) {
                 Drawing.drawText(text, centeredAt: CGPoint(x: frame.midX, y: frame.maxY + 16), fontSize: 11, bold: false,

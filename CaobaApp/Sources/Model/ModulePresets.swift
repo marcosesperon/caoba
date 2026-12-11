@@ -54,6 +54,8 @@ struct ContactSheetSettings: Codable, Equatable {
     var background: CanvasColor = .white
     var showBorder = false
     var borderWidth = 1.0
+    /// Color del borde; `nil` es «Automático» (según el fondo). Los presets de antes no lo traen.
+    var borderColor: CaobaCore.RGBColor?
     var quality = 90.0
     var logoPath: String?
     var logoPosition: OverlayPosition = .bottomRight

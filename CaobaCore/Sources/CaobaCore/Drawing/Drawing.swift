@@ -61,7 +61,7 @@ public enum CanvasColor: Sendable, Equatable, Hashable, Codable {
         }
     }
 
-    var border: CGColor {
+    public var border: CGColor {
         switch self {
         case .preset(let p): return p.border
         case .custom: return isDark ? CGColor(red: 0.4, green: 0.4, blue: 0.4, alpha: 1) : CGColor(red: 0.8, green: 0.8, blue: 0.8, alpha: 1)
@@ -203,17 +203,23 @@ public enum Drawing {
     /// Logo con opacidad y posición, escalado al porcentaje del ancho del lienzo.
     public static func drawLogo(_ options: LogoOptions, in ctx: CGContext, canvas: PixelSize) throws {
         let logo = try ImageIOHelpers.loadImage(from: options.url)
-        let targetW = Int((Double(canvas.width) * options.sizePercent / 100).rounded())
-        guard targetW >= 1, logo.width > 0 else { return }
-        let targetH = max(1, Int((Double(targetW) / Double(logo.width) * Double(logo.height)).rounded()))
-        let size = PixelSize(width: targetW, height: targetH)
-        let origin = options.position.origin(for: size, in: canvas)
-        let rect = CGRect(x: max(0, origin.x), y: max(0, origin.y), width: Double(targetW), height: Double(targetH))
+        guard let rect = logoRect(options, logoSize: PixelSize(width: logo.width, height: logo.height), canvas: canvas) else { return }
         ctx.saveGState()
         ctx.setAlpha(min(100, max(0, options.opacity)) / 100)
         ctx.interpolationQuality = .high
         ctx.draw(logo, in: cgRect(rect, canvasHeight: canvas.height))
         ctx.restoreGState()
+    }
+
+    /// Dónde cae el logo en el lienzo (arriba-izquierda): su ancho es el porcentaje del ancho del
+    /// lienzo, su alto sale de sus proporciones. La usa también la previsualización del Contact
+    /// Sheet, para ponerlo en el mismo sitio que la hoja de verdad. `nil` si no se puede pintar.
+    public static func logoRect(_ options: LogoOptions, logoSize: PixelSize, canvas: PixelSize) -> CGRect? {
+        let targetW = Int((Double(canvas.width) * options.sizePercent / 100).rounded())
+        guard targetW >= 1, logoSize.width > 0 else { return nil }
+        let targetH = max(1, Int((Double(targetW) / Double(logoSize.width) * Double(logoSize.height)).rounded()))
+        let origin = options.position.origin(for: PixelSize(width: targetW, height: targetH), in: canvas)
+        return CGRect(x: max(0, origin.x), y: max(0, origin.y), width: Double(targetW), height: Double(targetH))
     }
 
     /// Lienzo nuevo relleno con un color.

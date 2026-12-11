@@ -36,89 +36,25 @@ struct WatermarkView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            HSplitView {
+            HStack {
+                ModuleTitle(title: "Marca de agua")
+                Spacer()
+                PresetBar(module: .watermark, current: settings, defaults: WatermarkSettings(), apply: apply)
+            }
+            // Dos columnas: la lista de fotos a la izquierda (como en todos los módulos) y, a la
+            // derecha, la vista previa arriba y los ajustes debajo.
+            PhotoListSplit {
+                FileListView()
+            } content: {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        ModuleTitle(title: "Marca de agua")
-                        Spacer()
-                        PresetBar(module: .watermark, current: settings, defaults: WatermarkSettings(), apply: apply)
-                    }
+                    previewSection
                     if let presetWarning {
                         Text(presetWarning).font(.caption).foregroundStyle(Color.accentColor)
                     }
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
-                            OptionGroup(title: "Imagen de la marca") {
-                                HStack {
-                                    Text(watermarkURL?.lastPathComponent ?? String(localized: "Ningún PNG elegido"))
-                                        .lineLimit(1).truncationMode(.middle)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                    Button("Elegir PNG…") { chooseWatermark() }
-                                }
-                            }
-                            OptionGroup(title: "Colocación") {
-                                LabeledRow("Modo") {
-                                    Picker("", selection: $options.mode) {
-                                        Text("Una sola").tag(WatermarkOptions.Mode.single)
-                                        Text("Mosaico").tag(WatermarkOptions.Mode.tiled)
-                                    }
-                                    .pickerStyle(.segmented)
-                                    .labelsHidden()
-                                }
-                                if options.mode == .single {
-                                    LabeledRow("Posición") {
-                                        Picker("", selection: $options.position) {
-                                            Text("Abajo derecha").tag(OverlayPosition.bottomRight)
-                                            Text("Abajo izquierda").tag(OverlayPosition.bottomLeft)
-                                            Text("Arriba derecha").tag(OverlayPosition.topRight)
-                                            Text("Arriba izquierda").tag(OverlayPosition.topLeft)
-                                            Text("Centro").tag(OverlayPosition.center)
-                                        }
-                                        .labelsHidden()
-                                    }
-                                } else {
-                                    LabeledRow("Separación") {
-                                        TextField("", value: $options.spacing, format: .number).frame(width: 80)
-                                        Picker("", selection: $options.spacingUnit) {
-                                            Text("px").tag(WatermarkOptions.SpacingUnit.pixels)
-                                            Text("%").tag(WatermarkOptions.SpacingUnit.percent)
-                                        }
-                                        .labelsHidden().fixedSize()
-                                    }
-                                    LabeledRow("Giro") {
-                                        Picker("", selection: $options.rotation) {
-                                            ForEach([0.0, 30, -30, 45, -45], id: \.self) { Text("\(Int($0))°").tag($0) }
-                                        }
-                                        .labelsHidden()
-                                    }
-                                }
-                                LabeledSlider(title: "Tamaño", value: $options.sizePercent, in: 1...100, step: 1) { Text("\(Int(options.sizePercent)) %") }
-                                LabeledSlider(title: "Opacidad", value: $options.opacity, in: 0...100, step: 1) { Text("\(Int(options.opacity)) %") }
-                            }
-                            // Sin PNG no hay marca que colocar: se ve, pero apagada hasta elegirlo.
-                            .disabled(watermarkURL == nil)
-                            .opacity(watermarkURL == nil ? 0.45 : 1)
-                        }
-                    }
+                    // Los ajustes con su alto justo; la vista previa se queda el resto.
+                    settingsGroups
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.trailing, 8)
-                .frame(minWidth: 340, idealWidth: 380)
-
-                VStack {
-                    HStack {
-                        Button { previewIndex = max(0, previewIndex - 1) } label: { Image(systemName: "chevron.left") }
-                            .disabled(previewIndex == 0)
-                        Text(previewFile?.lastPathComponent ?? String(localized: "Vista previa"))
-                            .font(.callout).lineLimit(1).truncationMode(.middle)
-                        Button { previewIndex = min(appState.checkedFiles.count - 1, previewIndex + 1) } label: { Image(systemName: "chevron.right") }
-                            .disabled(previewIndex >= appState.checkedFiles.count - 1)
-                    }
-                    CGImageView(image: preview)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color(nsColor: .windowBackgroundColor))
-                    FileListView().frame(minHeight: 160)
-                }
-                .frame(minWidth: 360)
             }
             DestinationBar(kind: .folder) {
                 Button("Aplicar") { run() }
@@ -137,6 +73,79 @@ struct WatermarkView: View {
         .onChange(of: watermarkURL) { schedulePreview() }
         .onChange(of: previewIndex) { schedulePreview() }
         .onChange(of: appState.checkedFiles) { schedulePreview() }
+    }
+
+    /// La vista previa (lo más grande que quepa, arriba) con las flechas para pasar de foto debajo.
+    private var previewSection: some View {
+        VStack(spacing: 8) {
+            CGImageView(image: preview)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            HStack {
+                Button { previewIndex = max(0, previewIndex - 1) } label: { Image(systemName: "chevron.left") }
+                    .disabled(previewIndex == 0)
+                Text(previewFile?.lastPathComponent ?? String(localized: "Vista previa"))
+                    .font(.callout).lineLimit(1).truncationMode(.middle)
+                Button { previewIndex = min(appState.checkedFiles.count - 1, previewIndex + 1) } label: { Image(systemName: "chevron.right") }
+                    .disabled(previewIndex >= appState.checkedFiles.count - 1)
+            }
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    /// Los ajustes de la marca (debajo de la vista previa).
+    private var settingsGroups: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            OptionGroup(title: "Imagen de la marca") {
+                HStack {
+                    Text(watermarkURL?.lastPathComponent ?? String(localized: "Ningún PNG elegido"))
+                        .lineLimit(1).truncationMode(.middle)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Elegir PNG…") { chooseWatermark() }
+                }
+            }
+            OptionGroup(title: "Colocación") {
+                LabeledRow("Modo") {
+                    Picker("", selection: $options.mode) {
+                        Text("Una sola").tag(WatermarkOptions.Mode.single)
+                        Text("Mosaico").tag(WatermarkOptions.Mode.tiled)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+                if options.mode == .single {
+                    LabeledRow("Posición") {
+                        Picker("", selection: $options.position) {
+                            Text("Abajo derecha").tag(OverlayPosition.bottomRight)
+                            Text("Abajo izquierda").tag(OverlayPosition.bottomLeft)
+                            Text("Arriba derecha").tag(OverlayPosition.topRight)
+                            Text("Arriba izquierda").tag(OverlayPosition.topLeft)
+                            Text("Centro").tag(OverlayPosition.center)
+                        }
+                        .labelsHidden()
+                    }
+                } else {
+                    LabeledRow("Separación") {
+                        TextField("", value: $options.spacing, format: .number).frame(width: 80)
+                        Picker("", selection: $options.spacingUnit) {
+                            Text("px").tag(WatermarkOptions.SpacingUnit.pixels)
+                            Text("%").tag(WatermarkOptions.SpacingUnit.percent)
+                        }
+                        .labelsHidden().fixedSize()
+                    }
+                    LabeledRow("Giro") {
+                        Picker("", selection: $options.rotation) {
+                            ForEach([0.0, 30, -30, 45, -45], id: \.self) { Text("\(Int($0))°").tag($0) }
+                        }
+                        .labelsHidden()
+                    }
+                }
+                LabeledSlider(title: "Tamaño", value: $options.sizePercent, in: 1...100, step: 1) { Text("\(Int(options.sizePercent)) %") }
+                LabeledSlider(title: "Opacidad", value: $options.opacity, in: 0...100, step: 1) { Text("\(Int(options.opacity)) %") }
+            }
+            // Sin PNG no hay marca que colocar: se ve, pero apagada hasta elegirlo.
+            .disabled(watermarkURL == nil)
+            .opacity(watermarkURL == nil ? 0.45 : 1)
+        }
     }
 
     private var previewFile: URL? {

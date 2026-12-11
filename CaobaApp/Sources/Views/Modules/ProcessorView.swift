@@ -67,13 +67,16 @@ struct ProcessorView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            HSplitView {
+            HStack {
+                ModuleTitle(title: "Procesador")
+                Spacer()
+                PresetBar(module: .processor, current: settings, defaults: ProcessorSettings(), apply: apply)
+            }
+            // La lista de fotos a la izquierda, como en todos los módulos; los ajustes a la derecha.
+            PhotoListSplit {
+                FileListView()
+            } content: {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        ModuleTitle(title: "Procesador")
-                        Spacer()
-                        PresetBar(module: .processor, current: settings, defaults: ProcessorSettings(), apply: apply)
-                    }
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
                             OptionGroup(title: "Operaciones") {
@@ -132,10 +135,6 @@ struct ProcessorView: View {
                         }
                     }
                 }
-                .padding(.trailing, 8)
-                .frame(minWidth: 340, idealWidth: 380)
-
-                FileListView().frame(minWidth: 320)
             }
             DestinationBar(kind: .folder) {
                 // Texto corto para que la barra quepa a 1000 pt; el largo sale al pasar el ratón.
