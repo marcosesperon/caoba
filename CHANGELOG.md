@@ -2,6 +2,11 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.51.0 — 2026-12-11
+
+- **Etiquetas de Finder en las listas de fotos**: cada miniatura muestra sus etiquetas de color abajo a la izquierda, como puntos solapados igual que en Finder; con el ratón encima se ven sus nombres. Si cambias una etiqueta en Finder, se actualiza al volver a CAOBA.
+- **Sin check verde en las miniaturas**: las fotos que están dentro se ven tal cual y las de fuera, con fondo rojo. En Metadatos el círculo sigue, porque es el que marca o desmarca.
+
 ## 3.50.0 — 2026-12-11
 
 - **Contact Sheet con su lista de fotos**: la misma lista que en el resto de creadores (carpeta, etiqueta o arrastradas, por nombre, fecha o a mano), guardada en la sesión. En el centro, la **hoja tal como saldrá** (título, nombres, borde y logo) y los ajustes a la derecha.

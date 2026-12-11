@@ -9090,3 +9090,52 @@ Pendiente de comprobar a mano: soltar fotos y arrastrar entre casillas, encuadre
 6. **Pendiente de comprobar**
    - Capturas de los cuatro módulos y del Contact Sheet con la sesión de Sam: bien. No probado a mano: arrastrar para ordenar, el círculo del check en Metadatos, el clic derecho y la confirmación al salir del orden manual.
    - En el Procesador la lista se queda con casi todo el ancho y los ajustes estrechos a la derecha; se puede mover la división.
+
+## 2026-12-11 — Ver la etiqueta de color de Finder en la lista de fotos
+
+1. **La petición tal como se ha entendido** — confirmada («si»).
+   - En **todas las listas de fotos** (Álbum, Collage, Slideshow, Contact Sheet, Procesador, Marca de agua, Metadatos y Renombrador), cada miniatura muestra las **etiquetas de color de Finder** que tenga la foto.
+   - Van **abajo a la izquierda** de la miniatura, como **puntos de color solapados** al estilo de Finder, uno por color. Con el ratón encima se ven los nombres de las etiquetas.
+   - Las etiquetas **sin color** no salen, y las fotos sin etiquetas de color se ven como ahora.
+   - Es **solo para ver**: desde la app no se ponen ni se quitan etiquetas.
+   - Si cambias una etiqueta en Finder con CAOBA abierta, el punto se actualiza **al volver a CAOBA**.
+2. **Preguntas y respuestas**
+   - Petición: «¿en el listado de fotos podría salir un identificador de la etiqueta de Finder si tiene color?» (con una captura de Finder: puntos verdes y naranja junto al nombre).
+   - *¿En qué listas?* → **En todas**: Álbum, Collage, Slideshow, Contact Sheet, Procesador, Marca de agua, Metadatos y Renombrador (todas usan la misma miniatura).
+   - *¿Dónde va el punto dentro de la miniatura?* → **Abajo a la izquierda** (arriba a la derecha está el check, arriba a la izquierda el punto de cambios pendientes de Metadatos, abajo a la derecha la lupa).
+   - *¿Y si tiene varias etiquetas de color?* → **Como Finder**: puntos solapados, uno por color; con el ratón encima, los nombres. Las etiquetas sin color no salen.
+   - *¿Cuándo se actualiza si cambias la etiqueta en Finder con la app abierta?* → **Al volver a CAOBA**: al activarse la app se vuelven a leer las etiquetas de las fotos que se ven.
+3. **Fuentes analizadas** — `PhotoListFiles.swift` (`finderTags(of:)` ya lee nombre y color de las etiquetas), `PhotoTile.swift` (miniatura común a todas las listas).
+4. **Decisiones**
+   - Plan aprobado («dale»).
+   - Una pieza nueva, `FinderTagBadge`, que `PhotoTile` pone abajo a la izquierda: como todas las listas usan esa miniatura, sale en las ocho de una vez.
+   - Se reutiliza lo que ya había: `PhotoListFiles.finderTags(of:)` para leer (el atributo de Finder con nombre y color), `FinderTag.finderOrder` para el orden y `FinderTagDot.color` para los colores, los mismos del menú de cargar por etiqueta.
+   - Cada miniatura lee sus etiquetas al aparecer (un atributo pequeño del fichero), no la carpeta entera de golpe.
+   - Para releer al volver a la app, un contador compartido (`FinderTagRefresh`) que sube con `didBecomeActiveNotification`; las miniaturas visibles lo usan como clave de su `.task`.
+   - Comprobado con capturas de la sesión de Sam (Procesador y Contact Sheet): 03 y 04 en verde y 06 en naranja, como en Finder. `.caoba` sin cambios y preferencias restauradas.
+5. **Alternativas descartadas**
+   - *Leer las etiquetas de toda la carpeta al cargarla y guardarlas en el modelo*: más cambios (cada módulo tiene su modelo de lista) para algo que cada miniatura puede leer sola y barato.
+   - *Vigilar la carpeta para actualizar al momento*: más complejo; el usuario eligió actualizar al volver a CAOBA.
+   - *Un solo punto con la primera etiqueta* o *puntos separados*: el usuario eligió puntos solapados, como Finder.
+   - *Arriba a la izquierda o junto al check*: arriba a la izquierda está el punto de cambios pendientes de Metadatos y arriba a la derecha el check; abajo a la izquierda estaba libre en todas.
+6. **Pendiente de comprobar**
+   - A mano: cambiar una etiqueta en Finder con CAOBA abierta y volver a la app; el nombre de las etiquetas con el ratón encima.
+   - En fotos verticales el punto va en la esquina de la casilla, no de la imagen (igual que el check).
+
+## 2026-12-11 — Quitar el check verde de las miniaturas
+
+1. **La petición tal como se ha entendido** — confirmada («si»).
+   - En las listas de fotos de Álbum, Collage, Slideshow, Contact Sheet, Procesador, Marca de agua y Renombrador desaparece el check verde de arriba a la derecha de las miniaturas.
+   - Las fotos que están fuera se siguen distinguiendo por el fondo rojo.
+   - **En Metadatos se queda como ahora**: el círculo del check sigue saliendo y se pulsa para marcar o desmarcar.
+2. **Preguntas y respuestas**
+   - Petición: «quita la check verde de la esquina superior de las fotos».
+   - *En Metadatos el check sirve para marcar o desmarcar, ¿qué se hace allí?* → **Dejarlo en Metadatos** como está.
+3. **Fuentes analizadas** — `PhotoTile.swift` (`checkMark`: check verde fijo en todas las listas; en Metadatos, círculo que se pulsa para marcar o desmarcar).
+4. **Decisiones**
+   - En `PhotoTile` el check solo se dibuja cuando se puede pulsar (`onToggleCheck`, que solo pasa Metadatos); en las demás listas ya no sale nada arriba a la derecha.
+   - Comprobado con capturas de la sesión de Sam: Procesador sin check y Metadatos con él. `.caoba` sin cambios y preferencias restauradas.
+5. **Alternativas descartadas**
+   - *Check solo con el ratón encima en Metadatos* o *quitarlo también allí*: el usuario prefirió dejar Metadatos como estaba, donde el círculo es lo que marca o desmarca.
+6. **Pendiente de comprobar**
+   - Que sin check se distinga bien qué fotos están dentro solo por el fondo rojo de las de fuera.

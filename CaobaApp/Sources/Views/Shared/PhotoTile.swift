@@ -1,15 +1,16 @@
 import SwiftUI
 
-/// Una miniatura de las listas de fotos, la misma en todos los módulos: check verde arriba a la
-/// derecha si está dentro (en uso, marcada), fondo rojo si no; borde del color de la app si es la
-/// elegida; lupa con el ratón encima para verla en grande; aviso si el fichero no está.
+/// Una miniatura de las listas de fotos, la misma en todos los módulos: fondo rojo si está fuera
+/// (sin usar, desmarcada); borde del color de la app si es la elegida; lupa con el ratón encima
+/// para verla en grande; aviso si el fichero no está; puntos de las etiquetas de color de Finder
+/// abajo a la izquierda.
 ///
 /// Lo que pasa al pulsarla, el clic derecho y el arrastre los pone quien la usa.
 struct PhotoTile: View {
     let url: URL
     /// Lado de la miniatura, en puntos.
     let size: Double
-    /// Dentro: check verde; fuera: fondo rojo.
+    /// Dentro se ve tal cual; fuera, con fondo rojo.
     let chosen: Bool
     var selected = false
     /// El fichero no está (disco desconectado, fichero movido…).
@@ -45,6 +46,8 @@ struct PhotoTile: View {
                         .help("Con cambios pendientes")
                 }
             }
+            // Las etiquetas de color de Finder, abajo a la izquierda.
+            .overlay(alignment: .bottomLeading) { FinderTagBadge(url: url) }
             .overlay(alignment: .bottomTrailing) {
                 if hovering, let onViewer {
                     Image(systemName: "magnifyingglass")
@@ -68,8 +71,8 @@ struct PhotoTile: View {
             }
     }
 
-    /// Check verde si está dentro. Si se puede pulsar, en las de fuera sale un círculo vacío con el
-    /// ratón encima, para meterlas.
+    /// El check solo sale donde se puede pulsar (Metadatos): verde en las de dentro y, en las de
+    /// fuera, un círculo vacío con el ratón encima, para meterlas.
     @ViewBuilder private var checkMark: some View {
         if let onToggleCheck {
             if chosen || hovering {
@@ -82,12 +85,7 @@ struct PhotoTile: View {
                     .help(chosen ? "Quitar de la selección" : "Incluir en la selección")
                     .padding(3)
             }
-        } else if chosen {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.white, Color.green)
-                .shadow(radius: 1)
-                .padding(3)
-                .allowsHitTesting(false)
         }
+        // Sin `onToggleCheck` no hay check: las de dentro se ven tal cual y las de fuera, en rojo.
     }
 }
