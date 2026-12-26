@@ -1780,7 +1780,8 @@ final class AlbumWorkspace {
 
     /// Si se puede fusionar una casilla por ese lado (para encender o apagar la opción).
     func canMerge(cell id: UUID, side: AlbumMergeSide, inSpread index: Int) -> Bool {
-        piece(index)?.layout.merging(id, side: side) != nil
+        guard let spec = spec(ofPiece: index) else { return false }
+        return piece(index)?.layout.merging(id, side: side, spec: spec) != nil
     }
 
     /// Si la columna (o fila) de esta casilla se puede mover un paso hacia ese lado.
@@ -1819,7 +1820,7 @@ final class AlbumWorkspace {
         switch action {
         case .splitColumns: result = (layout.splitting(id, axis: .columns), nil); name = L("Dividir casilla")
         case .splitRows: result = (layout.splitting(id, axis: .rows), nil); name = L("Dividir casilla")
-        case .merge(let side): result = layout.merging(id, side: side); name = L("Fusionar casillas")
+        case .merge(let side): result = spec(ofPiece: index).flatMap { layout.merging(id, side: side, spec: $0) }; name = L("Fusionar casillas")
         case .remove: result = layout.removing(id); name = L("Quitar casilla")
         }
         guard let result else { return }

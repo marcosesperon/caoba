@@ -419,37 +419,211 @@ extension AlbumNode {
         }
     }
 
-    /// Fusiona la casilla `id` con la vecina de ese lado, si es una casilla del mismo corte (comparte
-    /// todo el lado). Se queda la foto de `id` o, si está vacía, la de la vecina; si las dos tenían,
-    /// la de la vecina queda desplazada. `nil` si no se puede (o se perdería una foto fijada).
-    func merging(_ id: UUID, side: AlbumMergeSide) -> (node: AlbumNode, displaced: String?)? {
+    /// Fusiona la casilla `id` con la vecina de ese lado, si comparten todo el lado. Se queda la foto
+    /// de `id` o, si está vacía, la de la vecina; si las dos tenían, la de la vecina queda desplazada.
+    /// Primero se mira la vecina del mismo corte; si no la hay, una de otra rama (otra columna u otra
+    /// fila) que comparta el lado, aunque esté algo descuadrada. `frame` y `gap` son dónde se dibuja
+    /// el árbol (mm), para que al rehacerlo nada se mueva. `nil` si no se puede (o se perdería una
+    /// foto fijada).
+    func merging(_ id: UUID, side: AlbumMergeSide, in frame: CGRect, gap: Double) -> (node: AlbumNode, displaced: String?)? {
+        mergingSibling(id, side: side) ?? mergingAcross(id, side: side, in: frame, gap: gap)
+    }
+
+    /// La casilla que queda al juntar `keep` (la elegida) con `other`, y la foto que sobra.
+    /// `nil` si sobraría una foto fijada.
+    private static func joined(_ keep: AlbumCell, with other: AlbumCell) -> (cell: AlbumCell, displaced: String?)? {
+        if keep.photo == nil {
+            // La elegida está vacía: se queda la foto de la vecina (con su encuadre y su candado).
+            var cell = other
+            cell.id = keep.id
+            return (cell, nil)
+        }
+        guard let photo = other.photo else { return (keep, nil) }
+        guard !other.locked else { return nil }
+        return (keep, photo)
+    }
+
+    /// La fusión de siempre: con la vecina del mismo corte.
+    private func mergingSibling(_ id: UUID, side: AlbumMergeSide) -> (node: AlbumNode, displaced: String?)? {
         guard case .split(let own, var fractions, var children) = self else { return nil }
         if own == side.axis, let i = children.firstIndex(where: { if case .cell(let c) = $0 { return c.id == id }; return false }) {
             let j = i + side.offset
-            guard children.indices.contains(j), case .cell(let other) = children[j], case .cell(var keep) = children[i] else { return nil }
-            var displaced: String?
-            if keep.photo == nil {
-                // La elegida está vacía: se queda la foto de la vecina (con su encuadre y su candado).
-                let kept = keep.id
-                keep = other
-                keep.id = kept
-            } else if let photo = other.photo {
-                guard !other.locked else { return nil }
-                displaced = photo
-            }
-            children[i] = .cell(keep)
+            guard children.indices.contains(j), case .cell(let other) = children[j], case .cell(let keep) = children[i],
+                  let joined = Self.joined(keep, with: other) else { return nil }
+            children[i] = .cell(joined.cell)
             fractions[i] += fractions[j]
             fractions.remove(at: j)
             children.remove(at: j)
             guard let node = Self.simplified(axis: own, fractions: fractions, children: children) else { return nil }
-            return (node, displaced)
+            return (node, joined.displaced)
         }
         for (index, child) in children.enumerated() where child.contains(id) {
-            guard let merged = child.merging(id, side: side) else { return nil }
+            guard let merged = child.mergingSibling(id, side: side) else { return nil }
             children[index] = merged.node
             return (.split(axis: own, fractions: fractions, children: children), merged.displaced)
         }
         return nil
+    }
+
+    // MARK: Fusionar con una vecina de otra rama
+
+    /// Lo que pueden descuadrarse los extremos del lado común: un 3 % del lado del bloque.
+    private static let mergeTolerance = 0.03
+
+    /// Fusión con una casilla de otra rama que toca todo el lado (con hasta un 3 % de descuadre).
+    /// Si está descuadrada, se mueven sus bordes hasta los de la elegida, y luego se rehace el árbol
+    /// a partir de las posiciones. `nil` si no hay vecina así o el reparto que queda no se puede
+    /// hacer con cortes rectos de lado a lado.
+    private func mergingAcross(_ id: UUID, side: AlbumMergeSide, in frame: CGRect, gap: Double) -> (node: AlbumNode, displaced: String?)? {
+        // Margen de redondeo para decir que dos bordes coinciden.
+        let eps = 0.001 * max(frame.width, frame.height)
+        guard let chosen = cellRects(in: frame, gap: gap).first(where: { $0.cell.id == id }),
+              let neighbour = neighbourCell(of: chosen.rect, side: side, in: frame, gap: gap, eps: eps) else { return nil }
+
+        // Igualar los dos extremos de la vecina con los de la elegida (la guía va en medio de la separación).
+        let vertical = side.axis == .columns
+        var node = self
+        let ends: [(AlbumGuide.Side, Double)] = vertical
+            ? [(.top, chosen.rect.minY), (.bottom, chosen.rect.maxY)]
+            : [(.left, chosen.rect.minX), (.right, chosen.rect.maxX)]
+        // Dos pasadas: si el borde de abajo está en un corte más alto que el de arriba, al moverlo se
+        // estira lo de dentro y el de arriba, ya igualado, se descoloca; la segunda lo vuelve a poner.
+        for (edge, target) in ends + ends {
+            guard let current = node.cellRects(in: frame, gap: gap).first(where: { $0.cell.id == neighbour.id })?.rect else { return nil }
+            let leading = edge == .top || edge == .left
+            let now = edge == .top ? current.minY : edge == .bottom ? current.maxY : edge == .left ? current.minX : current.maxX
+            guard abs(now - target) > eps else { continue }
+            guard let cut = node.edgeCut(of: neighbour.id, edge: edge) else { return nil }
+            node = node.movingGuide(path: cut.path, index: cut.index, to: leading ? target - gap / 2 : target + gap / 2, in: frame, gap: gap)
+        }
+
+        // Tras igualar: la elegida sigue igual, la vecina encaja justo y ninguna casilla que haya
+        // cambiado baja del mínimo de las guías (o de lo que ya medía, si era menos).
+        let before = Dictionary(uniqueKeysWithValues: cellRects(in: frame, gap: gap).map { ($0.cell.id, $0.rect) })
+        let rects = node.cellRects(in: frame, gap: gap)
+        let roomy = rects.allSatisfy { entry in
+            guard let old = before[entry.cell.id], !Self.same(old, entry.rect, eps) else { return true }
+            let minCell = AlbumSpreadLayout.minCellMM
+            return entry.rect.width >= min(minCell, old.width) - eps && entry.rect.height >= min(minCell, old.height) - eps
+        }
+        guard roomy, let a = rects.first(where: { $0.cell.id == id }), let b = rects.first(where: { $0.cell.id == neighbour.id }),
+              Self.same(a.rect, chosen.rect, eps) else { return nil }
+        let aligned = vertical
+            ? abs(a.rect.minY - b.rect.minY) < eps && abs(a.rect.maxY - b.rect.maxY) < eps
+            : abs(a.rect.minX - b.rect.minX) < eps && abs(a.rect.maxX - b.rect.maxX) < eps
+        guard aligned, let joined = Self.joined(a.cell, with: b.cell) else { return nil }
+
+        // La casilla nueva ocupa las dos y la separación de en medio.
+        let kept = rects.filter { $0.cell.id != id && $0.cell.id != neighbour.id } + [(cell: joined.cell, rect: a.rect.union(b.rect))]
+        // Para buscar los cortes, cada casilla se estira media separación por cada lado (así se tocan)
+        // y todo se pasa a partes de 1.
+        let area = frame.insetBy(dx: -gap / 2, dy: -gap / 2)
+        let unit = { (r: CGRect) in
+            CGRect(x: (r.minX - gap / 2 - area.minX) / area.width, y: (r.minY - gap / 2 - area.minY) / area.height,
+                   width: (r.width + gap) / area.width, height: (r.height + gap) / area.height)
+        }
+        // Se empieza por el sentido que ya tenía el bloque, para que cambie lo menos posible (el orden
+        // de las casillas, lo que agrupa «Mover columna / fila»).
+        var rootAxis = AlbumSplitAxis.columns
+        if case .split(let axis, _, _) = self { rootAxis = axis }
+        guard let rebuilt = Self.guillotine(kept.map { (cell: $0.cell, rect: unit($0.rect)) },
+                                            in: CGRect(x: 0, y: 0, width: 1, height: 1), first: rootAxis) else { return nil }
+        // Y las partes de cada corte, con lo que mide de verdad cada trozo: así nada se mueve.
+        return (rebuilt.refitted(to: Dictionary(uniqueKeysWithValues: kept.map { ($0.cell.id, $0.rect) })), joined.displaced)
+    }
+
+    /// La casilla que toca el lado `side` de `rect` de punta a punta (con el descuadre permitido).
+    /// Si hay varias, la que menos se descuadra.
+    private func neighbourCell(of rect: CGRect, side: AlbumMergeSide, in frame: CGRect, gap: Double, eps: Double) -> AlbumCell? {
+        let tolerance = Self.mergeTolerance * (side.axis == .columns ? frame.height : frame.width)
+        let candidates = cellRects(in: frame, gap: gap).compactMap { entry -> (cell: AlbumCell, miss: Double)? in
+            let r = entry.rect
+            let touches: Bool
+            switch side {
+            case .left: touches = abs(rect.minX - gap - r.maxX) < eps
+            case .right: touches = abs(r.minX - gap - rect.maxX) < eps
+            case .top: touches = abs(rect.minY - gap - r.maxY) < eps
+            case .bottom: touches = abs(r.minY - gap - rect.maxY) < eps
+            }
+            guard touches else { return nil }
+            let (startMiss, endMiss) = side.axis == .columns
+                ? (abs(r.minY - rect.minY), abs(r.maxY - rect.maxY))
+                : (abs(r.minX - rect.minX), abs(r.maxX - rect.maxX))
+            guard startMiss <= tolerance, endMiss <= tolerance else { return nil }
+            return (entry.cell, startMiss + endMiss)
+        }
+        return candidates.min { $0.miss < $1.miss }?.cell
+    }
+
+    /// El mismo árbol con las partes de cada corte sacadas de lo que mide cada trozo en `rects`.
+    private func refitted(to rects: [UUID: CGRect]) -> AlbumNode {
+        guard case .split(let axis, _, let children) = self else { return self }
+        let sizes = children.map { child -> Double in
+            let box = child.cells.compactMap { rects[$0.id] }.reduce(CGRect.null) { $0.union($1) }
+            return axis == .columns ? box.width : box.height
+        }
+        return .split(axis: axis, fractions: sizes, children: children.map { $0.refitted(to: rects) })
+    }
+
+    /// El corte que hace de borde `edge` de la casilla `id`: el más hondo en esa dirección en el que
+    /// la casilla no está en la punta de ese lado. `nil` si ese borde es el del bloque.
+    private func edgeCut(of id: UUID, edge: AlbumGuide.Side, path: [Int] = []) -> (path: [Int], index: Int)? {
+        guard case .split(let axis, _, let children) = self,
+              let k = children.firstIndex(where: { $0.contains(id) }) else { return nil }
+        let deeper = children[k].edgeCut(of: id, edge: edge, path: path + [k])
+        guard axis == ((edge == .left || edge == .right) ? .columns : .rows) else { return deeper }
+        let leading = edge == .left || edge == .top
+        if let deeper { return deeper }
+        if leading { return k > 0 ? (path, k - 1) : nil }
+        return k < children.count - 1 ? (path, k) : nil
+    }
+
+    /// Monta el árbol de un grupo de casillas (en partes de 1) por los cortes que lo cruzan de lado a
+    /// lado: primero en el sentido `first` (columnas, si no se dice) y, si así no sale, en el otro.
+    /// Lo usan el collage y la fusión del álbum. `nil` si quedan casillas que no se pueden separar o huecos.
+    static func guillotine(_ boxes: [(cell: AlbumCell, rect: CGRect)], in area: CGRect, first: AlbumSplitAxis = .columns) -> AlbumNode? {
+        let eps = 0.004
+        if boxes.count == 1 {
+            // Una casilla tiene que ocupar todo su trozo (si no, habría huecos que no se pueden ajustar).
+            let r = boxes[0].rect
+            guard abs(r.minX - area.minX) < eps, abs(r.minY - area.minY) < eps,
+                  abs(r.maxX - area.maxX) < eps, abs(r.maxY - area.maxY) < eps else { return nil }
+            return .cell(boxes[0].cell)
+        }
+        axes: for axis in first == .columns ? [AlbumSplitAxis.columns, .rows] : [.rows, .columns] {
+            let start = { (r: CGRect) in axis == .columns ? r.minX : r.minY }
+            let end = { (r: CGRect) in axis == .columns ? r.maxX : r.maxY }
+            // Los cortes posibles: donde acaba alguna casilla y ninguna lo cruza.
+            let cuts = Set(boxes.map { (end($0.rect) * 1000).rounded() / 1000 })
+                .filter { c in c < (axis == .columns ? area.maxX : area.maxY) - eps }
+                .filter { c in boxes.allSatisfy { end($0.rect) <= c + eps || start($0.rect) >= c - eps } }
+                .sorted()
+            guard !cuts.isEmpty else { continue }
+            var parts: [(boxes: [(cell: AlbumCell, rect: CGRect)], area: CGRect)] = []
+            var from = axis == .columns ? area.minX : area.minY
+            for c in cuts + [axis == .columns ? area.maxX : area.maxY] {
+                let inside = boxes.filter { start($0.rect) >= from - eps && end($0.rect) <= c + eps }
+                let piece = axis == .columns
+                    ? CGRect(x: from, y: area.minY, width: c - from, height: area.height)
+                    : CGRect(x: area.minX, y: from, width: area.width, height: c - from)
+                // Un trozo vacío (dos cortes casi juntos): en este sentido no sale; se prueba el otro.
+                guard !inside.isEmpty else { continue axes }
+                parts.append((inside, piece))
+                from = c
+            }
+            var children: [AlbumNode] = []
+            for part in parts {
+                guard let child = guillotine(part.boxes, in: part.area) else { continue axes }
+                children.append(child)
+            }
+            let fractions = parts.map { Double(axis == .columns ? $0.area.width : $0.area.height) }
+            return .split(axis: axis, fractions: fractions, children: children)
+        }
+        return nil
+    }
+
+    private static func same(_ a: CGRect, _ b: CGRect, _ eps: Double) -> Bool {
+        abs(a.minX - b.minX) < eps && abs(a.minY - b.minY) < eps && abs(a.maxX - b.maxX) < eps && abs(a.maxY - b.maxY) < eps
     }
 
     /// Quita la casilla `id`: su parte se la quedan las vecinas. Devuelve el árbol que queda (`nil`
@@ -497,12 +671,22 @@ extension AlbumSpreadLayout {
         changingBlock(of: id) { $0.splitting(id, axis: axis) }
     }
 
-    /// «Fusionar con la de…». `nil` si no hay vecina con la que fusionar por ese lado.
-    public func merging(_ id: UUID, side: AlbumMergeSide) -> (layout: AlbumSpreadLayout, displaced: String?)? {
+    /// «Fusionar con la de…». `nil` si no hay vecina con la que fusionar por ese lado. `spec` hace
+    /// falta para saber dónde cae cada casilla (la vecina puede estar en otra rama).
+    public func merging(_ id: UUID, side: AlbumMergeSide, spec: AlbumSpec) -> (layout: AlbumSpreadLayout, displaced: String?)? {
+        let frame: CGRect
+        switch self {
+        case .full(let block): frame = block.frame(in: spec.spreadContent)
+        case .pages(let left, let right):
+            if let left, left.node.contains(id) { frame = left.frame(in: spec.pageContent(.left)) }
+            else if let right { frame = right.frame(in: spec.pageContent(.right)) }
+            else { return nil }
+        case .free: return nil
+        }
         var displaced: String?
         var possible = false
         let layout = changingBlock(of: id) { node in
-            guard let merged = node.merging(id, side: side) else { return node }
+            guard let merged = node.merging(id, side: side, in: frame, gap: spec.gapMM) else { return node }
             possible = true
             displaced = merged.displaced
             return merged.node

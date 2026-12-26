@@ -620,25 +620,186 @@ final class AlbumTests: XCTestCase {
     func testMergingAnEmptyCellKeepsTheOtherPhoto() throws {
         let t = tableLayout()
         // La vacía con la de abajo: la foto ocupa toda la columna.
-        let merged = try XCTUnwrap(t.layout.merging(t.empty.id, side: .bottom))
+        let merged = try XCTUnwrap(t.layout.merging(t.empty.id, side: .bottom, spec: spec))
         XCTAssertNil(merged.displaced)
         let rects = merged.layout.cellRects(spec)
         XCTAssertEqual(rects.map(\.cell.photo), ["b.jpg", "c.jpg"])
         XCTAssertEqual(rects[0].rect.height, spec.pageContent(.left).height, accuracy: 0.01)
         // No hay vecina arriba ni a la izquierda de la vacía.
-        XCTAssertNil(t.layout.merging(t.empty.id, side: .top))
-        XCTAssertNil(t.layout.merging(t.empty.id, side: .left))
+        XCTAssertNil(t.layout.merging(t.empty.id, side: .top, spec: spec))
+        XCTAssertNil(t.layout.merging(t.empty.id, side: .left, spec: spec))
     }
 
     func testMergingTwoPhotosDisplacesTheOther() throws {
         let t = tableLayout()
         let full = t.layout.settingPhoto("a.jpg", in: t.empty.id)
-        let merged = try XCTUnwrap(full.merging(t.empty.id, side: .bottom))
+        let merged = try XCTUnwrap(full.merging(t.empty.id, side: .bottom, spec: spec))
         XCTAssertEqual(merged.displaced, "b.jpg")
         XCTAssertEqual(merged.layout.cells.compactMap(\.photo), ["a.jpg", "c.jpg"])
         // Con la de abajo fijada, no se fusiona (se perdería).
         let pinned = full.updatingCell(t.below.id) { $0.locked = true }
-        XCTAssertNil(pinned.merging(t.empty.id, side: .bottom))
+        XCTAssertNil(pinned.merging(t.empty.id, side: .bottom, spec: spec))
+    }
+
+    // MARK: Fusionar con una vecina de otra rama
+
+    /// Una página de 300 × 300 mm con 4 mm de separación entre casillas.
+    private let page = CGRect(x: 0, y: 0, width: 300, height: 300)
+    private let gap = 4.0
+
+    /// Dos columnas, cada una con una vacía arriba y una foto abajo (el alto de las de arriba, a elegir).
+    private func twoColumns(left: Double = 0.5, right: Double = 0.5) -> (node: AlbumNode, e1: AlbumCell, p1: AlbumCell, e2: AlbumCell, p2: AlbumCell) {
+        let e1 = AlbumCell(photo: nil), p1 = AlbumCell(photo: "p1.jpg"), e2 = AlbumCell(photo: nil), p2 = AlbumCell(photo: "p2.jpg")
+        let node = AlbumNode.split(axis: .columns, fractions: [1, 1], children: [
+            .split(axis: .rows, fractions: [left, 1 - left], children: [.cell(e1), .cell(p1)]),
+            .split(axis: .rows, fractions: [right, 1 - right], children: [.cell(e2), .cell(p2)]),
+        ])
+        return (node, e1, p1, e2, p2)
+    }
+
+    private func rect(_ node: AlbumNode, _ id: UUID) -> CGRect? {
+        node.cellRects(in: page, gap: gap).first { $0.cell.id == id }?.rect
+    }
+
+    /// Que una casilla no se ha movido (con margen de redondeo).
+    private func assertSameRect(_ a: CGRect?, _ b: CGRect?, file: StaticString = #filePath, line: UInt = #line) {
+        guard let a, let b else { return XCTFail("Falta la casilla", file: file, line: line) }
+        for (x, y) in [(a.minX, b.minX), (a.minY, b.minY), (a.width, b.width), (a.height, b.height)] {
+            XCTAssertEqual(x, y, accuracy: 0.001, file: file, line: line)
+        }
+    }
+
+    func testMergingAcrossColumnsWhenTheSideMatches() throws {
+        let t = twoColumns()
+        for (id, side) in [(t.e2.id, AlbumMergeSide.left), (t.e1.id, .right)] {
+            let merged = try XCTUnwrap(t.node.merging(id, side: side, in: page, gap: gap))
+            XCTAssertNil(merged.displaced)
+            let cells = merged.node.cellRects(in: page, gap: gap)
+            XCTAssertEqual(cells.count, 3)
+            let top = try XCTUnwrap(rect(merged.node, id))
+            XCTAssertEqual(top.width, 300, accuracy: 0.01)
+            XCTAssertEqual(top.height, 148, accuracy: 0.01)
+            // Las de abajo no se mueven.
+            XCTAssertEqual(rect(merged.node, t.p1.id), rect(t.node, t.p1.id))
+            XCTAssertEqual(rect(merged.node, t.p2.id), rect(t.node, t.p2.id))
+            XCTAssertEqual(Set(cells.compactMap(\.cell.photo)), ["p1.jpg", "p2.jpg"])
+        }
+        // Con la de abajo no hay que cambiar de rama: la de siempre.
+        XCTAssertNotNil(t.node.merging(t.e2.id, side: .bottom, in: page, gap: gap))
+    }
+
+    func testMergingAcrossAlignsASlightlyOffNeighbour() throws {
+        // La de arriba a la derecha mide un 2 % más: se iguala a la pulsada, que no cambia.
+        let t = twoColumns(right: 0.52)
+        let before = try XCTUnwrap(rect(t.node, t.e1.id))
+        let merged = try XCTUnwrap(t.node.merging(t.e1.id, side: .right, in: page, gap: gap))
+        let top = try XCTUnwrap(rect(merged.node, t.e1.id))
+        XCTAssertEqual(top.minY, before.minY, accuracy: 0.01)
+        XCTAssertEqual(top.maxY, before.maxY, accuracy: 0.01)
+        XCTAssertEqual(top.width, 300, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(rect(merged.node, t.p2.id)).minY, 152, accuracy: 0.01)
+    }
+
+    func testMergingAcrossRefusesATooDifferentNeighbour() {
+        let t = twoColumns(right: 0.55)
+        XCTAssertNil(t.node.merging(t.e1.id, side: .right, in: page, gap: gap))
+        XCTAssertNil(t.node.merging(t.e2.id, side: .left, in: page, gap: gap))
+    }
+
+    func testMergingAcrossKeepsPhotosAndLocks() throws {
+        // Dos fotos: la de la vecina queda desplazada; si está fijada, no se fusiona.
+        let t = twoColumns()
+        let a = AlbumCell(id: t.e1.id, photo: "a.jpg")
+        let b = AlbumCell(id: t.e2.id, photo: "b.jpg")
+        let node = AlbumNode.split(axis: .columns, fractions: [1, 1], children: [
+            .split(axis: .rows, fractions: [1, 1], children: [.cell(a), .cell(t.p1)]),
+            .split(axis: .rows, fractions: [1, 1], children: [.cell(b), .cell(t.p2)]),
+        ])
+        let merged = try XCTUnwrap(node.merging(a.id, side: .right, in: page, gap: gap))
+        XCTAssertEqual(merged.displaced, "b.jpg")
+        XCTAssertEqual(merged.node.cells.first { $0.id == a.id }?.photo, "a.jpg")
+        var lockedB = b
+        lockedB.locked = true
+        let pinned = AlbumNode.split(axis: .columns, fractions: [1, 1], children: [
+            .split(axis: .rows, fractions: [1, 1], children: [.cell(a), .cell(t.p1)]),
+            .split(axis: .rows, fractions: [1, 1], children: [.cell(lockedB), .cell(t.p2)]),
+        ])
+        XCTAssertNil(pinned.merging(a.id, side: .right, in: page, gap: gap))
+    }
+
+    func testMergingAcrossRefusesShrinkingACellBelowTheMinimum() {
+        // A la derecha, debajo de la vecina hay una casilla de 10 mm: igualar (7 mm) la dejaría en 3.
+        let e1 = AlbumCell(photo: nil), p1 = AlbumCell(photo: "p1.jpg")
+        let e2 = AlbumCell(photo: nil), thin = AlbumCell(photo: "t.jpg"), p2 = AlbumCell(photo: "p2.jpg")
+        let node = AlbumNode.split(axis: .columns, fractions: [1, 1], children: [
+            .split(axis: .rows, fractions: [148, 148], children: [.cell(e1), .cell(p1)]),
+            .split(axis: .rows, fractions: [141, 10, 141], children: [.cell(e2), .cell(thin), .cell(p2)]),
+        ])
+        XCTAssertNil(node.merging(e1.id, side: .right, in: page, gap: gap))
+    }
+
+    func testMergingAcrossAlignsBothEndsOnDifferentCuts() throws {
+        // El borde de arriba de la vecina está en un corte más hondo que el de abajo: al igualar el de
+        // abajo se descoloca el de arriba, y hay que volver a ponerlo.
+        let x = AlbumCell(photo: "x.jpg"), e1 = AlbumCell(photo: nil), p1 = AlbumCell(photo: "p1.jpg")
+        let y = AlbumCell(photo: "y.jpg"), e2 = AlbumCell(photo: nil), p2 = AlbumCell(photo: "p2.jpg")
+        let node = AlbumNode.split(axis: .columns, fractions: [1, 1], children: [
+            .split(axis: .rows, fractions: [96, 100, 96], children: [.cell(x), .cell(e1), .cell(p1)]),
+            .split(axis: .rows, fractions: [202.4, 93.6], children: [
+                .split(axis: .rows, fractions: [97.2, 101.2], children: [.cell(y), .cell(e2)]),
+                .cell(p2),
+            ]),
+        ])
+        let before = try XCTUnwrap(rect(node, e1.id))
+        let merged = try XCTUnwrap(node.merging(e1.id, side: .right, in: page, gap: gap))
+        let joined = try XCTUnwrap(rect(merged.node, e1.id))
+        XCTAssertEqual(joined.minY, before.minY, accuracy: 0.01)
+        XCTAssertEqual(joined.maxY, before.maxY, accuracy: 0.01)
+        XCTAssertEqual(joined.width, 300, accuracy: 0.01)
+    }
+
+    /// Tres filas de dos: [A|B], [C|D], [E|F]. La de abajo, con su corte a `bottomLeft` mm del total.
+    private func threeRows(bottomLeft: Double = 148) -> (node: AlbumNode, cells: [AlbumCell]) {
+        let cells = ["a", "b", "c", "d", "e", "f"].map { AlbumCell(photo: "\($0).jpg") }
+        let row = { (i: Int, left: Double) in
+            AlbumNode.split(axis: .columns, fractions: [left, 296 - left], children: [.cell(cells[i]), .cell(cells[i + 1])])
+        }
+        return (.split(axis: .rows, fractions: [1, 1, 1], children: [row(0, 148), row(2, 148), row(4, bottomLeft)]), cells)
+    }
+
+    func testMergingAcrossKeepsTheOrderOfTheOtherCells() throws {
+        // Fusionar A con C (abajo): la fila de E y F sigue siendo suya y el orden no se trastoca.
+        let t = threeRows()
+        let merged = try XCTUnwrap(t.node.merging(t.cells[0].id, side: .bottom, in: page, gap: gap))
+        XCTAssertEqual(merged.displaced, "c.jpg")
+        XCTAssertEqual(merged.node.cells.compactMap(\.photo), ["a.jpg", "b.jpg", "d.jpg", "e.jpg", "f.jpg"])
+        for cell in [t.cells[1], t.cells[3], t.cells[4], t.cells[5]] {
+            assertSameRect(rect(merged.node, cell.id), rect(t.node, cell.id))
+        }
+    }
+
+    func testMergingAcrossIgnoresANearlyAlignedCutElsewhere() throws {
+        // El corte de la fila de abajo, descuadrado 1 mm: no tiene nada que ver y no debe apagar la fusión.
+        let t = threeRows(bottomLeft: 149)
+        let merged = try XCTUnwrap(t.node.merging(t.cells[0].id, side: .bottom, in: page, gap: gap))
+        assertSameRect(rect(merged.node, t.cells[4].id), rect(t.node, t.cells[4].id))
+        assertSameRect(rect(merged.node, t.cells[5].id), rect(t.node, t.cells[5].id))
+    }
+
+    func testMergingAcrossRefusesAPinwheel() throws {
+        // Rejilla de 3 × 3 en columnas: tras juntar arriba a la izquierda (a + c), juntar abajo
+        // (d + f) dejaría un molinillo alrededor del centro, que no se hace con cortes rectos.
+        let a = AlbumCell(photo: nil), b = AlbumCell(photo: nil), c = AlbumCell(photo: nil)
+        let center = AlbumCell(photo: nil), d = AlbumCell(photo: nil), e = AlbumCell(photo: nil), f = AlbumCell(photo: nil)
+        let node = AlbumNode.split(axis: .columns, fractions: [1, 1, 1], children: [
+            .split(axis: .rows, fractions: [1, 2], children: [.cell(a), .cell(b)]),
+            .split(axis: .rows, fractions: [1, 1, 1], children: [.cell(c), .cell(center), .cell(d)]),
+            .split(axis: .rows, fractions: [2, 1], children: [.cell(e), .cell(f)]),
+        ])
+        // Por separado, las dos se pueden.
+        XCTAssertNotNil(node.merging(d.id, side: .right, in: page, gap: gap))
+        let first = try XCTUnwrap(node.merging(a.id, side: .right, in: page, gap: gap))
+        XCTAssertNil(first.node.merging(d.id, side: .right, in: page, gap: gap))
     }
 
     func testSplittingAddsAnEmptyCell() {

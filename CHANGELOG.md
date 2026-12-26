@@ -2,6 +2,10 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.53.0 — 2026-12-26
+
+- **Fusionar casillas del álbum aunque estén en otra columna o fila**: «Fusionar con la de la izquierda / derecha / arriba / abajo» funciona siempre que las dos casillas compartan el lado entero. Si están descuadradas un poco (hasta un 3 %), la vecina se iguala a la casilla pulsada, que conserva su tamaño; el resto del pliego no se mueve.
+
 ## 3.52.0 — 2026-12-11
 
 - **Previsualizar el álbum** (botón «Previsualizar» junto a «Revisar»): el álbum en 3D, con su grosor, en una ventana propia. Pasa las hojas con las flechas, el teclado o un clic.

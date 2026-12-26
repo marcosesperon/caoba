@@ -9401,3 +9401,35 @@ Pendiente de comprobar a mano: soltar fotos y arrastrar entre casillas, encuadre
 5. **Alternativas descartadas**
    - *Sacar las guías de la plantilla sin ajustar*: no coincidirían con lo que se ve.
 6. **Pendiente de comprobar** — Al mover una guía en un tramo así, el borde blanco se mantiene (ya no se recoloca solo); si se quiere que vuelva a llenar, «Volver a la plantilla».
+
+## 2026-12-26 — Álbum: fusionar casillas que comparten el lado entero
+
+1. **La petición tal como se ha entendido** — confirmada por el usuario («si»); plan aprobado («si»).
+   - En el editor del álbum, «Fusionar con la de la izquierda / derecha / arriba / abajo» también funciona cuando la vecina está en otra rama del árbol (por ejemplo, en otra columna), siempre que las dos casillas compartan el lado entero.
+   - «Lado entero» admite un pequeño descuadre: si los dos extremos del lado común difieren como mucho un 3 % del alto (o del ancho) de la página, primero se iguala el de la vecina con el de la casilla pulsada, que conserva su tamaño, y luego se fusionan. Las casillas de alrededor que compartan ese borde se mueven con él.
+   - El resultado tiene que seguir siendo una rejilla de cortes rectos de lado a lado, para que sigan funcionando las guías y «Mover columna/fila». Si no lo es (el «molinillo»), la opción sale desactivada.
+   - La foto que se queda, la desplazada y el candado funcionan igual que ahora; se deshace con ⌘Z.
+   - Fuera de alcance: fusionar entre las dos páginas de un pliego con páginas separadas, porque son bloques distintos; los pliegos libres; el collage, que no tiene «Fusionar».
+2. **Preguntas y respuestas**
+   - Motivo de partida: en un pliego con la página derecha en dos columnas (vacía arriba y foto abajo en cada una), «Fusionar con la de la izquierda» salía desactivado aunque las dos casillas vacías se tocaban de arriba abajo. Pasa porque hoy solo se fusiona con la vecina del mismo corte del árbol. El usuario pide que se pueda fusionar siempre que compartan el lado entero.
+   - P1: ¿«Lado entero» exacto, o también cuando casi coinciden (p. ej. tras mover una guía) y entonces se alinean solas? — **Casi (se alinean)**: si los bordes están muy cerca, se igualan y se fusionan.
+   - P2: Si al fusionar el reparto resultante no se puede expresar con cortes rectos de lado a lado (el «molinillo»: cuatro casillas alrededor de una central), ¿qué se hace? — **No dejar fusionar**: en ese caso la opción sale desactivada.
+   - P3: Cuando casi coinciden, ¿qué borde se mueve para igualarlos? — **El de la vecina**: la casilla pulsada conserva su tamaño.
+3. **Fuentes analizadas** — `AlbumNode.merging` y `AlbumSpreadLayout.merging` (`AlbumEditing.swift`), `AlbumWorkspace.canMerge`, menú de casilla de `AlbumView`, `CollagePrintFit.tree(of:in:)` (rehace un árbol de cortes a partir de rectángulos).
+4. **Decisiones**
+   - Primero se intenta la fusión de siempre (vecina del mismo corte); si no, la nueva entre ramas (`mergingAcross`). Así nada de lo que ya funcionaba cambia.
+   - El árbol se rehace a partir de las posiciones con `AlbumNode.guillotine`, que es el antiguo `CollagePrintFit.split` movido al álbum; el collage lo sigue usando igual. Motivo: no duplicar ese código.
+   - Las cuentas se hacen en mm con la separación real (`AlbumSpreadLayout.merging` recibe el `spec`), y las partes de cada corte se sacan de lo que mide cada trozo (`refitted`). Motivo: con las cuentas «sin separación», al rehacer la rejilla de tu pliego 10 la foto grande se movía 2 mm.
+   - Al igualar se mueve el corte que hace de borde de la vecina, en dos pasadas (por si los dos bordes están en cortes de distinta hondura). No se fusiona si alguna casilla que cambia baja de 15 mm (el mínimo de las guías) o de lo que ya medía. Las dos cosas las sacó el `revisor`.
+   - Nivel: con revisión. Una vuelta del `revisor` (rechazo leve por la casilla mínima), corregido y comprobado por la sesión principal.
+   - El `auditor` pidió corregir antes del commit, y el usuario dijo que se arreglara («si»):
+     - Un corte casi alineado en otra zona (a 1 mm) apagaba la fusión, porque `guillotine` se rendía sin probar el otro sentido. Ahora, si en un sentido no sale, prueba el otro. En el collage esto solo puede dar guías donde antes no había.
+     - `guillotine` empieza por el sentido de la raíz que ya tenía el bloque, para que el orden de las casillas y lo que agrupa «Mover columna / fila» cambien lo menos posible.
+     - El `auditor` no se repitió: eran fallos no graves, y los comprobó la sesión principal con dos tests nuevos.
+5. **Alternativas descartadas**
+   - *Reorganizar el árbol solo en la zona afectada* («columnas de filas» a «filas de columnas»): más casos raros a mano; rehacerlo a partir de las posiciones cubre todos.
+   - *Pasar el pliego a libre en el caso del molinillo*: el usuario prefirió no dejar fusionar.
+   - *Igualar al punto medio*: el usuario prefirió que la casilla pulsada no cambie.
+6. **Pendiente de comprobar**
+   - La prueba con el pliego 10 real se hizo con un test sobre una copia del álbum (después de igualar el corte como en la captura), no con una captura del menú en la app. En el fichero actual la vacía de la derecha mide 87 mm frente a 123 (un 14 %), así que ahí la opción sigue apagada hasta que se iguale.
+   - Tras una fusión entre ramas el árbol queda rehecho (empezando por el sentido que ya tenía): en casos raros, el orden de las casillas o lo que agrupa «Mover columna / fila» puede cambiar.

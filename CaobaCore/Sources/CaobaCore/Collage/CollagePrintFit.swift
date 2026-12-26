@@ -189,50 +189,8 @@ public enum CollagePrintFit {
     static func tree(of template: CollageTemplate, in area: CGRect) -> AlbumNode? {
         guard !template.overlap, !template.cells.isEmpty,
               template.cells.allSatisfy({ !$0.isCircle && $0.angle == 0 && $0.polygon == nil && $0.framed != true }) else { return nil }
-        let boxes = template.cells.enumerated().map { (index: $0.offset, rect: CGRect(x: $0.element.x, y: $0.element.y, width: $0.element.w, height: $0.element.h)) }
-        return split(boxes, in: area)
-    }
-
-    /// Parte un grupo de casillas por los cortes que lo cruzan de lado a lado (primero en columnas;
-    /// si no hay, en filas). `nil` si quedan casillas que no se pueden separar o huecos.
-    private static func split(_ boxes: [(index: Int, rect: CGRect)], in area: CGRect) -> AlbumNode? {
-        let eps = 0.004
-        if boxes.count == 1 {
-            // Una casilla tiene que ocupar todo su trozo (si no, habría huecos que no se pueden ajustar).
-            let r = boxes[0].rect
-            guard abs(r.minX - area.minX) < eps, abs(r.minY - area.minY) < eps,
-                  abs(r.maxX - area.maxX) < eps, abs(r.maxY - area.maxY) < eps else { return nil }
-            return .cell(AlbumCell(photo: String(boxes[0].index)))
-        }
-        for axis in [AlbumSplitAxis.columns, .rows] {
-            let start = { (r: CGRect) in axis == .columns ? r.minX : r.minY }
-            let end = { (r: CGRect) in axis == .columns ? r.maxX : r.maxY }
-            // Los cortes posibles: donde acaba alguna casilla y ninguna lo cruza.
-            let cuts = Set(boxes.map { (end($0.rect) * 1000).rounded() / 1000 })
-                .filter { c in c < (axis == .columns ? area.maxX : area.maxY) - eps }
-                .filter { c in boxes.allSatisfy { end($0.rect) <= c + eps || start($0.rect) >= c - eps } }
-                .sorted()
-            guard !cuts.isEmpty else { continue }
-            var parts: [(boxes: [(index: Int, rect: CGRect)], area: CGRect)] = []
-            var from = axis == .columns ? area.minX : area.minY
-            for c in cuts + [axis == .columns ? area.maxX : area.maxY] {
-                let inside = boxes.filter { start($0.rect) >= from - eps && end($0.rect) <= c + eps }
-                let piece = axis == .columns
-                    ? CGRect(x: from, y: area.minY, width: c - from, height: area.height)
-                    : CGRect(x: area.minX, y: from, width: area.width, height: c - from)
-                guard !inside.isEmpty else { return nil }
-                parts.append((inside, piece))
-                from = c
-            }
-            var children: [AlbumNode] = []
-            for part in parts {
-                guard let child = split(part.boxes, in: part.area) else { return nil }
-                children.append(child)
-            }
-            let fractions = parts.map { Double(axis == .columns ? $0.area.width : $0.area.height) }
-            return .split(axis: axis, fractions: fractions, children: children)
-        }
-        return nil
+        let boxes = template.cells.enumerated().map { (cell: AlbumCell(photo: String($0.offset)), rect: CGRect(x: $0.element.x, y: $0.element.y, width: $0.element.w, height: $0.element.h)) }
+        return AlbumNode.guillotine(boxes, in: area)
     }
 
     /// La plantilla con las casillas en los sitios calculados (en el lienzo de lado mayor 1, ya sin
