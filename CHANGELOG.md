@@ -2,6 +2,10 @@
 
 Cada versión con lo que cambia para quien usa la app. La sección de la versión que se publica es también el texto de la release en GitHub y el aviso de novedades que sale al abrir la app tras actualizar.
 
+## 3.53.1 — 2026-12-28
+
+- **Borrar una foto del álbum ya no recoloca el pliego**: con «Mantener las proporciones», la tecla Borrar saca la foto y deja su casilla vacía, sin reorganizar el resto ni dejar blanco a los lados. Para reajustar, «Ajustar a las fotos».
+
 ## 3.53.0 — 2026-12-26
 
 - **Fusionar casillas del álbum aunque estén en otra columna o fila**: «Fusionar con la de la izquierda / derecha / arriba / abajo» funciona siempre que las dos casillas compartan el lado entero. Si están descuadradas un poco (hasta un 3 %), la vecina se iguala a la casilla pulsada, que conserva su tamaño; el resto del pliego no se mueve.

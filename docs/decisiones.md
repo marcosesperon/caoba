@@ -9433,3 +9433,32 @@ Pendiente de comprobar a mano: soltar fotos y arrastrar entre casillas, encuadre
 6. **Pendiente de comprobar**
    - La prueba con el pliego 10 real se hizo con un test sobre una copia del álbum (después de igualar el corte como en la captura), no con una captura del menú en la app. En el fichero actual la vacía de la derecha mide 87 mm frente a 123 (un 14 %), así que ahí la opción sigue apagada hasta que se iguale.
    - Tras una fusión entre ramas el árbol queda rehecho (empezando por el sentido que ya tenía): en casos raros, el orden de las casillas o lo que agrupa «Mover columna / fila» puede cambiar.
+
+## 2026-12-27 — Álbum: al quitar una foto de un pliego de 7, se reorganiza y deja márgenes
+
+1. **La petición tal como se ha entendido** — confirmada por el usuario («si»); plan aprobado («dale»).
+   - En el editor del álbum, al sacar una foto con la tecla Borrar en un pliego con «Mantener las proporciones», solo se vacía su casilla, igual que con la opción apagada. El pliego ya no se reajusta solo, así que ni se reorganiza ni aparece blanco alrededor.
+   - Si se quiere reajustar, se hace a mano con «Ajustar a las fotos».
+   - No cambia: «Quitar casilla» (ya no reajustaba), «Quitar del álbum» del menú (ya no reajustaba), «Otra composición» (sigue ajustando sola, con la rejilla nueva) ni el resto de «Mantener las proporciones».
+2. **Preguntas y respuestas**
+   - Lo que cuenta el usuario: en un pliego de siete fotos que ocupaba el pliego completo, al quitar una foto se reorganizaba la distribución y quedaban márgenes a los lados. Ahora no lo puede reproducir.
+   - P1: ¿Estaba activo «Reparto automático»? — **No, a mano.**
+   - P2 (sustituida tras mirar el álbum): en el álbum de Sam, «Mantener las proporciones» está apagado y ningún pliego lo cambia. A mano y así, sacar una foto solo vacía su casilla, sin reorganizar. Lo que sí rehace el pliego es el número de fotos («−» / «+», `AlbumAutoLayout.composed`, cuyas candidatas incluyen versiones centradas con blanco) o «Quitar casilla».
+   - P3: ¿Cómo se quitó la foto? — **Con «Quitar casilla» o con la tecla Borrar.**
+     - Borrar con una casilla con foto llama a `removePhoto(inCell:)`: saca la foto y, si «Mantener las proporciones» está encendido, rehace esa parte con «Ajustar a las fotos» (`fitToPhotos`). Si la rejilla no llena sin deformar las fotos más de la cuenta y «Estirar» está apagado, queda centrada con blanco alrededor. Pulsar Borrar otra vez, ya con la casilla vacía, la quita.
+     - «Quitar casilla» (`AlbumNode.removing`) reparte el sitio entre las vecinas y no cambia la zona del bloque: por sí sola no deja blanco.
+     - Pista: el pliego 10 de Sam tiene «Estirar» encendido (`stretch: ["full"]`), y eso solo sirve con «Mantener las proporciones».
+   - P4: ¿Tenía ese pliego (o el álbum) «Mantener las proporciones» encendido? — **Sí, encendido.** Por tanto la causa es `removePhoto` → `fitToPhotos` con «Estirar» apagado: es el comportamiento previsto hoy, no un fallo de cálculo.
+   - P5: ¿Qué debe pasar al sacar una foto con Borrar en un pliego con «Mantener las proporciones»? — **No reajustar**: solo se vacía la casilla; si se quiere, «Ajustar a las fotos» a mano.
+3. **Fuentes analizadas**
+   - `AlbumWorkspace.toggle` y `removePhoto(inCell:inSpread:)`.
+   - `AlbumAutoLayout.candidates`: entre las candidatas hay versiones «a su proporción natural, centrada con blanco alrededor».
+   - `AlbumPrintRatios.natural` y «Estirar» (`setStretch`): con «Mantener las proporciones», si la rejilla no llena, queda con blanco alrededor.
+4. **Decisiones**
+   - `AlbumWorkspace.removePhoto(inCell:inSpread:)` (tecla Borrar) ya solo saca la foto, igual que «Quitar del álbum». Se quita el `fitToPhotos` que hacía con «Mantener las proporciones».
+   - Nivel: directo. Se quitan unas líneas en un solo sitio.
+5. **Alternativas descartadas**
+   - *Reajustar pero seguir llenando si el pliego llenaba* (como «Estirar» solo en ese caso): seguiría reorganizando las casillas, que también era parte de la queja.
+   - *Dejarlo como estaba y arreglarlo con «Estirar»*: el usuario prefirió que no se reajuste.
+6. **Pendiente de comprobar**
+   - No se ha hecho la captura en la copia de la sesión de Sam: los scripts de captura del scratchpad ya no estaban. Ahora Borrar hace lo mismo que «Quitar del álbum», que no reajusta. Lo prueba el usuario: en un pliego con «Mantener las proporciones», Borrar sobre una foto deja la casilla vacía, sin blanco y sin reorganizar.

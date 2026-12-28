@@ -1874,21 +1874,11 @@ final class AlbumWorkspace {
     }
 
     /// Borrar con una casilla con foto elegida: la foto sale del álbum y la casilla se queda vacía.
-    /// A mano y con «Mantener las proporciones», después se ajusta esa parte (en el mismo paso de
-    /// deshacer): las fotos que quedan vuelven a su proporción y es la casilla vacía la que se adapta.
+    /// El pliego no se reajusta, aunque tenga «Mantener las proporciones»: así no se reorganiza ni
+    /// sale blanco alrededor. Para eso está «Ajustar a las fotos».
     func removePhoto(inCell id: UUID, inSpread index: Int) {
         guard let photo = piece(index)?.layout.cells.first(where: { $0.id == id })?.photo else { return }
         toggle(photo)
-        guard isManual, spec(ofPiece: index)?.keepPrintRatios == true, let layout = piece(index)?.layout,
-              layout.cells.contains(where: { $0.id == id }) else { return }
-        let place: AlbumBlockPlace = {
-            if let parts = layout.divisionParts, piece(index)?.division?.isAsymmetric == true {
-                return parts.left.cells.contains { $0.id == id } ? .left : .right
-            }
-            if case .pages(let left, _) = layout { return left?.cells.contains { $0.id == id } == true ? .left : .right }
-            return .full
-        }()
-        fitToPhotos(forSpread: index, place: place, recordingUndo: false)
     }
 
     /// «Estirar» de una parte del pliego (con «Mantener las proporciones»): encendido, esa parte
